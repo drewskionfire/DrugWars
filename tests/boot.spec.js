@@ -233,3 +233,85 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expect(await page.evaluate(() => sessionStorage.getItem('drugWarsBootSkipped'))).toBe('1');
 });
+
+async function holdAsset(page, pattern) {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const state = { requested: false };
+  await page.route(pattern, async route => {
+    state.requested = true;
+    await gate;
+    await route.continue();
+  });
+  return {
+    wasRequested: () => state.requested,
+    release: () => release(),
+  };
+}
+
+test('Enter Miami 1986 waits for slow splash music while the image is ready', async ({ page }) => {
+  test.setTimeout(35_000);
+  const musicGate = await holdAsset(page, '**/assets/splash-music.mp3');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  await expect.poll(musicGate.wasRequested, { timeout: 2000 }).toBe(true);
+
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  const image = await page.evaluate(async () => {
+    const img = document.getElementById('splash-bg');
+    try { await img.decode(); } catch {}
+    return { width: img.naturalWidth, height: img.naturalHeight };
+  });
+  expect(image).toEqual({ width: 736, height: 1104 });
+
+  await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
+  await expect(page.locator('#loading-log')).toHaveText('> finalizing assets // waiting for splash...');
+  await expect(page.locator('#loading-bar-wrap')).toBeVisible();
+  await expect(page.locator('#enter-miami-btn')).toBeHidden();
+  const notReady = await page.evaluate(() => {
+    const audio = document.getElementById('splash-music');
+    return { readyState: audio.readyState, error: audio.error ? audio.error.code : null };
+  });
+  expect(notReady.error).toBeNull();
+  expect(notReady.readyState).toBeLessThan(3);
+
+  musicGate.release();
+  await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#loading-bar-wrap')).toBeHidden();
+  await expect(page.locator('#loading-log')).toHaveText('> ALL ASSETS LOADED // READY TO DRIVE');
+  expect(await page.evaluate(() => document.getElementById('splash-music').readyState)).toBeGreaterThanOrEqual(3);
+});
+
+test('Enter Miami 1986 waits for a slow splash image while the music is ready', async ({ page }) => {
+  test.setTimeout(35_000);
+  const imageGate = await holdAsset(page, '**/assets/splash-bg.jpg');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  await expect.poll(imageGate.wasRequested, { timeout: 2000 }).toBe(true);
+
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(
+    () => page.evaluate(() => document.getElementById('splash-music').readyState),
+    { timeout: 3000 }
+  ).toBeGreaterThanOrEqual(3);
+  const imageBefore = await page.evaluate(() => {
+    const img = document.getElementById('splash-bg');
+    return { width: img.naturalWidth, complete: img.complete };
+  });
+  expect(imageBefore.width).toBe(0);
+
+  await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
+  await expect(page.locator('#loading-log')).toHaveText('> finalizing assets // waiting for splash...');
+  await expect(page.locator('#loading-bar-wrap')).toBeVisible();
+  await expect(page.locator('#enter-miami-btn')).toBeHidden();
+
+  imageGate.release();
+  await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#loading-bar-wrap')).toBeHidden();
+  const imageAfter = await page.evaluate(async () => {
+    const img = document.getElementById('splash-bg');
+    try { await img.decode(); } catch {}
+    return { width: img.naturalWidth, height: img.naturalHeight };
+  });
+  expect(imageAfter).toEqual({ width: 736, height: 1104 });
+});

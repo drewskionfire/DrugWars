@@ -890,6 +890,7 @@ let bootLogTimer = null;
 let bootLoadFrame = null;
 let bootMusicWanted = false;
 let bootMusicState = 'off';
+let splashPreloadPromise = null;
 
 function bootDelay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -1004,6 +1005,66 @@ function initSplashMusic() {
     });
 }
 
+function waitForSplashImage() {
+    const img = document.getElementById('splash-bg');
+    if (!img) return Promise.resolve(false);
+    return new Promise(resolve => {
+        const finish = async () => {
+            if (!img.complete || img.naturalWidth === 0) {
+                resolve(false);
+                return;
+            }
+            if (typeof img.decode === 'function') {
+                try {
+                    await img.decode();
+                } catch {
+                    resolve(false);
+                    return;
+                }
+            }
+            resolve(true);
+        };
+        if (img.complete) {
+            finish();
+            return;
+        }
+        img.addEventListener('load', finish, { once: true });
+        img.addEventListener('error', () => resolve(false), { once: true });
+    });
+}
+
+function waitForSplashMusic() {
+    const audio = document.getElementById('splash-music');
+    if (!audio) return Promise.resolve(false);
+    const isReady = () => !audio.error && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    if (isReady()) return Promise.resolve(true);
+    if (audio.error) return Promise.resolve(false);
+    return new Promise(resolve => {
+        const finish = ready => {
+            audio.removeEventListener('canplay', onCanPlay);
+            audio.removeEventListener('error', onError);
+            resolve(ready);
+        };
+        const onCanPlay = () => {
+            if (isReady()) finish(true);
+        };
+        const onError = () => finish(false);
+        audio.addEventListener('canplay', onCanPlay);
+        audio.addEventListener('error', onError);
+        if (audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+            audio.load();
+        }
+    });
+}
+
+function preloadSplashAssets() {
+    splashPreloadPromise = Promise.all([waitForSplashImage(), waitForSplashMusic()]).then(([imageReady, musicReady]) => ({
+        imageReady,
+        musicReady,
+    }));
+    return splashPreloadPromise;
+}
+
 async function typeBootText(element, text, speedMs, session) {
     for (const character of text) {
         if (session !== bootSession) return false;
@@ -1095,10 +1156,22 @@ function startSplashLoading(session) {
         bootLoadFrame = null;
         fill.style.width = '100%';
         percent.textContent = '100%';
-        log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
-        barWrap.classList.add('hidden');
-        enterButton.classList.remove('hidden');
-        enterButton.focus({ preventScroll: true });
+        log.textContent = '> finalizing assets // waiting for splash...';
+
+        const finishLoading = async () => {
+            const assets = await (splashPreloadPromise || preloadSplashAssets());
+            if (session !== bootSession) return;
+            if (!assets.imageReady || !assets.musicReady) {
+                percent.textContent = 'ERROR';
+                log.textContent = '> asset load failed // check your connection and reload';
+                return;
+            }
+            log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
+            barWrap.classList.add('hidden');
+            enterButton.classList.remove('hidden');
+            enterButton.focus({ preventScroll: true });
+        };
+        finishLoading();
     };
     bootLoadFrame = requestAnimationFrame(tick);
 }
@@ -1138,6 +1211,7 @@ function startBootSequence() {
     enterButton.classList.remove('splash-button-pop');
 
     updateDeviceTime();
+    preloadSplashAssets();
     playBootIntro(session);
 }
 
