@@ -23,6 +23,13 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect(page.locator('#splash-screen')).toBeHidden();
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
+  const skipButton = page.locator('#skip-boot-btn');
+  await expect(skipButton).toBeVisible();
+  await expect(skipButton).toContainText('Skip intro');
+  const skipBox = await skipButton.boundingBox();
+  expect(skipBox).toBeTruthy();
+  expect(skipBox.width).toBeLessThan(160);
+  expect(skipBox.height).toBeLessThan(48);
 
   const introStyle = await page.evaluate(() => {
     const credits = document.getElementById('intro-credits');
@@ -64,6 +71,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 3000 });
   const splashShownAt = Date.now();
   await expect(page.locator('#intro-screen')).toBeHidden();
+  await expect(skipButton).toBeVisible();
 
   const getMusicState = () => page.evaluate(() => {
     const music = document.getElementById('splash-music');
@@ -189,4 +197,39 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
 
   expect(externalRequests).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('Skip intro control skips boot from intro and loading, and reloads skip boot for the session', async ({ page }) => {
+  test.setTimeout(30_000);
+  await page.goto('/');
+  const skipButton = page.locator('#skip-boot-btn');
+  await expect(skipButton).toBeVisible();
+  await expect(skipButton).toContainText('Skip intro');
+
+  // The control stays available on the loading screen and skips straight into the game.
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect(skipButton).toBeVisible();
+  await skipButton.click();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#current-location')).toHaveText('THE BRONX');
+  expect(await page.evaluate(() => sessionStorage.getItem('drugWarsBootSkipped'))).toBe('1');
+  expect(await page.evaluate(() => document.getElementById('splash-music').paused)).toBe(true);
+
+  // A reload in the same browser session skips the boot sequence.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden({ timeout: 1500 });
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#splash-music')).toHaveJSProperty('paused', true);
+
+  // Without the session flag, the intro returns and its skip control also works.
+  await page.evaluate(() => sessionStorage.removeItem('drugWarsBootSkipped'));
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeVisible();
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  await expect(skipButton).toBeVisible();
+  await skipButton.click();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => sessionStorage.getItem('drugWarsBootSkipped'))).toBe('1');
 });

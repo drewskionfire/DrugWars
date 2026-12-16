@@ -884,6 +884,7 @@ const BOOT_LOADING_LOGS = [
 ];
 
 const BOOT_MUSIC_VOLUME = 0.55;
+const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
 let bootSession = 0;
 let bootLogTimer = null;
 let bootLoadFrame = null;
@@ -904,6 +905,21 @@ function stopBootTimers() {
         bootLoadFrame = null;
     }
     bootSession += 1;
+}
+
+function hasBootSkip() {
+    try {
+        return sessionStorage.getItem(BOOT_SKIP_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function skipBoot() {
+    try {
+        sessionStorage.setItem(BOOT_SKIP_STORAGE_KEY, '1');
+    } catch {}
+    enterMiami();
 }
 
 function setSplashMusicUi(state) {
@@ -1088,6 +1104,10 @@ function startSplashLoading(session) {
 }
 
 function startBootSequence() {
+    if (hasBootSkip()) {
+        enterMiami();
+        return;
+    }
     stopBootTimers();
     stopSplashMusic();
     const session = bootSession;

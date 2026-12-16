@@ -544,6 +544,10 @@
 
         <!-- Boot Overlay: Terminal Intro Credits + Splash / Loading Screen -->
         <div id="boot-screen" class="absolute inset-0 z-[60] bg-[#020604] overflow-hidden select-none" role="dialog" aria-modal="true" aria-label="Drug Wars intro">
+            <button id="skip-boot-btn" type="button" onclick="skipBoot()" aria-label="Skip intro and start the game" class="absolute left-4 top-4 z-30 flex items-center gap-1.5 rounded-full border border-slate-500/50 bg-black/60 px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-200/90 shadow-[0_0_14px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-colors hover:border-cyan-300/50 hover:text-cyan-100 active:scale-95">
+                <span>Skip intro</span>
+                <span aria-hidden="true">&rsaquo;</span>
+            </button>
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
