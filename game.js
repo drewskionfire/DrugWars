@@ -859,5 +859,275 @@ function endGame(died = false) {
     document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
 }
 
-initGame();
+const BOOT_LOAD_MS = 5000;
+const BOOT_LOG_INTERVAL_MS = 210;
+const BOOT_LOADING_LOGS = [
+    '> mounting neon_textures.pak ................ OK',
+    '> streaming palm_tree_04.sprite ........... 87%',
+    '> calibrating sunset_gradient.bin ......... 12%',
+    '> loading mixtape_1986.ogg ................ 64%',
+    '> rasterizing chrome_bumper.shader ........ OK',
+    '> caching synthwave_skybox.dat ............ 41%',
+    '> verifying license_plate_7XK2.img ........ OK',
+    '> warming tail_light_glow.fx .............. 73%',
+    '> indexing ocean_drive_route.map .......... 58%',
+    '> decompressing cassette_hiss.raw ......... 29%',
+    '> assembling polygon_cityscape.mesh ....... 92%',
+    '> syncing vice_palm_wind.anim ............. 46%',
+    '> hashing retro_font_atlas.chr ............ OK',
+    '> streaming highway_stripes.tex ........... 67%',
+    '> calibrating dashboard_clock.timer ....... 03:21 AM',
+    '> loading night_drive_loop.mod ............ 81%',
+    '> compiling horizon_grid_lines.vert ....... 54%',
+    '> injecting retro_sunset_palette.lut ...... OK',
+    '> queuing synth_brass_stab.wav ............ 38%'
+];
+
+const BOOT_MUSIC_VOLUME = 0.55;
+let bootSession = 0;
+let bootLogTimer = null;
+let bootLoadFrame = null;
+let bootMusicWanted = false;
+let bootMusicState = 'off';
+
+function bootDelay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function stopBootTimers() {
+    if (bootLogTimer !== null) {
+        clearInterval(bootLogTimer);
+        bootLogTimer = null;
+    }
+    if (bootLoadFrame !== null) {
+        cancelAnimationFrame(bootLoadFrame);
+        bootLoadFrame = null;
+    }
+    bootSession += 1;
+}
+
+function setSplashMusicUi(state) {
+    bootMusicState = state;
+    const button = document.getElementById('splash-music-btn');
+    const label = document.getElementById('splash-music-label');
+    if (!button || !label) return;
+    button.classList.toggle('is-playing', state === 'playing');
+    button.classList.toggle('is-blocked', state === 'blocked');
+    button.setAttribute('aria-pressed', state === 'playing' ? 'true' : 'false');
+    if (state === 'playing') {
+        label.textContent = 'SYNTHWAVE FM 86';
+        button.setAttribute('aria-label', 'Pause splash music');
+    } else if (state === 'blocked') {
+        label.textContent = 'TAP FOR SOUND';
+        button.setAttribute('aria-label', 'Play splash music');
+    } else {
+        label.textContent = 'SOUND OFF';
+        button.setAttribute('aria-label', 'Play splash music');
+    }
+}
+
+function playSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    music.volume = BOOT_MUSIC_VOLUME;
+    let attempt;
+    try {
+        attempt = music.play();
+    } catch {
+        if (bootMusicWanted) setSplashMusicUi('blocked');
+        return;
+    }
+    if (attempt && typeof attempt.then === 'function') {
+        attempt.then(() => {
+            if (bootMusicWanted) setSplashMusicUi('playing');
+        }).catch(() => {
+            if (bootMusicWanted) setSplashMusicUi('blocked');
+        });
+    } else if (bootMusicWanted) {
+        setSplashMusicUi('playing');
+    }
+}
+
+function startSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    bootMusicWanted = true;
+    music.pause();
+    try { music.currentTime = 0; } catch {}
+    setSplashMusicUi('blocked');
+    playSplashMusic();
+}
+
+function stopSplashMusic() {
+    bootMusicWanted = false;
+    const music = document.getElementById('splash-music');
+    if (music) {
+        music.pause();
+        try { music.currentTime = 0; } catch {}
+    }
+    setSplashMusicUi('off');
+}
+
+function toggleSplashMusic() {
+    if (bootMusicState === 'playing') {
+        stopSplashMusic();
+        return;
+    }
+    bootMusicWanted = true;
+    playSplashMusic();
+}
+
+function initSplashMusic() {
+    const splashScreen = document.getElementById('splash-screen');
+    if (!splashScreen) return;
+    splashScreen.addEventListener('pointerdown', event => {
+        if (bootMusicState !== 'blocked') return;
+        if (event.target.closest('#splash-music-btn, #enter-miami-btn')) return;
+        bootMusicWanted = true;
+        playSplashMusic();
+    });
+}
+
+async function typeBootText(element, text, speedMs, session) {
+    for (const character of text) {
+        if (session !== bootSession) return false;
+        element.textContent += character;
+        await bootDelay(speedMs);
+    }
+    return session === bootSession;
+}
+
+async function playBootIntro(session) {
+    const introScreen = document.getElementById('intro-screen');
+    const splashScreen = document.getElementById('splash-screen');
+    const credits = document.getElementById('intro-credits');
+    const line1 = document.getElementById('intro-line-1');
+    const line2 = document.getElementById('intro-line-2');
+    const text1 = document.getElementById('intro-text-1');
+    const text2 = document.getElementById('intro-text-2');
+    const cursor1 = document.getElementById('intro-cursor-1');
+
+    await bootDelay(350);
+    if (session !== bootSession) return;
+
+    if (!await typeBootText(text1, 'Produced by', 50, session)) return;
+    await bootDelay(800);
+    if (session !== bootSession) return;
+
+    line1.classList.add('is-faded');
+    await bootDelay(680);
+    if (session !== bootSession) return;
+
+    text1.textContent = '';
+    line1.classList.remove('is-faded');
+    await bootDelay(180);
+    if (session !== bootSession) return;
+
+    if (!await typeBootText(text1, 'ONFiRe Studios', 50, session)) return;
+    await bootDelay(500);
+    if (session !== bootSession) return;
+
+    cursor1.classList.add('hidden');
+    line2.classList.remove('hidden');
+    if (!await typeBootText(text2, 'Powered by NerdyBirdy Integrated Systems 2026', 36, session)) return;
+    await bootDelay(900);
+    if (session !== bootSession) return;
+
+    credits.classList.add('is-faded');
+    await bootDelay(700);
+    if (session !== bootSession) return;
+
+    introScreen.classList.add('hidden');
+    splashScreen.classList.remove('hidden');
+    splashScreen.classList.add('splash-pop');
+    startSplashLoading(session);
+}
+
+function startSplashLoading(session) {
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    const enterButton = document.getElementById('enter-miami-btn');
+    let logIndex = 0;
+    startSplashMusic();
+
+    const showNextLog = () => {
+        if (session !== bootSession) return;
+        log.textContent = BOOT_LOADING_LOGS[logIndex % BOOT_LOADING_LOGS.length];
+        logIndex += 1;
+    };
+    showNextLog();
+    bootLogTimer = setInterval(showNextLog, BOOT_LOG_INTERVAL_MS);
+
+    const startedAt = performance.now();
+    const tick = now => {
+        if (session !== bootSession) return;
+        const progress = Math.min(1, Math.max(0, (now - startedAt) / BOOT_LOAD_MS));
+        fill.style.width = `${(progress * 100).toFixed(2)}%`;
+        percent.textContent = `${Math.floor(progress * 100)}%`;
+
+        if (progress < 1) {
+            bootLoadFrame = requestAnimationFrame(tick);
+            return;
+        }
+
+        if (bootLogTimer !== null) {
+            clearInterval(bootLogTimer);
+            bootLogTimer = null;
+        }
+        bootLoadFrame = null;
+        fill.style.width = '100%';
+        percent.textContent = '100%';
+        log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
+        barWrap.classList.add('hidden');
+        enterButton.classList.remove('hidden');
+        enterButton.focus({ preventScroll: true });
+    };
+    bootLoadFrame = requestAnimationFrame(tick);
+}
+
+function startBootSequence() {
+    stopBootTimers();
+    stopSplashMusic();
+    const session = bootSession;
+    const bootScreen = document.getElementById('boot-screen');
+    const introScreen = document.getElementById('intro-screen');
+    const splashScreen = document.getElementById('splash-screen');
+    const credits = document.getElementById('intro-credits');
+    const line1 = document.getElementById('intro-line-1');
+    const line2 = document.getElementById('intro-line-2');
+
+    bootScreen.classList.remove('hidden');
+    introScreen.classList.remove('hidden');
+    credits.classList.remove('is-faded');
+    line1.classList.remove('is-faded');
+    document.getElementById('intro-text-1').textContent = '';
+    document.getElementById('intro-text-2').textContent = '';
+    document.getElementById('intro-cursor-1').classList.remove('hidden');
+    line2.classList.add('hidden');
+
+    splashScreen.classList.add('hidden');
+    splashScreen.classList.remove('splash-pop');
+    document.getElementById('loading-bar-wrap').classList.remove('hidden');
+    document.getElementById('loading-bar-fill').style.width = '0%';
+    document.getElementById('loading-percent').textContent = '0%';
+    document.getElementById('loading-log').textContent = '> initializing night drive systems...';
+    const enterButton = document.getElementById('enter-miami-btn');
+    enterButton.classList.add('hidden');
+    enterButton.classList.remove('splash-button-pop');
+
+    updateDeviceTime();
+    playBootIntro(session);
+}
+
+function enterMiami() {
+    stopBootTimers();
+    stopSplashMusic();
+    document.getElementById('boot-screen')?.classList.add('hidden');
+    initGame();
+}
+
+initSplashMusic();
+startBootSequence();
 setInterval(updateDeviceTime, 30000);

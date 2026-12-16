@@ -43,6 +43,22 @@ test('source app loads its fonts locally and makes no external network requests'
   });
 
   await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeVisible();
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  const splashImage = await page.evaluate(async () => {
+    const img = document.getElementById('splash-bg');
+    try { await img.decode(); } catch {}
+    return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  expect(splashImage).toEqual({ src: './assets/splash-bg.jpg', width: 736, height: 1104 });
+  const splashAudio = await page.evaluate(() => {
+    const audio = document.getElementById('splash-music');
+    return { src: audio.getAttribute('src'), loop: audio.loop, preload: audio.preload };
+  });
+  expect(splashAudio).toEqual({ src: './assets/splash-music.mp3', loop: true, preload: 'auto' });
+
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
 
@@ -69,7 +85,11 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('fonts.gstatic.com');
   expect(html).not.toContain('href="./styles.css"');
   expect(html).not.toContain('src="./game.js"');
+  expect(html).not.toContain('src="./assets/splash-bg.jpg"');
+  expect(html).not.toContain('src="./assets/splash-music.mp3"');
   expect(html).toContain('data:font/woff2;base64,');
+  expect(html).toContain('data:image/jpeg;base64,');
+  expect(html).toContain('data:audio/mpeg;base64,');
 
   const externalRequests = [];
   const errors = [];
@@ -86,6 +106,42 @@ test('single-file export works from file:// with no network and keeps gameplay w
   });
 
   await page.goto(pathToFileURL(standaloneFile).href);
+  await expect(page.locator('#boot-screen')).toBeVisible();
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  const embeddedSplash = await page.evaluate(async () => {
+    const img = document.getElementById('splash-bg');
+    try { await img.decode(); } catch {}
+    return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  expect(embeddedSplash.src.startsWith('data:image/jpeg;base64,')).toBe(true);
+  expect(embeddedSplash.width).toBe(736);
+  expect(embeddedSplash.height).toBe(1104);
+  const embeddedAudio = await page.evaluate(async () => {
+    const audio = document.getElementById('splash-music');
+    if (audio.readyState < 1) {
+      audio.load();
+      await new Promise(resolve => {
+        audio.addEventListener('loadedmetadata', resolve, { once: true });
+        audio.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 3000);
+      });
+    }
+    return {
+      src: audio.getAttribute('src'),
+      loop: audio.loop,
+      readyState: audio.readyState,
+      duration: audio.duration,
+      errorCode: audio.error ? audio.error.code : null,
+    };
+  });
+  expect(embeddedAudio.src.startsWith('data:audio/mpeg;base64,')).toBe(true);
+  expect(embeddedAudio.loop).toBe(true);
+  expect(embeddedAudio.errorCode).toBeNull();
+  expect(embeddedAudio.readyState).toBeGreaterThanOrEqual(1);
+  expect(embeddedAudio.duration).toBeGreaterThan(20);
+
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
 

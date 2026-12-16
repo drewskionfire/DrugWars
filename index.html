@@ -536,6 +536,45 @@
             </button>
         </div>
 
+        <!-- Boot Overlay: Terminal Intro Credits + Splash / Loading Screen -->
+        <div id="boot-screen" class="absolute inset-0 z-[60] bg-[#020604] overflow-hidden select-none" role="dialog" aria-modal="true" aria-label="Drug Wars intro">
+            <!-- Terminal Intro -->
+            <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
+                <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
+                <div id="intro-credits" class="intro-fade relative z-10 w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
+                    <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
+                    <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>
+                </div>
+            </div>
+
+            <!-- Splash / Loading Screen -->
+            <div id="splash-screen" class="absolute inset-0 hidden bg-[#070312]">
+                <img id="splash-bg" src="./assets/splash-bg.jpg" alt="" width="736" height="1104" draggable="false" class="absolute inset-0 w-full h-full object-cover object-center">
+                <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/85" aria-hidden="true"></div>
+                <button id="splash-music-btn" type="button" onclick="toggleSplashMusic()" aria-label="Play splash music" aria-pressed="false" title="Synth Wave by Alex McCulloch (CC0)" class="splash-music-btn is-blocked absolute right-4 top-4 z-20 flex items-center gap-2 rounded-full border border-cyan-300/50 bg-black/70 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.28)] backdrop-blur-sm transition-transform active:scale-95">
+                    <span class="splash-music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span id="splash-music-label">TAP FOR SOUND</span>
+                </button>
+                <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-5 pb-7 pt-10">
+                    <div id="loading-log" class="h-5 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 [text-shadow:0_0_8px_rgba(34,211,238,0.65)]" aria-live="off">&gt; initializing night drive systems...</div>
+                    <div id="loading-bar-wrap" class="w-full">
+                        <div class="relative h-12 w-full overflow-hidden rounded-xl border border-cyan-300/50 bg-[#070312] shadow-[0_0_22px_rgba(236,72,153,0.38),inset_0_1px_0_rgba(255,255,255,0.12)]">
+                            <div id="loading-bar-fill" class="absolute inset-y-0 left-0 w-0 bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 shadow-[0_0_16px_rgba(244,114,182,0.75)] transition-[width] duration-100 ease-linear"></div>
+                            <div class="absolute inset-0 flex items-center justify-between px-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/95 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+                                <span>Loading assets</span>
+                                <span id="loading-percent">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="enter-miami-btn" type="button" onclick="enterMiami()" class="splash-button-pop hidden h-12 w-full rounded-xl border border-amber-200/80 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.55),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
+                        Enter Miami 1986
+                    </button>
+                </div>
+            </div>
+            <!-- Splash music: "Synth Wave" by Alex McCulloch (Pro Sensory), CC0 1.0. Trimmed to a 22s loop. -->
+            <audio id="splash-music" src="./assets/splash-music.mp3" preload="auto" loop playsinline></audio>
+        </div>
+
     </div>
 
     <script src="./game.js"></script>

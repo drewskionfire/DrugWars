@@ -50,6 +50,9 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.goto('/');
+  // Boot flow has its own tests; start the game menu directly for gameplay tests.
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 });
 
@@ -269,6 +272,7 @@ async function expectFreshGame(page) {
   });
   expect(await readVisibleModals(page)).toEqual([]);
   await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#boot-screen')).toBeHidden();
 }
 
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
