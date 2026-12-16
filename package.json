@@ -1,0 +1,13 @@
+{
+  "name": "drug-wars-mobile",
+  "version": "3.5.2",
+  "private": true,
+  "description": "Touch-friendly Drug Wars trade simulator.",
+  "scripts": {
+    "build": "tailwindcss -i ./src/input.css -o ./styles.css --minify",
+    "serve": "python3 -m http.server 3000 --bind 0.0.0.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

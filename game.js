@@ -1,0 +1,863 @@
+'use strict';
+
+const MAX_DAYS = 30;
+const START_LOCATION = 'THE BRONX';
+const START_CASH = 2000;
+const START_DEBT = 5500;
+const START_COAT_CAPACITY = 100;
+const MAX_COAT_CAPACITY = 150;
+const COAT_UPGRADE_COST = 3000;
+const COAT_UPGRADE_AMOUNT = 50;
+const BASE_MAX_HEALTH = 100;
+const ARMOR_COST = 1500;
+const ARMOR_HEALTH_BONUS = 50;
+const LOAN_AMOUNT = 2000;
+const DAILY_DEBT_RATE = 0.10;
+const DAILY_BANK_RATE = 0.05;
+const BRIBE_COST = 1500;
+const POLICE_RAID_CHANCE = 0.25;
+
+const MODAL_IDS = [
+    'price-compare-modal',
+    'street-market-modal',
+    'trade-modal',
+    'travel-modal',
+    'bank-modal',
+    'shark-modal',
+    'gun-modal',
+    'police-modal',
+    'gameover-modal'
+];
+
+const state = {
+    day: 1,
+    maxDays: MAX_DAYS,
+    location: START_LOCATION,
+    cash: START_CASH,
+    debt: START_DEBT,
+    bank: 0,
+    health: BASE_MAX_HEALTH,
+    maxHealth: BASE_MAX_HEALTH,
+    hasArmor: false,
+    weapon: 'No Weapon',
+    coatMax: START_COAT_CAPACITY,
+    inventory: {},
+    prices: {},
+    locationPrices: {},
+    currentEvent: null,
+    activeTradeDrug: null,
+    tradeMode: 'BUY',
+    tradeQty: 0,
+    maxTrade: 0
+};
+
+const DRUG_DATA = [
+    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️' },
+    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉' },
+    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈' },
+    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿' },
+    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊' },
+    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪' },
+    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪' },
+    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
+];
+
+const LOCATIONS = [
+    'THE BRONX', 'MANHATTAN', 'BROOKLYN', 'QUEENS', 'STATEN ISLAND', 'CONEY ISLAND'
+];
+
+const EVENTS = [
+    { text: "Cops raid Manhattan! Acid prices plummeting in Queens!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN QUEENS!", targetLoc: 'QUEENS' },
+    { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.2, msg: "COKE PRICES SURGE!", targetLoc: null },
+    { text: "A tanker bust lowers supply of Heroin across NYC!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
+    { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.4, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
+    { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 3.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
+    { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
+    { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
+    { text: "A massive shipment of Peyote arrived in the city!", drug: 'peyote', factor: 0.3, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+];
+
+const WEAPONS = [
+    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38' },
+    { name: '9mm Pistol', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm' },
+    { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun' }
+];
+
+function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+}
+
+function formatMoney(amount) {
+    const value = Math.round(amount);
+    const sign = value < 0 ? '-' : '';
+    return `${sign}$${Math.abs(value).toLocaleString('en-US')}`;
+}
+
+function normalizeQuantity(value, max) {
+    const parsed = Number.parseInt(value, 10);
+    if (!Number.isFinite(parsed)) return 0;
+    return clamp(parsed, 0, Math.max(0, max));
+}
+
+function updateDeviceTime() {
+    const timeElement = document.getElementById('device-time');
+    if (!timeElement) return;
+    timeElement.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function initGame() {
+    hideAllPopups();
+    highlightNav('market');
+
+    state.day = 1;
+    state.maxDays = MAX_DAYS;
+    state.location = START_LOCATION;
+    state.cash = START_CASH;
+    state.debt = START_DEBT;
+    state.bank = 0;
+    state.health = BASE_MAX_HEALTH;
+    state.maxHealth = BASE_MAX_HEALTH;
+    state.hasArmor = false;
+    state.weapon = 'No Weapon';
+    state.coatMax = START_COAT_CAPACITY;
+    state.inventory = Object.fromEntries(DRUG_DATA.map(d => [d.id, 0]));
+    state.prices = {};
+    state.locationPrices = {};
+    state.currentEvent = null;
+    state.activeTradeDrug = null;
+    state.tradeMode = 'BUY';
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+
+    generatePrices();
+    updateUI();
+    updateDeviceTime();
+}
+
+function generatePrices() {
+    state.currentEvent = null;
+    state.locationPrices = {};
+    const chosenEvent = Math.random() < 0.4 ? EVENTS[Math.floor(Math.random() * EVENTS.length)] : null;
+    let eventApplied = false;
+
+    LOCATIONS.forEach(loc => {
+        state.locationPrices[loc] = {};
+        DRUG_DATA.forEach(d => {
+            let price = Math.floor(Math.random() * (d.max - d.min) + d.min);
+            const matchesTarget = chosenEvent && chosenEvent.drug === d.id && (!chosenEvent.targetLoc || chosenEvent.targetLoc === loc);
+            if (matchesTarget) {
+                price = Math.max(1, Math.floor(price * chosenEvent.factor));
+                eventApplied = true;
+            }
+            state.locationPrices[loc][d.id] = price;
+        });
+    });
+
+    if (eventApplied) {
+        state.currentEvent = chosenEvent;
+    }
+
+    const ticker = document.getElementById('event-ticker');
+    const tickerText = document.getElementById('ticker-text');
+    if (!ticker || !tickerText) return;
+
+    if (state.currentEvent) {
+        ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d bg-rose-950/35 border-rose-800/70 rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
+        const headline = document.createElement('span');
+        headline.className = 'text-rose-400 font-extrabold uppercase';
+        headline.textContent = `[EVENT] ${state.currentEvent.msg}`;
+        tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(state.currentEvent.text));
+    } else {
+        ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
+        tickerText.textContent = `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+    }
+}
+
+function updateUI() {
+    state.prices = { ...(state.locationPrices[state.location] || {}) };
+
+    const progress = clamp((state.day / state.maxDays) * 100, 0, 100);
+    document.getElementById('day-text').textContent = `DAY ${state.day} / ${state.maxDays}`;
+    document.getElementById('day-progress-bar').style.width = `${progress}%`;
+    document.getElementById('current-location').textContent = state.location;
+    document.getElementById('stat-cash').textContent = formatMoney(state.cash);
+    document.getElementById('stat-debt').textContent = formatMoney(state.debt);
+    document.getElementById('stat-bank').textContent = formatMoney(state.bank);
+
+    const usedSlots = getUsedSlots();
+    document.getElementById('stat-coat').textContent = `${usedSlots} / ${state.coatMax}`;
+    document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('stat-weapon').textContent = state.weapon;
+    document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
+    document.getElementById('compare-modal-subtitle').textContent = `All 6 districts compared to ${state.location}`;
+
+    renderMarketList();
+    renderPriceComparison();
+    renderBankState();
+    renderSharkState();
+    renderWeaponShopState();
+}
+
+function renderMarketList() {
+    const marketList = document.getElementById('market-list');
+    marketList.replaceChildren();
+
+    DRUG_DATA.forEach(d => {
+        const price = state.prices[d.id] ?? 0;
+        const owned = state.inventory[d.id] ?? 0;
+        const isEvent = state.currentEvent && state.currentEvent.drug === d.id && (!state.currentEvent.targetLoc || state.currentEvent.targetLoc === state.location);
+
+        let trendBadge = '';
+        if (isEvent) {
+            trendBadge = state.currentEvent.factor < 1
+                ? `<span class="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▼ CHEAP!</span>`
+                : `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▲ HIGH!</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = "card-3d rounded-xl p-2.5 flex justify-between items-center gap-2";
+        card.innerHTML = `
+            <div onclick="openTradeModal('${d.id}', 'BUY')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${d.icon}</span>
+                <div class="min-w-0">
+                    <div class="flex items-center flex-wrap gap-y-1">
+                        <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
+                        ${trendBadge}
+                    </div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
+                        <span>Price: <span class="text-emerald-400 font-bold">${formatMoney(price)}</span></span>
+                        <span>Own: <span class="text-accentCyan font-bold">${owned}</span></span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+                <button onclick="openTradeModal('${d.id}', 'BUY')" class="btn-3d btn-3d-emerald-soft px-3 py-1.5 text-emerald-300 font-extrabold text-[10.5px] rounded-lg">BUY</button>
+                <button onclick="openTradeModal('${d.id}', 'SELL')" class="btn-3d btn-3d-rose-soft px-3 py-1.5 text-rose-300 font-extrabold text-[10.5px] rounded-lg ${owned > 0 ? '' : 'opacity-40'}" ${owned > 0 ? '' : 'disabled'}>SELL</button>
+            </div>
+        `;
+        marketList.appendChild(card);
+    });
+}
+
+function renderPriceComparison() {
+    const list = document.getElementById('price-comparison-list');
+    if (!list) return;
+    list.replaceChildren();
+
+    DRUG_DATA.forEach(d => {
+        const currentPrice = state.prices[d.id] ?? 0;
+
+        const districtRowsHtml = LOCATIONS.map(loc => {
+            const locPrice = state.locationPrices[loc]?.[d.id] ?? currentPrice;
+            const isCurrent = loc === state.location;
+            let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
+
+            if (locPrice > currentPrice) {
+                arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
+            } else if (locPrice < currentPrice) {
+                arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+            }
+
+            return `
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
+                    isCurrent
+                        ? 'bg-accentCyan/10 border-accentCyan/40'
+                        : 'bg-slate-950/85 border-slate-800/80'
+                }">
+                    <div class="min-w-0 pr-1.5">
+                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
+                        <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(locPrice)}</div>
+                    </div>
+                    <div class="shrink-0 flex items-center">
+                        ${arrowHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const card = document.createElement('div');
+        card.className = "card-3d rounded-xl p-2.5 space-y-2";
+        card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${d.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-xs text-slate-100 tracking-wide">${d.name}</div>
+                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="text-emerald-400 font-bold">${formatMoney(currentPrice)}</span></div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold text-accentCyan bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md shrink-0">Own: ${state.inventory[d.id]}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                ${districtRowsHtml}
+            </div>
+        `;
+        list.appendChild(card);
+    });
+}
+
+function getUsedSlots() {
+    return Object.values(state.inventory).reduce((total, amount) => total + amount, 0);
+}
+
+function openPriceComparisonModal() {
+    hideAllPopups();
+    document.getElementById('price-compare-modal').classList.remove('hidden');
+    highlightNav('market');
+    updateUI();
+}
+
+function closePriceComparisonModal() {
+    document.getElementById('price-compare-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function openStreetMarketModal() {
+    hideAllPopups();
+    document.getElementById('street-market-modal').classList.remove('hidden');
+    highlightNav('market');
+    updateUI();
+}
+
+function closeStreetMarketModal() {
+    document.getElementById('street-market-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function openTradeModal(drugId, mode = 'BUY') {
+    const drug = DRUG_DATA.find(d => d.id === drugId);
+    if (!drug) return;
+
+    state.activeTradeDrug = drug;
+    state.tradeMode = mode === 'SELL' ? 'SELL' : 'BUY';
+    state.tradeQty = 0;
+
+    const modal = document.getElementById('trade-modal');
+    modal.classList.remove('hidden');
+    modal.scrollTop = 0;
+
+    document.getElementById('modal-drug-icon').textContent = drug.icon;
+    updateTradeModalUI();
+}
+
+function closeTradeModal() {
+    document.getElementById('trade-modal').classList.add('hidden');
+    state.activeTradeDrug = null;
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+}
+
+function setTradeMode(mode) {
+    state.tradeMode = mode === 'SELL' ? 'SELL' : 'BUY';
+    state.tradeQty = 0;
+    updateTradeModalUI();
+}
+
+function updateTradeModalUI(preserveQtyInput = false) {
+    const drug = state.activeTradeDrug;
+    if (!drug) return;
+
+    const price = state.prices[drug.id] ?? 0;
+    const owned = state.inventory[drug.id] ?? 0;
+    const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
+
+    const tabBuy = document.getElementById('tab-buy');
+    const tabSell = document.getElementById('tab-sell');
+    const actionBtn = document.getElementById('modal-action-btn');
+    const isBuy = state.tradeMode === 'BUY';
+    const tabInactive = "btn-3d btn-3d-slate py-2 text-xs font-extrabold rounded-lg text-slate-300";
+
+    tabBuy.className = isBuy ? "btn-3d btn-3d-emerald py-2 text-xs font-black rounded-lg text-slate-950" : tabInactive;
+    tabSell.className = isBuy ? tabInactive : "btn-3d btn-3d-rose py-2 text-xs font-black rounded-lg text-white";
+    document.getElementById('modal-title').textContent = `${state.tradeMode} ${drug.name}`;
+    actionBtn.textContent = isBuy ? "CONFIRM PURCHASE" : "CONFIRM SALE";
+    actionBtn.className = `btn-3d w-full py-3.5 font-black rounded-2xl text-sm tracking-wider flex justify-center items-center gap-2 ${isBuy ? 'btn-3d-emerald text-slate-950' : 'btn-3d-rose text-white'}`;
+    state.maxTrade = isBuy ? (price > 0 ? Math.min(Math.floor(state.cash / price), freeSlots) : 0) : owned;
+
+    state.tradeQty = normalizeQuantity(state.tradeQty, state.maxTrade);
+
+    document.getElementById('modal-price').textContent = formatMoney(price);
+    document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
+
+    const qtyInput = document.getElementById('trade-qty');
+    qtyInput.max = String(state.maxTrade);
+    if (!preserveQtyInput) {
+        qtyInput.value = String(state.tradeQty);
+    }
+
+    const slider = document.getElementById('qty-slider');
+    slider.max = String(state.maxTrade);
+    slider.value = String(state.tradeQty);
+    slider.disabled = state.maxTrade <= 0;
+
+    const totalCost = state.tradeQty * price;
+    document.getElementById('modal-breakdown-unit').textContent = formatMoney(price);
+    document.getElementById('modal-breakdown-total').textContent = formatMoney(totalCost);
+
+    const mathLabel = document.getElementById('modal-math-label');
+    const mathResult = document.getElementById('modal-math-result');
+
+    mathLabel.textContent = isBuy ? "Cash Remaining:" : "New Cash Total:";
+    mathResult.textContent = formatMoney(isBuy ? state.cash - totalCost : state.cash + totalCost);
+
+    actionBtn.disabled = state.tradeQty <= 0;
+}
+
+function adjustQuantity(delta) {
+    state.tradeQty = normalizeQuantity(state.tradeQty + delta, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function onSliderChange() {
+    state.tradeQty = normalizeQuantity(document.getElementById('qty-slider').value, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function setQtyPercent(pct) {
+    state.tradeQty = Math.floor(state.maxTrade * pct);
+    updateTradeModalUI();
+}
+
+function onQtyInput() {
+    const input = document.getElementById('trade-qty');
+    state.tradeQty = normalizeQuantity(input.value, state.maxTrade);
+    updateTradeModalUI(true);
+}
+
+function validateQtyInput() {
+    const input = document.getElementById('trade-qty');
+    state.tradeQty = normalizeQuantity(input.value, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function executeTrade() {
+    const drug = state.activeTradeDrug;
+    if (!drug) return;
+
+    const qty = normalizeQuantity(state.tradeQty, state.maxTrade);
+    state.tradeQty = qty;
+    if (qty <= 0) {
+        alert("Please select a valid quantity!");
+        return;
+    }
+
+    const price = state.prices[drug.id] ?? 0;
+    const total = qty * price;
+
+    if (state.tradeMode === 'BUY') {
+        if (total > state.cash) {
+            alert("Not enough cash!");
+            return;
+        }
+        if (getUsedSlots() + qty > state.coatMax) {
+            alert("Not enough trenchcoat space!");
+            return;
+        }
+        state.cash -= total;
+        state.inventory[drug.id] += qty;
+    } else {
+        if ((state.inventory[drug.id] ?? 0) < qty) {
+            alert("You don't have that many to sell!");
+            return;
+        }
+        state.cash += total;
+        state.inventory[drug.id] -= qty;
+    }
+
+    closeTradeModal();
+    updateUI();
+}
+
+function openTravelModal() {
+    hideAllPopups();
+    document.getElementById('travel-modal').classList.remove('hidden');
+    highlightNav('travel');
+    renderTravelList();
+}
+
+function renderTravelList() {
+    const list = document.getElementById('travel-list');
+    list.replaceChildren();
+
+    LOCATIONS.forEach(loc => {
+        const isCurrent = loc === state.location;
+        const card = document.createElement('div');
+        card.className = `card-3d p-3.5 rounded-2xl flex justify-between items-center gap-3 ${
+            isCurrent ? 'border-accentCyan/50 text-accentCyan' : ''
+        }`;
+
+        card.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+                <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
+                <div class="min-w-0">
+                    <span class="font-bold text-sm text-slate-100">${loc}</span>
+                    <p class="text-[10px] text-slate-400">${isCurrent ? 'Current Location' : 'Subway transit • Advances 1 Day'}</p>
+                </div>
+            </div>
+            ${isCurrent
+                ? '<span class="text-xs font-bold bg-accentCyan/20 text-accentCyan px-3 py-1 rounded-full border border-accentCyan/30 shrink-0">HERE</span>'
+                : `<button onclick="travelTo('${loc}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
+            }
+        `;
+        list.appendChild(card);
+    });
+}
+
+function closeTravelModal() {
+    document.getElementById('travel-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function travelTo(loc) {
+    if (!LOCATIONS.includes(loc) || loc === state.location) return;
+
+    state.location = loc;
+    state.day += 1;
+    state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+
+    closeTravelModal();
+
+    if (state.day > state.maxDays) {
+        endGame();
+        return;
+    }
+
+    generatePrices();
+    updateUI();
+
+    if (Math.random() < POLICE_RAID_CHANCE) {
+        triggerPoliceRaid();
+    }
+}
+
+function triggerPoliceRaid() {
+    document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('police-weapon').textContent = state.weapon;
+    document.getElementById('police-cash').textContent = formatMoney(state.cash);
+    document.getElementById('police-modal').classList.remove('hidden');
+}
+
+function finishPoliceEncounter() {
+    document.getElementById('police-modal').classList.add('hidden');
+    if (state.health <= 0) {
+        endGame(true);
+    } else {
+        updateUI();
+    }
+}
+
+function policeAction(choice) {
+    if (document.getElementById('police-modal').classList.contains('hidden')) return;
+
+    if (choice === 'run') {
+        if (Math.random() < 0.60) {
+            alert("You successfully evaded Officer Hardass in the subway tunnels!");
+        } else {
+            const damage = Math.floor(Math.random() * 30) + 15;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * 0.5);
+            state.cash -= fine;
+            alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
+        }
+        finishPoliceEncounter();
+    } else if (choice === 'fight') {
+        const weapon = WEAPONS.find(item => item.name === state.weapon);
+        if (Math.random() < (weapon ? weapon.odds : 0.15)) {
+            alert(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`);
+        } else {
+            const damage = Math.floor(Math.random() * 40) + 20;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * 0.7);
+            state.cash -= fine;
+            alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
+            DRUG_DATA.forEach(d => {
+                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
+            });
+        }
+        finishPoliceEncounter();
+    } else if (choice === 'bribe') {
+        if (state.cash >= BRIBE_COST) {
+            state.cash -= BRIBE_COST;
+            alert(`You bribed Officer Hardass with ${formatMoney(BRIBE_COST)}. He walks away looking the other way.`);
+            finishPoliceEncounter();
+        } else {
+            alert(`You don't have ${formatMoney(BRIBE_COST)} to bribe them! You tried to flee instead...`);
+            policeAction('run');
+        }
+    }
+}
+
+function openBankModal() {
+    hideAllPopups();
+    document.getElementById('bank-modal').classList.remove('hidden');
+    document.getElementById('bank-cash-display').textContent = formatMoney(state.cash);
+    document.getElementById('bank-bal-display').textContent = formatMoney(state.bank);
+    highlightNav('bank');
+    renderBankState();
+}
+
+function closeBankModal() {
+    document.getElementById('bank-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderBankState() {
+    const depositBtn = document.getElementById('bank-deposit-btn');
+    const withdrawBtn = document.getElementById('bank-withdraw-btn');
+    if (depositBtn) depositBtn.disabled = state.cash <= 0;
+    if (withdrawBtn) withdrawBtn.disabled = state.bank <= 0;
+}
+
+function bankTransaction(type) {
+    if (type === 'deposit') {
+        if (state.cash <= 0) return;
+        state.bank += state.cash;
+        state.cash = 0;
+    } else if (type === 'withdraw') {
+        if (state.bank <= 0) return;
+        state.cash += state.bank;
+        state.bank = 0;
+    } else {
+        return;
+    }
+    updateUI();
+    openBankModal();
+}
+
+function openLoanSharkModal() {
+    hideAllPopups();
+    document.getElementById('shark-modal').classList.remove('hidden');
+    document.getElementById('shark-debt-display').textContent = formatMoney(state.debt);
+    document.getElementById('shark-cash-display').textContent = formatMoney(state.cash);
+    highlightNav('shark');
+    renderSharkState();
+}
+
+function closeLoanSharkModal() {
+    document.getElementById('shark-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderSharkState() {
+    const payBtn = document.getElementById('pay-shark-btn');
+    const payLabel = document.getElementById('pay-shark-label');
+    if (!payBtn || !payLabel) return;
+
+    if (state.debt <= 0) {
+        payLabel.textContent = 'NO DEBT';
+        payBtn.disabled = true;
+    } else if (state.cash <= 0) {
+        payLabel.textContent = 'NO CASH';
+        payBtn.disabled = true;
+    } else if (state.cash >= state.debt) {
+        payLabel.textContent = 'PAY FULL DEBT';
+        payBtn.disabled = false;
+    } else {
+        payLabel.textContent = `PAY ${formatMoney(state.cash)}`;
+        payBtn.disabled = false;
+    }
+}
+
+function payLoanShark() {
+    if (state.debt <= 0) {
+        alert("You have no debt!");
+        return;
+    }
+    const payment = Math.min(state.cash, state.debt);
+    if (payment <= 0) {
+        alert("You don't have any cash to pay the shark!");
+        return;
+    }
+    state.cash -= payment;
+    state.debt -= payment;
+    updateUI();
+    openLoanSharkModal();
+}
+
+function borrowLoanShark() {
+    state.cash += LOAN_AMOUNT;
+    state.debt += LOAN_AMOUNT;
+    updateUI();
+    openLoanSharkModal();
+}
+
+function openGunShopModal() {
+    hideAllPopups();
+    document.getElementById('gun-modal').classList.remove('hidden');
+    highlightNav('guns');
+    renderWeaponShopState();
+}
+
+function closeGunShopModal() {
+    document.getElementById('gun-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function weaponRank(name) {
+    const index = WEAPONS.findIndex(weapon => weapon.name === name);
+    return index === -1 ? 0 : index + 1;
+}
+
+function renderWeaponShopState() {
+    const currentRank = weaponRank(state.weapon);
+
+    WEAPONS.forEach(weapon => {
+        const button = document.getElementById(weapon.buttonId);
+        if (!button) return;
+        const rank = weaponRank(weapon.name);
+
+        if (rank === currentRank) {
+            button.textContent = 'OWNED';
+            button.disabled = true;
+        } else if (rank < currentRank) {
+            button.textContent = 'LOWER TIER';
+            button.disabled = true;
+        } else {
+            button.textContent = 'BUY';
+            button.disabled = state.cash < weapon.cost;
+        }
+    });
+
+    const armorBtn = document.getElementById('armor-btn');
+    if (armorBtn) {
+        armorBtn.textContent = state.hasArmor ? 'OWNED' : 'BUY';
+        armorBtn.disabled = state.hasArmor || state.cash < ARMOR_COST;
+    }
+
+    const coatBtn = document.getElementById('coat-btn');
+    if (coatBtn) {
+        const coatMaxed = state.coatMax >= MAX_COAT_CAPACITY;
+        coatBtn.textContent = coatMaxed ? 'MAXED' : 'BUY';
+        coatBtn.disabled = coatMaxed || state.cash < COAT_UPGRADE_COST;
+    }
+}
+
+function buyWeapon(name) {
+    const weapon = WEAPONS.find(item => item.name === name);
+    if (!weapon) return;
+
+    if (weaponRank(state.weapon) >= weaponRank(name)) {
+        alert("You already own that weapon or a better one.");
+        return;
+    }
+    if (state.cash < weapon.cost) {
+        alert("Not enough cash!");
+        return;
+    }
+
+    state.cash -= weapon.cost;
+    state.weapon = weapon.name;
+    alert(`Purchased ${weapon.label}! Defensive combat capabilities increased.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function buyArmor() {
+    if (state.hasArmor) {
+        alert("You already own Kevlar Body Armor.");
+        return;
+    }
+    if (state.cash < ARMOR_COST) {
+        alert("Not enough cash!");
+        return;
+    }
+    state.cash -= ARMOR_COST;
+    state.hasArmor = true;
+    state.maxHealth += ARMOR_HEALTH_BONUS;
+    state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
+    alert(`Body Armor equipped! Max health is now ${state.maxHealth}.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function buyCoatUpgrade() {
+    if (state.coatMax >= MAX_COAT_CAPACITY) {
+        alert("Your trenchcoat is already fully reinforced.");
+        return;
+    }
+    if (state.cash < COAT_UPGRADE_COST) {
+        alert("Not enough cash!");
+        return;
+    }
+    state.cash -= COAT_UPGRADE_COST;
+    state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
+    alert(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function hideAllPopups() {
+    MODAL_IDS.forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+    });
+}
+
+function highlightNav(tab) {
+    const tabs = ['market', 'travel', 'shark', 'bank', 'guns'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        if (!btn) return;
+        if (t === tab) {
+            btn.classList.add('text-accentCyan');
+            btn.classList.remove('text-slate-300');
+        } else {
+            btn.classList.remove('text-accentCyan');
+            btn.classList.add('text-slate-300');
+        }
+    });
+}
+
+function setActiveTab(tab) {
+    if (tab === 'market') openStreetMarketModal();
+    if (tab === 'travel') openTravelModal();
+    if (tab === 'shark') openLoanSharkModal();
+    if (tab === 'bank') openBankModal();
+    if (tab === 'guns') openGunShopModal();
+}
+
+function endGame(died = false) {
+    hideAllPopups();
+    const modal = document.getElementById('gameover-modal');
+    modal.classList.remove('hidden');
+
+    const iconBox = document.getElementById('gameover-icon-box');
+    const title = document.getElementById('gameover-title');
+    const subtitle = document.getElementById('gameover-subtitle');
+
+    const finalCash = state.cash;
+    const finalBank = state.bank;
+    const finalDebt = state.debt;
+    const totalScore = finalCash + finalBank - finalDebt;
+
+    if (died) {
+        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-rose-500" aria-hidden="true"><use href="#i-skull"></use></svg>';
+        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5";
+        title.textContent = "WASTED";
+        title.className = "text-2xl font-black text-rose-500 tracking-wider";
+        subtitle.textContent = `Officer Hardass got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`;
+    } else {
+        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-amber-500" aria-hidden="true"><use href="#i-trophy"></use></svg>';
+        iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
+        title.textContent = "30 DAYS COMPLETED!";
+        title.className = "text-2xl font-black text-slate-100 tracking-wider";
+        subtitle.textContent = "You survived 30 days on the streets of New York!";
+    }
+
+    document.getElementById('end-cash').textContent = formatMoney(finalCash);
+    document.getElementById('end-bank').textContent = formatMoney(finalBank);
+    document.getElementById('end-debt').textContent = formatMoney(finalDebt);
+    document.getElementById('end-total').textContent = formatMoney(totalScore);
+
+    let rankText = "STREET HUSTLER";
+    if (totalScore < 0) rankText = "IN DEBT TO THE MOB";
+    else if (totalScore > 1000000) rankText = "NYC KINGPIN 👑";
+    else if (totalScore > 250000) rankText = "MAJOR DISTRIBUTOR 💰";
+    else if (totalScore > 50000) rankText = "SYNDICATE BOSS";
+    else if (totalScore > 10000) rankText = "CORNER BOSS";
+
+    document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
+}
+
+initGame();
+setInterval(updateDeviceTime, 30000);
