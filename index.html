@@ -38,8 +38,14 @@
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
     </svg>
 
+    <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
+    <div id="app-backdrop" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <img id="app-backdrop-bg" src="./assets/main-app-bg.jpg" alt="" width="1920" height="1080" draggable="false" class="absolute inset-0 h-full w-full object-cover object-center">
+        <div class="absolute inset-0 bg-gradient-to-b from-[#060913]/35 via-[#060913]/50 to-[#060913]/80"></div>
+    </div>
+
     <!-- Mobile Device Container / Simulator -->
-    <div id="game-container" class="relative w-full max-w-md sm:rounded-[40px] sm:border-8 sm:border-slate-800 bg-darkBg flex flex-col shadow-2xl overflow-hidden">
+    <div id="game-container" class="relative z-10 w-full max-w-md sm:rounded-[40px] sm:border-8 sm:border-slate-800 bg-darkBg flex flex-col shadow-2xl overflow-hidden">
 
         <!-- Top Device Status Bar -->
         <div class="shrink-0 px-5 pt-2 pb-1 flex justify-between items-center text-xs text-slate-400 font-medium select-none bg-[#090d16]">

@@ -56,6 +56,19 @@ test('source app loads its fonts locally and makes no external network requests'
     return { src: audio.getAttribute('src'), loop: audio.loop, preload: audio.preload };
   });
   expect(splashAudio).toEqual({ src: './assets/splash-music.mp3', loop: true, preload: 'auto' });
+  const appBackground = await page.evaluate(async () => {
+    const img = document.getElementById('app-backdrop-bg');
+    const backdrop = document.getElementById('app-backdrop');
+    try { await img.decode(); } catch {}
+    return {
+      src: img.getAttribute('src'),
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      position: getComputedStyle(backdrop).position,
+      gameZ: getComputedStyle(document.getElementById('game-container')).zIndex,
+    };
+  });
+  expect(appBackground).toEqual({ src: './assets/main-app-bg.jpg', width: 1920, height: 1080, position: 'fixed', gameZ: '10' });
 
   await page.evaluate(() => enterMiami());
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -85,6 +98,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('fonts.gstatic.com');
   expect(html).not.toContain('href="./styles.css"');
   expect(html).not.toContain('src="./game.js"');
+  expect(html).not.toContain('src="./assets/main-app-bg.jpg"');
   expect(html).not.toContain('src="./assets/splash-bg.jpg"');
   expect(html).not.toContain('src="./assets/splash-music.mp3"');
   expect(html).toContain('data:font/woff2;base64,');
@@ -116,6 +130,14 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(embeddedSplash.src.startsWith('data:image/jpeg;base64,')).toBe(true);
   expect(embeddedSplash.width).toBe(736);
   expect(embeddedSplash.height).toBe(1104);
+  const embeddedAppBackground = await page.evaluate(async () => {
+    const img = document.getElementById('app-backdrop-bg');
+    try { await img.decode(); } catch {}
+    return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight };
+  });
+  expect(embeddedAppBackground.src.startsWith('data:image/jpeg;base64,')).toBe(true);
+  expect(embeddedAppBackground.width).toBe(1920);
+  expect(embeddedAppBackground.height).toBe(1080);
   const embeddedAudio = await page.evaluate(async () => {
     const audio = document.getElementById('splash-music');
     if (audio.readyState < 1) {

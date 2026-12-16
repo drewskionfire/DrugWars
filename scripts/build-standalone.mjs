@@ -44,6 +44,14 @@ html = replaceOnce(
     'favicon link in index.html'
 );
 
+const appBackgroundDataUrl = `data:image/jpeg;base64,${readBase64('assets/main-app-bg.jpg')}`;
+html = replaceOnce(
+    html,
+    '<img id="app-backdrop-bg" src="./assets/main-app-bg.jpg"',
+    `<img id="app-backdrop-bg" src="${appBackgroundDataUrl}"`,
+    'main app background image in index.html'
+);
+
 const splashImageDataUrl = `data:image/jpeg;base64,${readBase64('assets/splash-bg.jpg')}`;
 html = replaceOnce(
     html,
@@ -72,7 +80,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/splash-bg.jpg"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/splash-bg.jpg"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }
