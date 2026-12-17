@@ -1991,6 +1991,7 @@ const BOOT_LOADING_LOGS = [
 
 const BOOT_MUSIC_VOLUME = 0.55;
 const BOOT_MUSIC_FADE_MS = 350;
+const BOOT_KEY_CLICK_VOLUME = 0.24;
 const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
 let bootSession = 0;
 let bootLogTimer = null;
@@ -2003,6 +2004,9 @@ let splashMusicFadeTimer = null;
 let splashMusicFadeEndTimer = null;
 let splashMusicPriming = false;
 let splashMusicUnlocked = false;
+let introKeyAudio = null;
+let introKeyNoise = null;
+let introKeyUnlockAt = 0;
 
 function bootDelay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -2345,10 +2349,81 @@ function retrySplashAssets() {
     if (bootMusicWanted) playSplashMusic();
 }
 
+function getIntroKeyAudio() {
+    if (introKeyAudio) return introKeyAudio;
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+        introKeyAudio = new Ctor();
+    } catch {
+        introKeyAudio = null;
+    }
+    return introKeyAudio;
+}
+
+function unlockIntroKeyAudio() {
+    const ctx = getIntroKeyAudio();
+    if (!ctx || ctx.state === 'running') return;
+    introKeyUnlockAt = performance.now();
+    try {
+        const attempt = ctx.resume();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    } catch {}
+}
+
+function initIntroKeyAudio() {
+    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, unlockIntroKeyAudio, { capture: true, passive: true }));
+}
+
+function playIntroKeyClick(strength = 1) {
+    const ctx = getIntroKeyAudio();
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+        if (performance.now() - introKeyUnlockAt > 500) unlockIntroKeyAudio();
+        return;
+    }
+    const now = ctx.currentTime;
+    const pitch = 0.9 + Math.random() * 0.2;
+    const level = BOOT_KEY_CLICK_VOLUME * strength * (0.75 + Math.random() * 0.25);
+    if (!introKeyNoise) {
+        const length = Math.floor(ctx.sampleRate * 0.04);
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const channel = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) channel[i] = Math.random() * 2 - 1;
+        introKeyNoise = buffer;
+    }
+    const tick = ctx.createBufferSource();
+    tick.buffer = introKeyNoise;
+    tick.playbackRate.value = pitch;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 2200 * pitch;
+    band.Q.value = 1.1;
+    const tickGain = ctx.createGain();
+    tickGain.gain.setValueAtTime(0.0001, now);
+    tickGain.gain.exponentialRampToValueAtTime(level, now + 0.003);
+    tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+    tick.connect(band).connect(tickGain).connect(ctx.destination);
+    tick.start(now);
+    tick.stop(now + 0.04);
+    const thock = ctx.createOscillator();
+    thock.type = 'sine';
+    thock.frequency.setValueAtTime(190 * pitch, now);
+    thock.frequency.exponentialRampToValueAtTime(110 * pitch, now + 0.03);
+    const thockGain = ctx.createGain();
+    thockGain.gain.setValueAtTime(0.0001, now);
+    thockGain.gain.exponentialRampToValueAtTime(level * 0.55, now + 0.004);
+    thockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+    thock.connect(thockGain).connect(ctx.destination);
+    thock.start(now);
+    thock.stop(now + 0.045);
+}
+
 async function typeBootText(element, text, speedMs, session) {
     for (const character of text) {
         if (session !== bootSession) return false;
         element.textContent += character;
+        playIntroKeyClick(character === ' ' ? 0.8 : 1);
         await bootDelay(speedMs);
     }
     return session === bootSession;
@@ -2502,6 +2577,7 @@ function enterMiami() {
 }
 
 initSplashMusic();
+initIntroKeyAudio();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
 
