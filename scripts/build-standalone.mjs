@@ -52,12 +52,12 @@ html = replaceOnce(
     'main app background image in index.html'
 );
 
-const splashImageDataUrl = `data:image/jpeg;base64,${readBase64('assets/splash-bg.jpg')}`;
+const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
 html = replaceOnce(
     html,
-    '<img id="splash-bg" src="./assets/splash-bg.jpg"',
-    `<img id="splash-bg" src="${splashImageDataUrl}"`,
-    'splash background image in index.html'
+    '<video id="splash-video" src="./assets/splash-video.mp4"',
+    `<video id="splash-video" src="${splashVideoDataUrl}"`,
+    'splash background video in index.html'
 );
 
 const splashMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/splash-music.mp3')}`;
@@ -80,7 +80,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/splash-bg.jpg"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }
