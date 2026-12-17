@@ -80,6 +80,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     return {
       paused: music.paused,
       currentTime: music.currentTime,
+      volume: music.volume,
       loop: music.loop,
       preload: music.preload,
       src: music.getAttribute('src'),
@@ -148,6 +149,29 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(playingMusic.blockedClass).toBe(false);
   expect(playingMusic.label).toBe('SYNTHWAVE FM 86');
 
+  // Music pauses when the tab goes to the background and resumes when it returns.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(async () => (await getMusicState()).paused, { timeout: 1000 }).toBe(true);
+  const pausedMusic = await getMusicState();
+  expect(pausedMusic.currentTime).toBeGreaterThan(0);
+  await page.waitForTimeout(150);
+  const stillPausedMusic = await getMusicState();
+  expect(stillPausedMusic.paused).toBe(true);
+  expect(Math.abs(stillPausedMusic.currentTime - pausedMusic.currentTime)).toBeLessThan(0.02);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(async () => {
+    const music = await getMusicState();
+    return !music.paused && music.currentTime > pausedMusic.currentTime;
+  }, { timeout: 3000 }).toBe(true);
+
   // Bar fills for about 5 seconds, then turns into the Enter button.
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 7000 });
   const loadElapsed = Date.now() - splashShownAt;
@@ -176,9 +200,28 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     return !music.paused && music.currentTime > 0;
   }, { timeout: 3000 }).toBe(true);
 
-  // Enter button loads the main game menu and starts the game.
+  // Enter button fades the music out, then loads the main game menu and starts the game.
+  await page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    window.__splashMusicSamples = [];
+    window.__splashMusicSampleTimer = setInterval(() => {
+      window.__splashMusicSamples.push({ paused: music.paused, volume: music.volume });
+    }, 15);
+  });
   await page.locator('#enter-miami-btn').click();
-  await expect.poll(async () => (await getMusicState()).paused, { timeout: 1000 }).toBe(true);
+  await expect.poll(async () => (await getMusicState()).paused, { timeout: 1500 }).toBe(true);
+  const fade = await page.evaluate(() => {
+    clearInterval(window.__splashMusicSampleTimer);
+    const music = document.getElementById('splash-music');
+    return {
+      samples: window.__splashMusicSamples,
+      volume: music.volume,
+      currentTime: music.currentTime,
+    };
+  });
+  expect(fade.volume).toBeCloseTo(0.55, 5);
+  expect(fade.currentTime).toBe(0);
+  expect(fade.samples.some(sample => sample.volume > 0.02 && sample.volume < 0.5)).toBe(true);
   const stoppedMusic = await getMusicState();
   expect(stoppedMusic.playingClass).toBe(false);
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -214,7 +257,7 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#current-location')).toHaveText('THE BRONX');
   expect(await page.evaluate(() => sessionStorage.getItem('drugWarsBootSkipped'))).toBe('1');
-  expect(await page.evaluate(() => document.getElementById('splash-music').paused)).toBe(true);
+  await expect.poll(async () => page.evaluate(() => document.getElementById('splash-music').paused), { timeout: 1500 }).toBe(true);
 
   // A reload in the same browser session skips the boot sequence.
   await page.reload();

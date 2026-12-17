@@ -1478,6 +1478,7 @@ const BOOT_LOADING_LOGS = [
 ];
 
 const BOOT_MUSIC_VOLUME = 0.55;
+const BOOT_MUSIC_FADE_MS = 350;
 const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
 let bootSession = 0;
 let bootLogTimer = null;
@@ -1485,6 +1486,9 @@ let bootLoadFrame = null;
 let bootMusicWanted = false;
 let bootMusicState = 'off';
 let splashPreloadPromise = null;
+let splashMusicPausedInBackground = false;
+let splashMusicFadeTimer = null;
+let splashMusicFadeEndTimer = null;
 
 function bootDelay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -1540,6 +1544,10 @@ function setSplashMusicUi(state) {
 function playSplashMusic() {
     const music = document.getElementById('splash-music');
     if (!music) return;
+    if (document.hidden) {
+        splashMusicPausedInBackground = bootMusicWanted;
+        return;
+    }
     music.volume = BOOT_MUSIC_VOLUME;
     let attempt;
     try {
@@ -1559,22 +1567,71 @@ function playSplashMusic() {
     }
 }
 
+function stopSplashMusicFade() {
+    if (splashMusicFadeTimer !== null) {
+        clearInterval(splashMusicFadeTimer);
+        splashMusicFadeTimer = null;
+    }
+    if (splashMusicFadeEndTimer !== null) {
+        clearTimeout(splashMusicFadeEndTimer);
+        splashMusicFadeEndTimer = null;
+    }
+}
+
+function finishSplashMusicFade() {
+    stopSplashMusicFade();
+    const music = document.getElementById('splash-music');
+    if (music) {
+        music.pause();
+        try { music.currentTime = 0; } catch {}
+        music.volume = BOOT_MUSIC_VOLUME;
+    }
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = false;
+    setSplashMusicUi('off');
+}
+
+function fadeOutSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music || music.paused) {
+        stopSplashMusic();
+        return;
+    }
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = false;
+    const startVolume = music.volume;
+    const startedAt = performance.now();
+    splashMusicFadeTimer = setInterval(() => {
+        const progress = Math.min(1, (performance.now() - startedAt) / BOOT_MUSIC_FADE_MS);
+        music.volume = Math.max(0, Math.min(1, startVolume * (1 - progress)));
+        if (progress >= 1) finishSplashMusicFade();
+    }, 30);
+    splashMusicFadeEndTimer = setTimeout(finishSplashMusicFade, BOOT_MUSIC_FADE_MS + 100);
+}
+
 function startSplashMusic() {
     const music = document.getElementById('splash-music');
     if (!music) return;
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
     bootMusicWanted = true;
     music.pause();
     try { music.currentTime = 0; } catch {}
+    music.volume = BOOT_MUSIC_VOLUME;
     setSplashMusicUi('blocked');
     playSplashMusic();
 }
 
 function stopSplashMusic() {
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
     bootMusicWanted = false;
     const music = document.getElementById('splash-music');
     if (music) {
         music.pause();
         try { music.currentTime = 0; } catch {}
+        music.volume = BOOT_MUSIC_VOLUME;
     }
     setSplashMusicUi('off');
 }
@@ -1584,16 +1641,39 @@ function toggleSplashMusic() {
         stopSplashMusic();
         return;
     }
+    splashMusicPausedInBackground = false;
     bootMusicWanted = true;
     playSplashMusic();
+}
+
+function handleSplashVisibilityChange() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    if (document.hidden) {
+        if (splashMusicFadeTimer !== null) {
+            finishSplashMusicFade();
+            return;
+        }
+        if (bootMusicWanted && !music.paused) {
+            splashMusicPausedInBackground = true;
+            music.pause();
+        }
+        return;
+    }
+    if (splashMusicPausedInBackground) {
+        splashMusicPausedInBackground = false;
+        if (bootMusicWanted) playSplashMusic();
+    }
 }
 
 function initSplashMusic() {
     const splashScreen = document.getElementById('splash-screen');
     if (!splashScreen) return;
+    document.addEventListener('visibilitychange', handleSplashVisibilityChange);
     splashScreen.addEventListener('pointerdown', event => {
         if (bootMusicState !== 'blocked') return;
         if (event.target.closest('#splash-music-btn, #enter-miami-btn')) return;
+        splashMusicPausedInBackground = false;
         bootMusicWanted = true;
         playSplashMusic();
     });
@@ -1811,7 +1891,7 @@ function startBootSequence() {
 
 function enterMiami() {
     stopBootTimers();
-    stopSplashMusic();
+    fadeOutSplashMusic();
     document.getElementById('boot-screen')?.classList.add('hidden');
     initGame();
 }
