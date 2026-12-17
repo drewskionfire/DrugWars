@@ -1117,6 +1117,19 @@ function renderFactionState() {
         panelBadge.className = `text-[9px] font-extrabold px-2 py-0.5 rounded-full border ${statusColors[status]}`;
     }
 
+    const headerFactionName = document.getElementById('header-faction-name');
+    const headerFactionStatus = document.getElementById('header-faction-status-value');
+    if (headerFactionName) headerFactionName.textContent = faction.name;
+    if (headerFactionStatus) {
+        const headerStatusColors = {
+            [FACTION_STATUS.HOSTILE]: 'text-rose-300',
+            [FACTION_STATUS.NEUTRAL]: 'text-amber-300',
+            [FACTION_STATUS.FRIENDLY]: 'text-emerald-300'
+        };
+        headerFactionStatus.textContent = status.toUpperCase();
+        headerFactionStatus.className = headerStatusColors[status] ?? 'text-slate-300';
+    }
+
     const modalStatus = document.getElementById('faction-modal-status');
     if (modalStatus) {
         modalStatus.textContent = status;

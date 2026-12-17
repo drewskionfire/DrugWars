@@ -54,8 +54,44 @@
     }
 
     .header-title {
-        font-family: 'Oswald', sans-serif;
-        letter-spacing: 0.05em;
+        font-family: 'Inter', sans-serif;
+    }
+
+    /* 80s chrome title, styled after the MIAMI splash lettering. */
+    .game-title {
+        position: relative;
+        display: inline-block;
+        flex-shrink: 0;
+        font-weight: 900;
+        font-size: clamp(0.82rem, 4.4vw, 1.1rem);
+        line-height: 1.05;
+        letter-spacing: 0.018em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        transform: skewX(-5deg);
+        filter: drop-shadow(0 1px 0 #2a0a4f) drop-shadow(0 2px 2px rgba(4, 2, 16, 0.9));
+    }
+
+    .game-title-outline,
+    .game-title-fill {
+        display: block;
+    }
+
+    .game-title-outline {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        color: #ffffff;
+        -webkit-text-stroke: 1.4px #ffffff;
+    }
+
+    .game-title-fill {
+        position: relative;
+        z-index: 1;
+        color: transparent;
+        background-image: linear-gradient(180deg, #ffffff 0%, #b9f6ff 14%, #48dcff 30%, #ffffff 44%, #5a32bf 50%, #8a3bf0 62%, #c557ff 76%, #ff8bea 90%, #fff0fc 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
     }
 
     .custom-scroll::-webkit-scrollbar {
