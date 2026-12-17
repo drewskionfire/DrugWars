@@ -303,6 +303,34 @@ test('locations: starts in Miami with 10 Florida travel cities and hidden danger
   await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(9);
 });
 
+test('danger: dangerous cities raid more often and stay unmarked in the travel list', async ({ page }) => {
+  const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
+  let current = (await readState(page)).location;
+
+  for (const loc of locations) {
+    if (loc.name === current) continue;
+    // 0.4 is above the safe raid chance (0.25) and below the danger raid chance (0.50).
+    await setTravelRandom(page, 0.5, 0.4);
+    await openTravel(page);
+    await expect(page.locator('#travel-list')).not.toContainText('*');
+    await clickTravel(page, loc.name);
+    current = loc.name;
+
+    const modal = page.locator('#police-modal');
+    if (loc.danger) {
+      await expect(modal).toBeVisible();
+      await clickPolice(page, 'TRY TO RUN');
+      await expectDialogs(page, ['You successfully evaded Officer Hardass on the backstreets!']);
+    } else {
+      await expect(modal).toBeHidden();
+    }
+    const s = await readState(page);
+    expect(s.location).toBe(loc.name);
+    expect(s.health).toBe(100);
+    expect(s.cash).toBe(2000);
+  }
+});
+
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   expect((await readState(page)).prices.weed).toBe(550);

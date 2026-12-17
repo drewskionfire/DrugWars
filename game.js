@@ -16,6 +16,7 @@ const DAILY_DEBT_RATE = 0.10;
 const DAILY_BANK_RATE = 0.05;
 const BRIBE_COST = 1500;
 const POLICE_RAID_CHANCE = 0.25;
+const DANGER_POLICE_RAID_CHANCE = 0.50;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -62,7 +63,8 @@ const DRUG_DATA = [
     { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
 ];
 
-// High-risk cities carry danger: true for the later danger system. No UI marker yet.
+// High-risk cities carry danger: true. They raise the police raid chance on arrival.
+// The flag stays hidden from city names and the travel list.
 const LOCATIONS = [
     { name: 'MIAMI', danger: true },
     { name: 'FT. LAUDERDALE', danger: false },
@@ -76,6 +78,15 @@ const LOCATIONS = [
     { name: 'PANAMA CITY', danger: false }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
+
+function isDangerousLocation(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return Boolean(entry && entry.danger);
+}
+
+function getPoliceRaidChance(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
+}
 
 const EVENTS = [
     { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
@@ -537,7 +548,7 @@ function travelTo(loc) {
     generatePrices();
     updateUI();
 
-    if (Math.random() < POLICE_RAID_CHANCE) {
+    if (Math.random() < getPoliceRaidChance(state.location)) {
         triggerPoliceRaid();
     }
 }
