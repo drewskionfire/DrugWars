@@ -25,6 +25,25 @@ const DANGER_POLICE_RUN_FINE_RATE = 0.6;
 const POLICE_FIGHT_FINE_RATE = 0.7;
 const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
 const DANGER_SELL_BONUS = 0.15;
+const FACTION_STATUS = {
+    HOSTILE: 'Hostile',
+    NEUTRAL: 'Neutral',
+    FRIENDLY: 'Friendly'
+};
+const FACTION_HOSTILE_THRESHOLD = -30;
+const FACTION_FRIENDLY_THRESHOLD = 30;
+const FACTION_MIN_REPUTATION = -100;
+const FACTION_MAX_REPUTATION = 100;
+const FACTION_TRIBUTE_COST = 1000;
+const FACTION_TRIBUTE_GAIN = 20;
+const FACTION_DEFY_PENALTY = 20;
+const FACTION_EXCLUSIVE_BUY_GAIN = 8;
+const FACTION_POLICE_RUN_PENALTY = 10;
+const FACTION_POLICE_FIGHT_PENALTY = 15;
+const FACTION_TOUGHNESS = 2;
+const FRIENDLY_BUY_DISCOUNT = 0.5;
+const FRIENDLY_SELL_MULTIPLIER = 2.5;
+const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -35,6 +54,8 @@ const MODAL_IDS = [
     'shark-modal',
     'gun-modal',
     'police-modal',
+    'faction-modal',
+    'faction-attack-modal',
     'gameover-modal'
 ];
 
@@ -53,6 +74,7 @@ const state = {
     inventory: {},
     prices: {},
     locationPrices: {},
+    reputation: {},
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -74,23 +96,85 @@ const DRUG_DATA = [
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
 // The flag stays hidden from city names and the travel list.
+// Each state has one faction. Every Florida city belongs to the Florida faction.
 const LOCATIONS = [
-    { name: 'MIAMI', danger: true },
-    { name: 'FT. LAUDERDALE', danger: false },
-    { name: 'WEST PALM BEACH', danger: true },
-    { name: 'KEY LARGO', danger: false },
-    { name: 'PALM BAY', danger: false },
-    { name: 'LAKE CITY', danger: true },
-    { name: 'TALLAHASSEE', danger: false },
-    { name: 'JACKSONVILLE', danger: true },
-    { name: 'GAINESVILLE', danger: true },
-    { name: 'PANAMA CITY', danger: false }
+    { name: 'MIAMI', danger: true, state: 'FL' },
+    { name: 'FT. LAUDERDALE', danger: false, state: 'FL' },
+    { name: 'WEST PALM BEACH', danger: true, state: 'FL' },
+    { name: 'KEY LARGO', danger: false, state: 'FL' },
+    { name: 'PALM BAY', danger: false, state: 'FL' },
+    { name: 'LAKE CITY', danger: true, state: 'FL' },
+    { name: 'TALLAHASSEE', danger: false, state: 'FL' },
+    { name: 'JACKSONVILLE', danger: true, state: 'FL' },
+    { name: 'GAINESVILLE', danger: true, state: 'FL' },
+    { name: 'PANAMA CITY', danger: false, state: 'FL' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
+const STATE_NAMES = {
+    FL: 'FLORIDA'
+};
+const FACTIONS = [
+    {
+        id: 'fl-cartel',
+        state: 'FL',
+        name: 'FLORIDA CARTEL',
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎' }
+    }
+];
+const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
 
 function isDangerousLocation(loc) {
     const entry = LOCATIONS.find(item => item.name === loc);
     return Boolean(entry && entry.danger);
+}
+
+function getFactionForState(stateCode) {
+    return STATE_FACTIONS[stateCode] || null;
+}
+
+function getFactionForLocation(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return entry ? getFactionForState(entry.state) : null;
+}
+
+function getAllDrugs() {
+    return [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug)];
+}
+
+function findDrug(drugId) {
+    return getAllDrugs().find(drug => drug.id === drugId) || null;
+}
+
+function isFactionExclusiveDrug(drugId) {
+    return FACTIONS.some(faction => faction.exclusiveDrug.id === drugId);
+}
+
+function getFactionReputation(faction) {
+    return state.reputation[faction.state] ?? 0;
+}
+
+function getFactionStatusValue(reputation) {
+    if (reputation <= FACTION_HOSTILE_THRESHOLD) return FACTION_STATUS.HOSTILE;
+    if (reputation >= FACTION_FRIENDLY_THRESHOLD) return FACTION_STATUS.FRIENDLY;
+    return FACTION_STATUS.NEUTRAL;
+}
+
+function getFactionStatusForLocation(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction ? getFactionStatusValue(getFactionReputation(faction)) : FACTION_STATUS.NEUTRAL;
+}
+
+function adjustFactionReputation(loc, delta) {
+    const faction = getFactionForLocation(loc);
+    if (!faction) return;
+    const current = getFactionReputation(faction);
+    state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
+}
+
+function getAccountedDrugsForLocation(loc) {
+    const faction = getFactionForLocation(loc);
+    if (!faction) return [...DRUG_DATA];
+    return [...DRUG_DATA, faction.exclusiveDrug];
 }
 
 function getPoliceRaidChance(loc) {
@@ -113,8 +197,41 @@ function getPoliceFightFineRate(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
 }
 
+function getFactionFightOdds() {
+    const weapon = WEAPONS.find(item => item.name === state.weapon);
+    return (weapon ? weapon.odds : 0.15) / FACTION_TOUGHNESS;
+}
+
+function getFactionEscapeChance(loc) {
+    return getPoliceEscapeChance(loc) / FACTION_TOUGHNESS;
+}
+
+function getExclusiveDrugPrice(faction, loc) {
+    const status = getFactionStatusForLocation(loc);
+    if (status === FACTION_STATUS.HOSTILE) return null;
+    if (status === FACTION_STATUS.FRIENDLY) {
+        return Math.floor(faction.exclusiveDrug.price * (1 - FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT));
+    }
+    return faction.exclusiveDrug.price;
+}
+
+function getBuyPrice(basePrice, drugId, loc) {
+    if (isFactionExclusiveDrug(drugId)) {
+        const faction = getFactionForLocation(loc);
+        if (!faction || faction.exclusiveDrug.id !== drugId) return null;
+        return getExclusiveDrugPrice(faction, loc);
+    }
+    return getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
+        ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
+        : basePrice;
+}
+
 function getSellPrice(price, loc) {
-    return isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+    let sellPrice = isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+    if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
+        sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
+    }
+    return sellPrice;
 }
 
 const EVENTS = [
@@ -171,9 +288,10 @@ function initGame() {
     state.hasArmor = false;
     state.weapon = 'No Weapon';
     state.coatMax = START_COAT_CAPACITY;
-    state.inventory = Object.fromEntries(DRUG_DATA.map(d => [d.id, 0]));
+    state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.prices = {};
     state.locationPrices = {};
+    state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -226,6 +344,8 @@ function generatePrices() {
 
 function updateUI() {
     state.prices = { ...(state.locationPrices[state.location] || {}) };
+    const localFaction = getFactionForLocation(state.location);
+    if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
 
     const progress = clamp((state.day / state.maxDays) * 100, 0, 100);
     document.getElementById('day-text').textContent = `DAY ${state.day} / ${state.maxDays}`;
@@ -247,22 +367,42 @@ function updateUI() {
     renderBankState();
     renderSharkState();
     renderWeaponShopState();
+    renderFactionState();
 }
 
 function renderMarketList() {
     const marketList = document.getElementById('market-list');
     marketList.replaceChildren();
+    const faction = getFactionForLocation(state.location);
+    const factionStatus = getFactionStatusForLocation(state.location);
 
-    DRUG_DATA.forEach(d => {
-        const price = state.prices[d.id] ?? 0;
+    getAccountedDrugsForLocation(state.location).forEach(d => {
+        const basePrice = state.prices[d.id] ?? 0;
+        const buyPrice = getBuyPrice(basePrice, d.id, state.location);
+        const displayPrice = buyPrice === null ? basePrice : buyPrice;
         const owned = state.inventory[d.id] ?? 0;
         const isEvent = state.currentEvent && state.currentEvent.drug === d.id && (!state.currentEvent.targetLoc || state.currentEvent.targetLoc === state.location);
+        const isExclusive = isFactionExclusiveDrug(d.id);
+        const buyLocked = buyPrice === null;
 
         let trendBadge = '';
         if (isEvent) {
             trendBadge = state.currentEvent.factor < 1
                 ? `<span class="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▼ CHEAP!</span>`
                 : `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▲ HIGH!</span>`;
+        }
+
+        let factionBadge = '';
+        if (isExclusive) {
+            if (buyLocked) {
+                factionBadge = `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • HOSTILE</span>`;
+            } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
+                factionBadge = `<span class="text-[9px] bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • 25% OFF</span>`;
+            } else {
+                factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION EXCLUSIVE</span>`;
+            }
+        } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
+            factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FRIENDLY • 50% OFF</span>`;
         }
 
         const card = document.createElement('div');
@@ -274,15 +414,16 @@ function renderMarketList() {
                     <div class="flex items-center flex-wrap gap-y-1">
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
                         ${trendBadge}
+                        ${factionBadge}
                     </div>
                     <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
-                        <span>Price: <span class="text-emerald-400 font-bold">${formatMoney(price)}</span></span>
+                        <span>${buyLocked ? 'Price: <span class="text-rose-400 font-bold">LOCKED</span>' : `Price: <span class="text-emerald-400 font-bold">${formatMoney(displayPrice)}</span>`}</span>
                         <span>Own: <span class="text-accentCyan font-bold">${owned}</span></span>
                     </div>
                 </div>
             </div>
             <div class="flex gap-2 shrink-0">
-                <button onclick="openTradeModal('${d.id}', 'BUY')" class="btn-3d btn-3d-emerald-soft px-3 py-1.5 text-emerald-300 font-extrabold text-[10.5px] rounded-lg">BUY</button>
+                <button onclick="openTradeModal('${d.id}', 'BUY')" class="btn-3d btn-3d-emerald-soft px-3 py-1.5 text-emerald-300 font-extrabold text-[10.5px] rounded-lg" ${buyLocked ? 'disabled' : ''}>${buyLocked ? 'LOCKED' : 'BUY'}</button>
                 <button onclick="openTradeModal('${d.id}', 'SELL')" class="btn-3d btn-3d-rose-soft px-3 py-1.5 text-rose-300 font-extrabold text-[10.5px] rounded-lg ${owned > 0 ? '' : 'opacity-40'}" ${owned > 0 ? '' : 'disabled'}>SELL</button>
             </div>
         `;
@@ -296,10 +437,12 @@ function renderPriceComparison() {
     list.replaceChildren();
 
     DRUG_DATA.forEach(d => {
-        const currentPrice = state.prices[d.id] ?? 0;
+        const currentBasePrice = state.prices[d.id] ?? 0;
+        const currentPrice = getBuyPrice(currentBasePrice, d.id, state.location) ?? currentBasePrice;
 
         const districtRowsHtml = LOCATION_NAMES.map(loc => {
-            const locPrice = state.locationPrices[loc]?.[d.id] ?? currentPrice;
+            const rawLocPrice = state.locationPrices[loc]?.[d.id] ?? currentBasePrice;
+            const locPrice = getBuyPrice(rawLocPrice, d.id, loc) ?? rawLocPrice;
             const isCurrent = loc === state.location;
             let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
 
@@ -376,12 +519,18 @@ function closeStreetMarketModal() {
 }
 
 function openTradeModal(drugId, mode = 'BUY') {
-    const drug = DRUG_DATA.find(d => d.id === drugId);
+    const drug = findDrug(drugId);
     if (!drug) return;
 
     state.activeTradeDrug = drug;
     state.tradeMode = mode === 'SELL' ? 'SELL' : 'BUY';
     state.tradeQty = 0;
+
+    if (state.tradeMode === 'BUY' && getBuyPrice(state.prices[drug.id] ?? 0, drug.id, state.location) === null) {
+        const faction = getFactionForLocation(state.location);
+        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        return;
+    }
 
     const modal = document.getElementById('trade-modal');
     modal.classList.remove('hidden');
@@ -410,7 +559,8 @@ function updateTradeModalUI(preserveQtyInput = false) {
 
     const basePrice = state.prices[drug.id] ?? 0;
     const isBuy = state.tradeMode === 'BUY';
-    const price = isBuy ? basePrice : getSellPrice(basePrice, state.location);
+    const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
+    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location);
     const owned = state.inventory[drug.id] ?? 0;
     const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
 
@@ -452,7 +602,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     mathLabel.textContent = isBuy ? "Cash Remaining:" : "New Cash Total:";
     mathResult.textContent = formatMoney(isBuy ? state.cash - totalCost : state.cash + totalCost);
 
-    actionBtn.disabled = state.tradeQty <= 0;
+    actionBtn.disabled = state.tradeQty <= 0 || (isBuy && buyPrice === null);
 }
 
 function adjustQuantity(delta) {
@@ -494,7 +644,13 @@ function executeTrade() {
     }
 
     const basePrice = state.prices[drug.id] ?? 0;
-    const price = state.tradeMode === 'BUY' ? basePrice : getSellPrice(basePrice, state.location);
+    const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
+    if (state.tradeMode === 'BUY' && buyPrice === null) {
+        const faction = getFactionForLocation(state.location);
+        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        return;
+    }
+    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
     const total = qty * price;
 
     if (state.tradeMode === 'BUY') {
@@ -508,6 +664,9 @@ function executeTrade() {
         }
         state.cash -= total;
         state.inventory[drug.id] += qty;
+        if (isFactionExclusiveDrug(drug.id)) {
+            adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
+        }
     } else {
         if ((state.inventory[drug.id] ?? 0) < qty) {
             alert("You don't have that many to sell!");
@@ -579,6 +738,13 @@ function travelTo(loc) {
     generatePrices();
     updateUI();
 
+    const factionStatus = getFactionStatusForLocation(state.location);
+    if (factionStatus === FACTION_STATUS.FRIENDLY) return;
+    if (factionStatus === FACTION_STATUS.HOSTILE) {
+        triggerFactionAttack();
+        return;
+    }
+
     if (Math.random() < getPoliceRaidChance(state.location)) {
         triggerPoliceRaid();
     }
@@ -615,6 +781,7 @@ function policeAction(choice) {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
             state.cash -= fine;
+            adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
             alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
         }
         finishPoliceEncounter();
@@ -627,8 +794,9 @@ function policeAction(choice) {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
             state.cash -= fine;
+            adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
             alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
-            DRUG_DATA.forEach(d => {
+            getAllDrugs().forEach(d => {
                 state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
             });
         }
@@ -874,7 +1042,175 @@ function setActiveTab(tab) {
     if (tab === 'guns') openGunShopModal();
 }
 
-function endGame(died = false) {
+function triggerFactionAttack() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    document.getElementById('faction-attack-title').textContent = `${faction.name} AMBUSH!`;
+    document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. They hit twice as hard as the cops.`;
+    document.getElementById('faction-attack-hp').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('faction-attack-weapon').textContent = state.weapon;
+    document.getElementById('faction-attack-cash').textContent = formatMoney(state.cash);
+    const runBtn = document.getElementById('faction-run-btn');
+    if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getFactionEscapeChance(state.location) * 100)}% Success)`;
+    document.getElementById('faction-attack-modal').classList.remove('hidden');
+}
+
+function finishFactionEncounter() {
+    document.getElementById('faction-attack-modal').classList.add('hidden');
+    if (state.health <= 0) {
+        endGame(true, 'faction');
+    } else {
+        updateUI();
+    }
+}
+
+function factionAction(choice) {
+    if (document.getElementById('faction-attack-modal').classList.contains('hidden')) return;
+    const faction = getFactionForLocation(state.location);
+    const factionName = faction ? faction.name : 'The local faction';
+
+    if (choice === 'run') {
+        if (Math.random() < getFactionEscapeChance(state.location)) {
+            alert(`You slipped past the ${factionName} and escaped into the night!`);
+        } else {
+            const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
+            state.cash -= fine;
+            alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
+        }
+        finishFactionEncounter();
+    } else if (choice === 'fight') {
+        if (Math.random() < getFactionFightOdds()) {
+            alert(`You held off the ${factionName} and escaped! They will remember this.`);
+        } else {
+            const damage = (Math.floor(Math.random() * 40) + 20) * FACTION_TOUGHNESS;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
+            state.cash -= fine;
+            alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
+            getAllDrugs().forEach(d => {
+                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
+            });
+        }
+        finishFactionEncounter();
+    }
+}
+
+function renderFactionState() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const reputation = getFactionReputation(faction);
+    const status = getFactionStatusValue(reputation);
+    const stateName = STATE_NAMES[faction.state] || faction.state;
+    const statusColors = {
+        [FACTION_STATUS.HOSTILE]: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+        [FACTION_STATUS.NEUTRAL]: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        [FACTION_STATUS.FRIENDLY]: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    };
+
+    const panelName = document.getElementById('faction-panel-name');
+    const panelBadge = document.getElementById('faction-panel-status');
+    if (panelName) panelName.textContent = faction.name;
+    if (panelBadge) {
+        panelBadge.textContent = status.toUpperCase();
+        panelBadge.className = `text-[9px] font-extrabold px-2 py-0.5 rounded-full border ${statusColors[status]}`;
+    }
+
+    const modalStatus = document.getElementById('faction-modal-status');
+    if (modalStatus) {
+        modalStatus.textContent = status;
+        modalStatus.className = `text-xs font-extrabold px-2.5 py-1 rounded-full border ${statusColors[status]}`;
+    }
+    const title = document.getElementById('faction-modal-title');
+    if (title) title.textContent = faction.name;
+    const stateLabel = document.getElementById('faction-modal-state');
+    if (stateLabel) stateLabel.textContent = `${stateName} STATE FACTION`;
+    const repText = document.getElementById('faction-rep-text');
+    if (repText) repText.textContent = `${reputation} / ${FACTION_MAX_REPUTATION}`;
+
+    const effects = document.getElementById('faction-effects');
+    if (effects) {
+        if (status === FACTION_STATUS.HOSTILE) {
+            effects.innerHTML = '<li>They attack you on arrival.</li><li>Faction fights are 2x tougher than police fights.</li><li>Exclusive drug sales are locked.</li>';
+        } else if (status === FACTION_STATUS.FRIENDLY) {
+            effects.innerHTML = '<li>No enemy attacks in this state.</li><li>Regular goods cost 50% less.</li><li>Sales pay 2.5x the normal price.</li><li>Exclusive drug is 25% off.</li>';
+        } else {
+            effects.innerHTML = '<li>Only regular police and non-faction encounters.</li><li>Standard buy and sell prices.</li><li>Exclusive drug sells at regular high retail.</li>';
+        }
+    }
+
+    const exclusivePrice = getExclusiveDrugPrice(faction, state.location);
+    const exclusiveName = document.getElementById('faction-exclusive-name');
+    if (exclusiveName) exclusiveName.textContent = `${faction.exclusiveDrug.icon} ${faction.exclusiveDrug.name}`;
+    const exclusivePriceEl = document.getElementById('faction-exclusive-price');
+    if (exclusivePriceEl) {
+        if (exclusivePrice === null) {
+            exclusivePriceEl.textContent = 'LOCKED — HOSTILE';
+        } else if (status === FACTION_STATUS.FRIENDLY) {
+            exclusivePriceEl.textContent = `${formatMoney(exclusivePrice)} (25% off ${formatMoney(faction.exclusiveDrug.price)})`;
+        } else {
+            exclusivePriceEl.textContent = `${formatMoney(exclusivePrice)} high retail`;
+        }
+    }
+    const tributeBtn = document.getElementById('faction-tribute-btn');
+    if (tributeBtn) {
+        tributeBtn.textContent = `PAY TRIBUTE (${formatMoney(FACTION_TRIBUTE_COST)}) +${FACTION_TRIBUTE_GAIN} REP`;
+        tributeBtn.disabled = state.cash < FACTION_TRIBUTE_COST || reputation >= FACTION_MAX_REPUTATION;
+    }
+    const defyBtn = document.getElementById('faction-defy-btn');
+    if (defyBtn) {
+        defyBtn.textContent = `DEFY FACTION -${FACTION_DEFY_PENALTY} REP`;
+        defyBtn.disabled = reputation <= FACTION_MIN_REPUTATION;
+    }
+}
+
+function openFactionModal() {
+    hideAllPopups();
+    document.getElementById('faction-modal').classList.remove('hidden');
+    updateUI();
+}
+
+function closeFactionModal() {
+    document.getElementById('faction-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function payFactionTribute() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const reputation = getFactionReputation(faction);
+    if (reputation >= FACTION_MAX_REPUTATION) {
+        alert(`The ${faction.name} already trusts you completely.`);
+        return;
+    }
+    if (state.cash < FACTION_TRIBUTE_COST) {
+        alert(`You need ${formatMoney(FACTION_TRIBUTE_COST)} to pay tribute!`);
+        return;
+    }
+    state.cash -= FACTION_TRIBUTE_COST;
+    adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
+    updateUI();
+    openFactionModal();
+}
+
+function defyFaction() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const wasHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
+    adjustFactionReputation(state.location, -FACTION_DEFY_PENALTY);
+    const isHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
+    if (isHostile && !wasHostile) {
+        closeFactionModal();
+        updateUI();
+        triggerFactionAttack();
+    } else {
+        updateUI();
+        openFactionModal();
+    }
+}
+
+function endGame(died = false, deathCause = 'police') {
     hideAllPopups();
     const modal = document.getElementById('gameover-modal');
     modal.classList.remove('hidden');
@@ -893,7 +1229,10 @@ function endGame(died = false) {
         iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5";
         title.textContent = "WASTED";
         title.className = "text-2xl font-black text-rose-500 tracking-wider";
-        subtitle.textContent = `Officer Hardass got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`;
+        const faction = getFactionForLocation(state.location);
+        subtitle.textContent = deathCause === 'faction' && faction
+            ? `The ${faction.name} got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`
+            : `Officer Hardass got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`;
     } else {
         iconBox.innerHTML = '<svg class="icon w-10 h-10 text-amber-500" aria-hidden="true"><use href="#i-trophy"></use></svg>';
         iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
