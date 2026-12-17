@@ -180,7 +180,7 @@
     }
 
     .card-3d {
-        background: linear-gradient(180deg, rgba(30, 41, 59, 0.72) 0%, rgba(15, 23, 42, 0.92) 100%);
+        background: linear-gradient(180deg, rgba(30, 41, 59, 0.62) 0%, rgba(15, 23, 42, 0.86) 100%);
         border: 1px solid rgba(51, 65, 85, 0.85);
         border-top-color: rgba(100, 116, 139, 0.45);
         box-shadow: 0 4px 0 rgba(2, 6, 23, 0.85), 0 8px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -284,57 +284,9 @@
         to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .splash-music-bars {
-        display: inline-flex;
-        align-items: flex-end;
-        gap: 2px;
-        width: 12px;
-        height: 12px;
-    }
-
-    .splash-music-bars i {
-        display: block;
-        width: 2px;
-        height: 4px;
-        border-radius: 1px;
-        background: currentColor;
-    }
-
-    .splash-music-btn.is-blocked {
-        border-color: rgba(251, 191, 36, 0.65);
-        color: #fde68a;
-        animation: splash-music-prompt 1.5s ease-in-out infinite;
-    }
-
-    .splash-music-btn.is-playing .splash-music-bars i {
-        animation: splash-music-bar 620ms ease-in-out infinite alternate;
-    }
-
-    .splash-music-btn.is-playing .splash-music-bars i:nth-child(2) {
-        animation-duration: 480ms;
-        animation-delay: -180ms;
-    }
-
-    .splash-music-btn.is-playing .splash-music-bars i:nth-child(3) {
-        animation-duration: 720ms;
-        animation-delay: -320ms;
-    }
-
-    @keyframes splash-music-prompt {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0), 0 0 14px rgba(34, 211, 238, 0.2); }
-        50% { box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.14), 0 0 20px rgba(251, 191, 36, 0.3); }
-    }
-
-    @keyframes splash-music-bar {
-        from { height: 3px; }
-        to { height: 12px; }
-    }
-
     @media (prefers-reduced-motion: reduce) {
         .intro-cursor { animation: none; }
         .splash-pop, .splash-button-pop { animation-duration: 1ms; }
-        .splash-music-btn.is-blocked { animation: none; }
-        .splash-music-btn.is-playing .splash-music-bars i { animation: none; height: 10px; }
     }
 }
 

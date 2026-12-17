@@ -106,11 +106,11 @@ async function restartWithRandom(page, value) {
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 }
 
-// generatePrices uses 50 random calls when an event is chosen (< 0.4) and 49
-// otherwise. The next call is the raid check in travelTo.
+// generatePrices uses 10 cities x 8 drugs price rolls plus 1 event roll (2 when
+// an event is chosen). The next call is the raid check in travelTo.
 async function setTravelRandom(page, priceRoll, raidRoll = 0.99) {
   await page.evaluate(({ priceRoll: prices, raidRoll: raid }) => {
-    let remaining = prices < 0.4 ? 50 : 49;
+    let remaining = prices < 0.4 ? 82 : 81;
     Math.random = () => (remaining-- > 0 ? prices : raid);
   }, { priceRoll, raidRoll });
 }
@@ -249,7 +249,7 @@ async function expectFreshGame(page) {
   expect(fresh).toMatchObject({
     day: 1,
     maxDays: 30,
-    location: 'THE BRONX',
+    location: 'MIAMI',
     cash: 2000,
     bank: 0,
     debt: 5500,
@@ -262,7 +262,7 @@ async function expectFreshGame(page) {
   for (const amount of Object.values(fresh.inventory)) expect(amount).toBe(0);
   expect(await readTopBar(page)).toEqual({
     day: 'DAY 1 / 30',
-    location: 'THE BRONX',
+    location: 'MIAMI',
     cash: '$2,000',
     debt: '$5,500',
     bank: '$0',
@@ -274,6 +274,34 @@ async function expectFreshGame(page) {
   await expect(page.locator('#gameover-modal')).toBeHidden();
   await expect(page.locator('#boot-screen')).toBeHidden();
 }
+
+test('locations: starts in Miami with 10 Florida travel cities and hidden danger flags', async ({ page }) => {
+  expect((await readState(page)).location).toBe('MIAMI');
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 10 Florida cities compared to MIAMI');
+
+  const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
+  expect(locations).toEqual([
+    { name: 'MIAMI', danger: true },
+    { name: 'FT. LAUDERDALE', danger: false },
+    { name: 'WEST PALM BEACH', danger: true },
+    { name: 'KEY LARGO', danger: false },
+    { name: 'PALM BAY', danger: false },
+    { name: 'LAKE CITY', danger: true },
+    { name: 'TALLAHASSEE', danger: false },
+    { name: 'JACKSONVILLE', danger: true },
+    { name: 'GAINESVILLE', danger: true },
+    { name: 'PANAMA CITY', danger: false },
+  ]);
+
+  await openTravel(page);
+  const rows = page.locator('#travel-list > div');
+  await expect(rows).toHaveCount(10);
+  await expect(rows.locator('span.font-bold.text-sm')).toHaveText(locations.map(loc => loc.name));
+  await expect(page.locator('#travel-list')).not.toContainText('*');
+  await expect(rows.nth(0)).toContainText('Current Location');
+  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(9);
+});
 
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
   await restartWithRandom(page, 0.5);
@@ -308,7 +336,7 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
   expect(s.cash).toBe(900);
   expect(s.inventory.weed).toBe(2);
   expect(await readTopBar(page)).toMatchObject({ cash: '$900', coat: '2 / 100' });
-  await expect(page.locator('#market-modal-subtitle')).toHaveText('THE BRONX • Coat: 2 / 100 • Cash: $900');
+  await expect(page.locator('#market-modal-subtitle')).toHaveText('MIAMI • Coat: 2 / 100 • Cash: $900');
   await expect(weedCard).toContainText('Own: 2');
   await expect(weedCard.getByRole('button', { name: 'SELL', exact: true })).toBeEnabled();
 
@@ -361,9 +389,9 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await closeBank(page);
 
   const stops = [
-    { day: 2, location: 'MANHATTAN', bank: 2100, debt: 6050 },
-    { day: 3, location: 'BROOKLYN', bank: 2205, debt: 6655 },
-    { day: 4, location: 'QUEENS', bank: 2315, debt: 7320 },
+    { day: 2, location: 'FT. LAUDERDALE', bank: 2100, debt: 6050 },
+    { day: 3, location: 'WEST PALM BEACH', bank: 2205, debt: 6655 },
+    { day: 4, location: 'KEY LARGO', bank: 2315, debt: 7320 },
   ];
   for (const stop of stops) {
     await travelWithoutRaid(page, stop.location);
@@ -416,27 +444,27 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await expect(page.locator('#pay-shark-label')).toHaveText('NO CASH');
   await expect(page.locator('#pay-shark-btn')).toBeDisabled();
   expect(await readTopBar(page)).toMatchObject({
-    cash: '$0', debt: '$5,005', bank: '$0', day: 'DAY 4 / 30', location: 'QUEENS',
+    cash: '$0', debt: '$5,005', bank: '$0', day: 'DAY 4 / 30', location: 'KEY LARGO',
   });
   await closeShark(page);
   await expectNoModals(page);
 });
 
 test('raid run: evade keeps health and cash; caught takes 44 damage and half the cash', async ({ page }) => {
-  await triggerRaid(page, 'MANHATTAN');
+  await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.1);
   await clickPolice(page, 'TRY TO RUN');
-  await expectDialogs(page, ['You successfully evaded Officer Hardass in the subway tunnels!']);
+  await expectDialogs(page, ['You successfully evaded Officer Hardass on the backstreets!']);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   let s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'MANHATTAN', health: 100, maxHealth: 100, cash: 2000, debt: 6050, bank: 0 });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, maxHealth: 100, cash: 2000, debt: 6050, bank: 0 });
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 2 / 30', location: 'MANHATTAN', health: '100/100', cash: '$2,000', debt: '$6,050',
+    day: 'DAY 2 / 30', location: 'FT. LAUDERDALE', health: '100/100', cash: '$2,000', debt: '$6,050',
   });
 
-  await triggerRaid(page, 'BROOKLYN');
+  await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
@@ -444,9 +472,9 @@ test('raid run: evade keeps health and cash; caught takes 44 damage and half the
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'BROOKLYN', health: 56, maxHealth: 100, cash: 1000, debt: 6655 });
+  expect(s).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 56, maxHealth: 100, cash: 1000, debt: 6655 });
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 3 / 30', location: 'BROOKLYN', health: '56/100', cash: '$1,000', debt: '$6,655',
+    day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '56/100', cash: '$1,000', debt: '$6,655',
   });
 });
 
@@ -467,7 +495,7 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   expect(s).toMatchObject({ cash: 650, weapon: '.38 Special' });
   expect(s.inventory.weed).toBe(1);
 
-  await triggerRaid(page, 'MANHATTAN');
+  await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: '.38 Special', cash: '$650' });
   // 0.3 wins only because the .38 Special has 40% odds (unarmed odds are 15%).
   await setRandom(page, 0.3);
@@ -476,14 +504,14 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'MANHATTAN', health: 100, cash: 650, debt: 6050, weapon: '.38 Special' });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 650, debt: 6050, weapon: '.38 Special' });
   expect(s.inventory.weed).toBe(1);
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 2 / 30', location: 'MANHATTAN', health: '100/100', cash: '$650', debt: '$6,050',
+    day: 'DAY 2 / 30', location: 'FT. LAUDERDALE', health: '100/100', cash: '$650', debt: '$6,050',
     coat: '1 / 100', weapon: '.38 Special',
   });
 
-  await triggerRaid(page, 'BROOKLYN');
+  await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: '.38 Special', cash: '$650' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'FIGHT BACK');
@@ -494,15 +522,15 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'BROOKLYN', health: 41, cash: 650 - fine, debt: 6655 });
+  expect(s).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 41, cash: 650 - fine, debt: 6655 });
   expect(s.inventory.weed).toBe(0);
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 3 / 30', location: 'BROOKLYN', health: '41/100', cash: money(650 - fine), debt: '$6,655', coat: '0 / 100',
+    day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '41/100', cash: money(650 - fine), debt: '$6,655', coat: '0 / 100',
   });
 });
 
 test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught', async ({ page }) => {
-  await triggerRaid(page, 'MANHATTAN');
+  await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.5);
   await clickPolice(page, 'BRIBE COPS');
@@ -510,28 +538,28 @@ test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught',
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   let s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'MANHATTAN', health: 100, cash: 500, debt: 6050 });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 500, debt: 6050 });
   expect(await readTopBar(page)).toMatchObject({ cash: '$500', health: '100/100', debt: '$6,050' });
 
   // Low cash + fallback evade.
-  await triggerRaid(page, 'BROOKLYN');
+  await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$500' });
   await setRandom(page, 0.1);
   await clickPolice(page, 'BRIBE COPS');
   await expectDialogs(page, [
     "You don't have $1,500 to bribe them! You tried to flee instead...",
-    'You successfully evaded Officer Hardass in the subway tunnels!',
+    'You successfully evaded Officer Hardass on the backstreets!',
   ]);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'BROOKLYN', health: 100, cash: 500, debt: 6655 });
+  expect(s).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 100, cash: 500, debt: 6655 });
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 3 / 30', location: 'BROOKLYN', health: '100/100', cash: '$500', debt: '$6,655',
+    day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '100/100', cash: '$500', debt: '$6,655',
   });
 
   // Low cash + fallback caught.
-  await triggerRaid(page, 'QUEENS');
+  await triggerRaid(page, 'KEY LARGO');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$500' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'BRIBE COPS');
@@ -542,9 +570,9 @@ test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught',
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 4, location: 'QUEENS', health: 56, maxHealth: 100, cash: 250, debt: 7320 });
+  expect(s).toMatchObject({ day: 4, location: 'KEY LARGO', health: 56, maxHealth: 100, cash: 250, debt: 7320 });
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 4 / 30', location: 'QUEENS', health: '56/100', cash: '$250', debt: '$7,320',
+    day: 'DAY 4 / 30', location: 'KEY LARGO', health: '56/100', cash: '$250', debt: '$7,320',
   });
 });
 
@@ -561,7 +589,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   expect(s).toMatchObject({ day: 1, cash: 2000, bank: 2000, debt: 7500, health: 100 });
 
   // First raid: run caught. 100 HP -> 56 HP, cash $2,000 -> $1,000.
-  await triggerRaid(page, 'BROOKLYN');
+  await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
@@ -569,10 +597,10 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'BROOKLYN', health: 56, cash: 1000, bank: 2100, debt: 8250 });
+  expect(s).toMatchObject({ day: 2, location: 'WEST PALM BEACH', health: 56, cash: 1000, bank: 2100, debt: 8250 });
 
   // Second raid: fight lost. 56 HP -> 0 HP, cash $1,000 -> $300, bank $2,100 -> $2,205, debt -> $9,075.
-  await triggerRaid(page, 'QUEENS');
+  await triggerRaid(page, 'KEY LARGO');
   await expectPoliceModal(page, { hp: '56/100', weapon: 'No Weapon', cash: '$1,000' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'FIGHT BACK');
@@ -581,7 +609,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   await expect(page.locator('#police-modal')).toBeHidden();
   expect(await readVisibleModals(page)).toEqual(['gameover-modal']);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'QUEENS', health: 0, maxHealth: 100, cash: 300, bank: 2205, debt: 9075 });
+  expect(s).toMatchObject({ day: 3, location: 'KEY LARGO', health: 0, maxHealth: 100, cash: 300, bank: 2205, debt: 9075 });
   const expectedTotal = 300 + 2205 - 9075;
   expect(expectedTotal).toBe(-6570);
   const screen = await readGameOver(page);
@@ -645,44 +673,44 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   await check();
 
   // Day 2: high prices (LUDES $59, PEYOTE $1,199). Sell all LUDES.
-  await travelDay('MANHATTAN', 0.999);
+  await travelDay('FT. LAUDERDALE', 0.999);
   trade = await tradeViaMarket(page, 'LUDES', 'SELL', 'MAX', 59);
   expect(trade.qty).toBe(100);
   expectedCash += 100 * 59;
   await check();
 
   // Days 3-8: alternating low and high prices, building cash with PEYOTE.
-  await travelDay('THE BRONX', 0);
+  await travelDay('MIAMI', 0);
   trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
   expect(trade.qty).toBe(17);
   expectedCash -= 17 * 400;
   await check();
 
-  await travelDay('MANHATTAN', 0.999);
+  await travelDay('FT. LAUDERDALE', 0.999);
   trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
   expect(trade.qty).toBe(17);
   expectedCash += 17 * 1199;
   await check();
 
-  await travelDay('THE BRONX', 0);
+  await travelDay('MIAMI', 0);
   trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
   expect(trade.qty).toBe(51);
   expectedCash -= 51 * 400;
   await check();
 
-  await travelDay('MANHATTAN', 0.999);
+  await travelDay('FT. LAUDERDALE', 0.999);
   trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
   expect(trade.qty).toBe(51);
   expectedCash += 51 * 1199;
   await check();
 
-  await travelDay('THE BRONX', 0);
+  await travelDay('MIAMI', 0);
   trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
   expect(trade.qty).toBe(100);
   expectedCash -= 100 * 400;
   await check();
 
-  await travelDay('MANHATTAN', 0.999);
+  await travelDay('FT. LAUDERDALE', 0.999);
   trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
   expect(trade.qty).toBe(100);
   expectedCash += 100 * 1199;
@@ -690,13 +718,13 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
 
   // 11 more buy/sell cycles: 22 travels from Day 8 to Day 30.
   for (let cycle = 0; cycle < 11; cycle += 1) {
-    await travelDay('THE BRONX', 0);
+    await travelDay('MIAMI', 0);
     trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
     expect(trade.qty).toBe(100);
     expectedCash -= 100 * 400;
     await check();
 
-    await travelDay('MANHATTAN', 0.999);
+    await travelDay('FT. LAUDERDALE', 0.999);
     trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
     expect(trade.qty).toBe(100);
     expectedCash += 100 * 1199;
@@ -705,30 +733,30 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
 
   s = await check();
   expect(s.day).toBe(30);
-  expect(s.location).toBe('MANHATTAN');
+  expect(s.location).toBe('FT. LAUDERDALE');
   expect(expectedCash).toBe(1020032);
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 30 / 30', location: 'MANHATTAN', cash: '$1,020,032', debt: money(expectedDebt),
+    day: 'DAY 30 / 30', location: 'FT. LAUDERDALE', cash: '$1,020,032', debt: money(expectedDebt),
   });
   expect(await page.locator('#day-progress-bar').evaluate(el => el.style.width)).toBe('100%');
   expect(await readVisibleModals(page)).toEqual([]);
 
   // Final travel advances to Day 31, adds the last debt growth, then ends the game.
   await openTravel(page);
-  await clickTravel(page, 'THE BRONX');
+  await clickTravel(page, 'MIAMI');
   expectedDay += 1;
   expectedDebt = Math.floor(expectedDebt * 1.1);
   const expectedTotal = expectedCash + expectedBank - expectedDebt;
   expect(expectedTotal).toBeGreaterThan(250000);
   expect(expectedTotal).toBeLessThanOrEqual(1000000);
   const finalState = await check();
-  expect(finalState).toMatchObject({ day: 31, location: 'THE BRONX', cash: 1020032, bank: 0, debt: expectedDebt, health: 100 });
+  expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: 1020032, bank: 0, debt: expectedDebt, health: 100 });
   await expect(page.locator('#gameover-modal')).toBeVisible();
   expect(await readVisibleModals(page)).toEqual(['gameover-modal']);
   const screen = await readGameOver(page);
   expect(screen).toMatchObject({
     title: '30 DAYS COMPLETED!',
-    subtitle: 'You survived 30 days on the streets of New York!',
+    subtitle: 'You survived 30 days on the streets of Florida!',
     iconUse: '#i-trophy',
     cash: money(expectedCash),
     bank: '$0',

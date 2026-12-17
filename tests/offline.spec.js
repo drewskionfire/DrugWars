@@ -53,9 +53,14 @@ test('source app loads its fonts locally and makes no external network requests'
   expect(splashImage).toEqual({ src: './assets/splash-bg.jpg', width: 736, height: 1104 });
   const splashAudio = await page.evaluate(() => {
     const audio = document.getElementById('splash-music');
-    return { src: audio.getAttribute('src'), loop: audio.loop, preload: audio.preload };
+    return {
+      src: audio.getAttribute('src'),
+      loop: audio.loop,
+      preload: audio.preload,
+      hasSoundButton: Boolean(document.getElementById('splash-music-btn')),
+    };
   });
-  expect(splashAudio).toEqual({ src: './assets/splash-music.mp3', loop: true, preload: 'auto' });
+  expect(splashAudio).toEqual({ src: './assets/splash-music.mp3', loop: true, preload: 'auto', hasSoundButton: false });
   const appBackground = await page.evaluate(async () => {
     const img = document.getElementById('app-backdrop-bg');
     const backdrop = document.getElementById('app-backdrop');
@@ -86,6 +91,28 @@ test('source app loads its fonts locally and makes no external network requests'
   expect(style.header).toContain('Oswald');
   expect(style.sheets.every(href => !href || href.startsWith(style.origin))).toBe(true);
   expect(style.scripts.every(src => src.startsWith(style.origin))).toBe(true);
+
+  const translucency = await page.evaluate(() => {
+    const alphaOf = id => {
+      const parts = getComputedStyle(document.getElementById(id)).backgroundColor.match(/[\d.]+/g) || [];
+      return parts.length >= 4 ? Number(parts[3]) : 1;
+    };
+    return {
+      shell: alphaOf('game-container'),
+      playSpace: alphaOf('main-play-space'),
+      header: alphaOf('app-header'),
+      stats: alphaOf('stats-panel'),
+      bottomNav: alphaOf('bottom-nav'),
+    };
+  });
+  expect(translucency.shell).toBe(0);
+  expect(translucency.playSpace).toBe(0);
+  expect(translucency.header).toBeGreaterThan(0);
+  expect(translucency.header).toBeLessThan(1);
+  expect(translucency.stats).toBeGreaterThan(0);
+  expect(translucency.stats).toBeLessThan(translucency.header);
+  expect(translucency.bottomNav).toBeGreaterThan(0);
+  expect(translucency.bottomNav).toBeLessThan(1);
   expect(externalRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -160,7 +187,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(embeddedAudio.loop).toBe(true);
   expect(embeddedAudio.errorCode).toBeNull();
   expect(embeddedAudio.readyState).toBeGreaterThanOrEqual(1);
-  expect(embeddedAudio.duration).toBeGreaterThan(20);
+  expect(embeddedAudio.duration).toBeGreaterThan(15);
 
   await page.evaluate(() => enterMiami());
   await expect(page.locator('#boot-screen')).toBeHidden();

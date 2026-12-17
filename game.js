@@ -1,7 +1,7 @@
 'use strict';
 
 const MAX_DAYS = 30;
-const START_LOCATION = 'THE BRONX';
+const START_LOCATION = 'MIAMI';
 const START_CASH = 2000;
 const START_DEBT = 5500;
 const START_COAT_CAPACITY = 100;
@@ -62,19 +62,30 @@ const DRUG_DATA = [
     { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
 ];
 
+// High-risk cities carry danger: true for the later danger system. No UI marker yet.
 const LOCATIONS = [
-    'THE BRONX', 'MANHATTAN', 'BROOKLYN', 'QUEENS', 'STATEN ISLAND', 'CONEY ISLAND'
+    { name: 'MIAMI', danger: true },
+    { name: 'FT. LAUDERDALE', danger: false },
+    { name: 'WEST PALM BEACH', danger: true },
+    { name: 'KEY LARGO', danger: false },
+    { name: 'PALM BAY', danger: false },
+    { name: 'LAKE CITY', danger: true },
+    { name: 'TALLAHASSEE', danger: false },
+    { name: 'JACKSONVILLE', danger: true },
+    { name: 'GAINESVILLE', danger: true },
+    { name: 'PANAMA CITY', danger: false }
 ];
+const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
 
 const EVENTS = [
-    { text: "Cops raid Manhattan! Acid prices plummeting in Queens!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN QUEENS!", targetLoc: 'QUEENS' },
+    { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
     { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.2, msg: "COKE PRICES SURGE!", targetLoc: null },
-    { text: "A tanker bust lowers supply of Heroin across NYC!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
+    { text: "A tanker bust lowers supply of Heroin across Florida!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
     { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.4, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
     { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 3.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote arrived in the city!", drug: 'peyote', factor: 0.3, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+    { text: "A massive shipment of Peyote arrived in Florida!", drug: 'peyote', factor: 0.3, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
 ];
 
 const WEAPONS = [
@@ -140,7 +151,7 @@ function generatePrices() {
     const chosenEvent = Math.random() < 0.4 ? EVENTS[Math.floor(Math.random() * EVENTS.length)] : null;
     let eventApplied = false;
 
-    LOCATIONS.forEach(loc => {
+    LOCATION_NAMES.forEach(loc => {
         state.locationPrices[loc] = {};
         DRUG_DATA.forEach(d => {
             let price = Math.floor(Math.random() * (d.max - d.min) + d.min);
@@ -189,7 +200,7 @@ function updateUI() {
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
-    document.getElementById('compare-modal-subtitle').textContent = `All 6 districts compared to ${state.location}`;
+    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} Florida cities compared to ${state.location}`;
 
     renderMarketList();
     renderPriceComparison();
@@ -247,7 +258,7 @@ function renderPriceComparison() {
     DRUG_DATA.forEach(d => {
         const currentPrice = state.prices[d.id] ?? 0;
 
-        const districtRowsHtml = LOCATIONS.map(loc => {
+        const districtRowsHtml = LOCATION_NAMES.map(loc => {
             const locPrice = state.locationPrices[loc]?.[d.id] ?? currentPrice;
             const isCurrent = loc === state.location;
             let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
@@ -479,7 +490,7 @@ function renderTravelList() {
     const list = document.getElementById('travel-list');
     list.replaceChildren();
 
-    LOCATIONS.forEach(loc => {
+    LOCATION_NAMES.forEach(loc => {
         const isCurrent = loc === state.location;
         const card = document.createElement('div');
         card.className = `card-3d p-3.5 rounded-2xl flex justify-between items-center gap-3 ${
@@ -491,7 +502,7 @@ function renderTravelList() {
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
                     <span class="font-bold text-sm text-slate-100">${loc}</span>
-                    <p class="text-[10px] text-slate-400">${isCurrent ? 'Current Location' : 'Subway transit • Advances 1 Day'}</p>
+                    <p class="text-[10px] text-slate-400">${isCurrent ? 'Current Location' : 'Highway drive • Advances 1 Day'}</p>
                 </div>
             </div>
             ${isCurrent
@@ -509,7 +520,7 @@ function closeTravelModal() {
 }
 
 function travelTo(loc) {
-    if (!LOCATIONS.includes(loc) || loc === state.location) return;
+    if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
     state.location = loc;
     state.day += 1;
@@ -552,7 +563,7 @@ function policeAction(choice) {
 
     if (choice === 'run') {
         if (Math.random() < 0.60) {
-            alert("You successfully evaded Officer Hardass in the subway tunnels!");
+            alert("You successfully evaded Officer Hardass on the backstreets!");
         } else {
             const damage = Math.floor(Math.random() * 30) + 15;
             state.health = Math.max(0, state.health - damage);
@@ -841,7 +852,7 @@ function endGame(died = false) {
         iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
         title.textContent = "30 DAYS COMPLETED!";
         title.className = "text-2xl font-black text-slate-100 tracking-wider";
-        subtitle.textContent = "You survived 30 days on the streets of New York!";
+        subtitle.textContent = "You survived 30 days on the streets of Florida!";
     }
 
     document.getElementById('end-cash').textContent = formatMoney(finalCash);
@@ -851,7 +862,7 @@ function endGame(died = false) {
 
     let rankText = "STREET HUSTLER";
     if (totalScore < 0) rankText = "IN DEBT TO THE MOB";
-    else if (totalScore > 1000000) rankText = "NYC KINGPIN 👑";
+    else if (totalScore > 1000000) rankText = "FLORIDA KINGPIN 👑";
     else if (totalScore > 250000) rankText = "MAJOR DISTRIBUTOR 💰";
     else if (totalScore > 50000) rankText = "SYNDICATE BOSS";
     else if (totalScore > 10000) rankText = "CORNER BOSS";
@@ -895,6 +906,8 @@ let splashPreloadPromise = null;
 let splashMusicPausedInBackground = false;
 let splashMusicFadeTimer = null;
 let splashMusicFadeEndTimer = null;
+let splashMusicPriming = false;
+let splashMusicUnlocked = false;
 
 function bootDelay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -927,24 +940,8 @@ function skipBoot() {
     enterMiami();
 }
 
-function setSplashMusicUi(state) {
+function setSplashMusicState(state) {
     bootMusicState = state;
-    const button = document.getElementById('splash-music-btn');
-    const label = document.getElementById('splash-music-label');
-    if (!button || !label) return;
-    button.classList.toggle('is-playing', state === 'playing');
-    button.classList.toggle('is-blocked', state === 'blocked');
-    button.setAttribute('aria-pressed', state === 'playing' ? 'true' : 'false');
-    if (state === 'playing') {
-        label.textContent = 'SYNTHWAVE FM 86';
-        button.setAttribute('aria-label', 'Pause splash music');
-    } else if (state === 'blocked') {
-        label.textContent = 'TAP FOR SOUND';
-        button.setAttribute('aria-label', 'Play splash music');
-    } else {
-        label.textContent = 'SOUND OFF';
-        button.setAttribute('aria-label', 'Play splash music');
-    }
 }
 
 function playSplashMusic() {
@@ -959,17 +956,17 @@ function playSplashMusic() {
     try {
         attempt = music.play();
     } catch {
-        if (bootMusicWanted) setSplashMusicUi('blocked');
+        if (bootMusicWanted) setSplashMusicState('blocked');
         return;
     }
     if (attempt && typeof attempt.then === 'function') {
         attempt.then(() => {
-            if (bootMusicWanted) setSplashMusicUi('playing');
+            if (bootMusicWanted) setSplashMusicState('playing');
         }).catch(() => {
-            if (bootMusicWanted) setSplashMusicUi('blocked');
+            if (bootMusicWanted) setSplashMusicState('blocked');
         });
     } else if (bootMusicWanted) {
-        setSplashMusicUi('playing');
+        setSplashMusicState('playing');
     }
 }
 
@@ -994,7 +991,7 @@ function finishSplashMusicFade() {
     }
     splashMusicPausedInBackground = false;
     bootMusicWanted = false;
-    setSplashMusicUi('off');
+    setSplashMusicState('off');
 }
 
 function fadeOutSplashMusic() {
@@ -1025,7 +1022,7 @@ function startSplashMusic() {
     music.pause();
     try { music.currentTime = 0; } catch {}
     music.volume = BOOT_MUSIC_VOLUME;
-    setSplashMusicUi('blocked');
+    setSplashMusicState('blocked');
     playSplashMusic();
 }
 
@@ -1039,17 +1036,7 @@ function stopSplashMusic() {
         try { music.currentTime = 0; } catch {}
         music.volume = BOOT_MUSIC_VOLUME;
     }
-    setSplashMusicUi('off');
-}
-
-function toggleSplashMusic() {
-    if (bootMusicState === 'playing') {
-        stopSplashMusic();
-        return;
-    }
-    splashMusicPausedInBackground = false;
-    bootMusicWanted = true;
-    playSplashMusic();
+    setSplashMusicState('off');
 }
 
 function handleSplashVisibilityChange() {
@@ -1072,20 +1059,60 @@ function handleSplashVisibilityChange() {
     }
 }
 
+function primeSplashMusic() {
+    if (splashMusicUnlocked || splashMusicPriming || bootMusicWanted || bootMusicState !== 'off') return;
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    splashMusicPriming = true;
+    music.volume = 0;
+    let attempt;
+    try {
+        attempt = music.play();
+    } catch {
+        splashMusicPriming = false;
+        music.volume = BOOT_MUSIC_VOLUME;
+        return;
+    }
+    const finish = unlocked => {
+        splashMusicPriming = false;
+        if (unlocked) splashMusicUnlocked = true;
+        if (!bootMusicWanted && bootMusicState === 'off') {
+            music.pause();
+            try { music.currentTime = 0; } catch {}
+            music.volume = BOOT_MUSIC_VOLUME;
+        }
+    };
+    if (attempt && typeof attempt.then === 'function') {
+        attempt.then(() => finish(true)).catch(() => finish(false));
+    } else {
+        finish(true);
+    }
+}
+
+function primeSplashMusicOnGesture(event) {
+    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn')) return;
+    const introScreen = document.getElementById('intro-screen');
+    const bootScreen = document.getElementById('boot-screen');
+    if (!introScreen || !bootScreen) return;
+    if (introScreen.classList.contains('hidden') || bootScreen.classList.contains('hidden')) return;
+    primeSplashMusic();
+}
+
 function initSplashMusic() {
     const splashScreen = document.getElementById('splash-screen');
     if (!splashScreen) return;
     document.addEventListener('visibilitychange', handleSplashVisibilityChange);
+    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, primeSplashMusicOnGesture));
     splashScreen.addEventListener('pointerdown', event => {
         if (bootMusicState !== 'blocked') return;
-        if (event.target.closest('#splash-music-btn, #enter-miami-btn')) return;
+        if (event.target.closest('#enter-miami-btn')) return;
         splashMusicPausedInBackground = false;
         bootMusicWanted = true;
         playSplashMusic();
     });
 }
 
-function waitForSplashImage() {
+function waitForSplashImage(forceReload = false) {
     const img = document.getElementById('splash-bg');
     if (!img) return Promise.resolve(false);
     return new Promise(resolve => {
@@ -1104,21 +1131,24 @@ function waitForSplashImage() {
             }
             resolve(true);
         };
-        if (img.complete) {
+        if (!forceReload && img.complete) {
             finish();
             return;
         }
         img.addEventListener('load', finish, { once: true });
         img.addEventListener('error', () => resolve(false), { once: true });
+        if (forceReload) img.src = img.src;
     });
 }
 
-function waitForSplashMusic() {
+function waitForSplashMusic(forceReload = false) {
     const audio = document.getElementById('splash-music');
     if (!audio) return Promise.resolve(false);
     const isReady = () => !audio.error && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
-    if (isReady()) return Promise.resolve(true);
-    if (audio.error) return Promise.resolve(false);
+    if (!forceReload) {
+        if (isReady()) return Promise.resolve(true);
+        if (audio.error) return Promise.resolve(false);
+    }
     return new Promise(resolve => {
         const finish = ready => {
             audio.removeEventListener('canplay', onCanPlay);
@@ -1131,18 +1161,72 @@ function waitForSplashMusic() {
         const onError = () => finish(false);
         audio.addEventListener('canplay', onCanPlay);
         audio.addEventListener('error', onError);
-        if (audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+        if (forceReload || audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
             audio.load();
         }
     });
 }
 
-function preloadSplashAssets() {
-    splashPreloadPromise = Promise.all([waitForSplashImage(), waitForSplashMusic()]).then(([imageReady, musicReady]) => ({
-        imageReady,
-        musicReady,
-    }));
+function preloadSplashAssets(retry = false) {
+    const img = document.getElementById('splash-bg');
+    const audio = document.getElementById('splash-music');
+    const imageMissing = !img || !img.complete || img.naturalWidth === 0;
+    const musicMissing = !audio || audio.error !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+    splashPreloadPromise = Promise.all([
+        waitForSplashImage(retry && imageMissing),
+        waitForSplashMusic(retry && musicMissing),
+    ]).then(([imageReady, musicReady]) => ({ imageReady, musicReady }));
     return splashPreloadPromise;
+}
+
+function showSplashLoadResult(session, assets) {
+    if (session !== bootSession) return;
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    const enterButton = document.getElementById('enter-miami-btn');
+    const retryButton = document.getElementById('retry-splash-btn');
+    const splashImage = document.getElementById('splash-bg');
+    fill.style.width = '100%';
+    if (!assets || !assets.imageReady || !assets.musicReady) {
+        percent.textContent = 'ERROR';
+        log.textContent = '> asset load failed // tap try again';
+        splashImage.classList.add('hidden');
+        barWrap.classList.remove('hidden');
+        enterButton.classList.add('hidden');
+        retryButton.disabled = false;
+        retryButton.classList.remove('hidden');
+        retryButton.focus({ preventScroll: true });
+        return;
+    }
+    percent.textContent = '100%';
+    log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
+    splashImage.classList.remove('hidden');
+    barWrap.classList.add('hidden');
+    retryButton.disabled = false;
+    retryButton.classList.add('hidden');
+    enterButton.classList.remove('hidden');
+    enterButton.focus({ preventScroll: true });
+}
+
+function retrySplashAssets() {
+    const session = bootSession;
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    const enterButton = document.getElementById('enter-miami-btn');
+    const retryButton = document.getElementById('retry-splash-btn');
+    retryButton.disabled = true;
+    retryButton.classList.add('hidden');
+    enterButton.classList.add('hidden');
+    barWrap.classList.remove('hidden');
+    fill.style.width = '0%';
+    percent.textContent = '0%';
+    log.textContent = '> retrying asset load...';
+    preloadSplashAssets(true).then(assets => showSplashLoadResult(session, assets));
+    if (bootMusicWanted) playSplashMusic();
 }
 
 async function typeBootText(element, text, speedMs, session) {
@@ -1205,7 +1289,6 @@ function startSplashLoading(session) {
     const percent = document.getElementById('loading-percent');
     const log = document.getElementById('loading-log');
     const barWrap = document.getElementById('loading-bar-wrap');
-    const enterButton = document.getElementById('enter-miami-btn');
     let logIndex = 0;
     startSplashMusic();
 
@@ -1240,16 +1323,7 @@ function startSplashLoading(session) {
 
         const finishLoading = async () => {
             const assets = await (splashPreloadPromise || preloadSplashAssets());
-            if (session !== bootSession) return;
-            if (!assets.imageReady || !assets.musicReady) {
-                percent.textContent = 'ERROR';
-                log.textContent = '> asset load failed // check your connection and reload';
-                return;
-            }
-            log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
-            barWrap.classList.add('hidden');
-            enterButton.classList.remove('hidden');
-            enterButton.focus({ preventScroll: true });
+            showSplashLoadResult(session, assets);
         };
         finishLoading();
     };
@@ -1282,6 +1356,7 @@ function startBootSequence() {
 
     splashScreen.classList.add('hidden');
     splashScreen.classList.remove('splash-pop');
+    document.getElementById('splash-bg').classList.remove('hidden');
     document.getElementById('loading-bar-wrap').classList.remove('hidden');
     document.getElementById('loading-bar-fill').style.width = '0%';
     document.getElementById('loading-percent').textContent = '0%';
@@ -1289,6 +1364,9 @@ function startBootSequence() {
     const enterButton = document.getElementById('enter-miami-btn');
     enterButton.classList.add('hidden');
     enterButton.classList.remove('splash-button-pop');
+    const retryButton = document.getElementById('retry-splash-btn');
+    retryButton.classList.add('hidden');
+    retryButton.disabled = false;
 
     updateDeviceTime();
     preloadSplashAssets();

@@ -75,8 +75,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
 
   const getMusicState = () => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    const button = document.getElementById('splash-music-btn');
-    const rect = button.getBoundingClientRect();
     return {
       paused: music.paused,
       currentTime: music.currentTime,
@@ -84,12 +82,9 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
       loop: music.loop,
       preload: music.preload,
       src: music.getAttribute('src'),
-      playingClass: button.classList.contains('is-playing'),
-      blockedClass: button.classList.contains('is-blocked'),
-      label: document.getElementById('splash-music-label').textContent,
-      buttonVisible: rect.width > 0 && rect.height > 0,
     };
   });
+  await expect(page.locator('#splash-music-btn')).toHaveCount(0);
 
   const splash = await page.evaluate(() => {
     const img = document.getElementById('splash-bg');
@@ -122,32 +117,27 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     { timeout: 2000 }
   ).toBeGreaterThan(initialPercent + 5);
 
-  // Splash music: the 80s synthwave loop plays when allowed, or starts on the first tap.
+  // Splash music: the loop starts when the splash opens, or on the first tap if autoplay is blocked.
   const initialMusic = await getMusicState();
   expect(initialMusic.src).toBe('./assets/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
   expect(initialMusic.preload).toBe('auto');
-  expect(initialMusic.buttonVisible).toBe(true);
-  await expect.poll(async () => {
-    const music = await getMusicState();
-    return music.playingClass || music.blockedClass;
-  }, { timeout: 2000 }).toBe(true);
+  await expect.poll(
+    () => page.evaluate(() => bootMusicState === 'playing' || bootMusicState === 'blocked'),
+    { timeout: 2000 }
+  ).toBe(true);
   const readyMusic = await getMusicState();
   if (readyMusic.paused) {
-    expect(readyMusic.blockedClass).toBe(true);
-    expect(readyMusic.label).toBe('TAP FOR SOUND');
-    await page.locator('#splash-music-btn').click();
-  } else {
-    expect(readyMusic.playingClass).toBe(true);
+    expect(await page.evaluate(() => bootMusicState)).toBe('blocked');
+    await page.locator('#splash-bg').click({ position: { x: 120, y: 160 } });
   }
   await expect.poll(async () => {
     const music = await getMusicState();
     return !music.paused && music.currentTime > 0;
   }, { timeout: 4000 }).toBe(true);
   const playingMusic = await getMusicState();
-  expect(playingMusic.playingClass).toBe(true);
-  expect(playingMusic.blockedClass).toBe(false);
-  expect(playingMusic.label).toBe('SYNTHWAVE FM 86');
+  expect(playingMusic.volume).toBeCloseTo(0.55, 5);
+  expect(playingMusic.loop).toBe(true);
 
   // Music pauses when the tab goes to the background and resumes when it returns.
   await page.evaluate(() => {
@@ -188,18 +178,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(finished.percent).toBe('100%');
   expect(finished.log).toBe('> ALL ASSETS LOADED // READY TO DRIVE');
 
-  // The sound control pauses and resumes the loop.
-  await page.locator('#splash-music-btn').click();
-  await expect.poll(async () => (await getMusicState()).paused, { timeout: 2000 }).toBe(true);
-  const mutedMusic = await getMusicState();
-  expect(mutedMusic.playingClass).toBe(false);
-  expect(mutedMusic.label).toBe('SOUND OFF');
-  await page.locator('#splash-music-btn').click();
-  await expect.poll(async () => {
-    const music = await getMusicState();
-    return !music.paused && music.currentTime > 0;
-  }, { timeout: 3000 }).toBe(true);
-
   // Enter button fades the music out, then loads the main game menu and starts the game.
   await page.evaluate(() => {
     const music = document.getElementById('splash-music');
@@ -223,11 +201,11 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(fade.currentTime).toBe(0);
   expect(fade.samples.some(sample => sample.volume > 0.02 && sample.volume < 0.5)).toBe(true);
   const stoppedMusic = await getMusicState();
-  expect(stoppedMusic.playingClass).toBe(false);
+  expect(stoppedMusic.paused).toBe(true);
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#splash-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
-  await expect(page.locator('#current-location')).toHaveText('THE BRONX');
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
   await expect(page.locator('#stat-cash')).toHaveText('$2,000');
   await expect(page.locator('#stat-debt')).toHaveText('$5,500');
   await expect(page.locator('#stat-health')).toHaveText('100/100');
@@ -255,7 +233,7 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await skipButton.click();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
-  await expect(page.locator('#current-location')).toHaveText('THE BRONX');
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
   expect(await page.evaluate(() => sessionStorage.getItem('drugWarsBootSkipped'))).toBe('1');
   await expect.poll(async () => page.evaluate(() => document.getElementById('splash-music').paused), { timeout: 1500 }).toBe(true);
 
@@ -357,4 +335,131 @@ test('Enter Miami 1986 waits for a slow splash image while the music is ready', 
     return { width: img.naturalWidth, height: img.naturalHeight };
   });
   expect(imageAfter).toEqual({ width: 736, height: 1104 });
+});
+
+test('Try again retries failed splash image and music without reloading the page', async ({ page }) => {
+  test.setTimeout(35_000);
+  let imageRequests = 0;
+  let musicRequests = 0;
+  let mainNavigations = 0;
+  let releaseRetry;
+  const retryGate = new Promise(resolve => { releaseRetry = resolve; });
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) mainNavigations += 1;
+  });
+  await page.route('**/assets/splash-bg.jpg', async route => {
+    imageRequests += 1;
+    if (imageRequests === 1) return route.abort();
+    await retryGate;
+    return route.continue();
+  });
+  await page.route('**/assets/splash-music.mp3', async route => {
+    musicRequests += 1;
+    if (musicRequests === 1) return route.abort();
+    await retryGate;
+    return route.continue();
+  });
+
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#intro-screen')).toBeVisible();
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  const retryButton = page.locator('#retry-splash-btn');
+  await expect(retryButton).toBeVisible({ timeout: 7000 });
+  await expect(retryButton).toHaveText('Try again');
+  await expect(page.locator('#loading-percent')).toHaveText('ERROR');
+  await expect(page.locator('#loading-log')).toHaveText('> asset load failed // tap try again');
+  await expect(page.locator('#splash-bg')).toBeHidden();
+  await expect(page.locator('#loading-bar-wrap')).toBeVisible();
+  await expect(page.locator('#enter-miami-btn')).toBeHidden();
+  expect(imageRequests).toBe(1);
+  expect(musicRequests).toBe(1);
+
+  const navigationsBeforeRetry = mainNavigations;
+  await page.evaluate(() => { window.__retryMarker = 'kept'; });
+  await retryButton.click();
+  await expect(retryButton).toBeHidden();
+  await expect(page.locator('#loading-bar-wrap')).toBeVisible();
+  await expect(page.locator('#loading-percent')).toHaveText('0%');
+  await expect(page.locator('#loading-log')).toHaveText('> retrying asset load...');
+  await expect(page.locator('#enter-miami-btn')).toBeHidden();
+  await expect.poll(() => imageRequests).toBe(2);
+  await expect.poll(() => musicRequests).toBe(2);
+
+  releaseRetry();
+  await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 5000 });
+  await expect(retryButton).toBeHidden();
+  await expect(page.locator('#splash-bg')).toBeVisible();
+  await expect(page.locator('#loading-bar-wrap')).toBeHidden();
+  await expect(page.locator('#loading-log')).toHaveText('> ALL ASSETS LOADED // READY TO DRIVE');
+  const ready = await page.evaluate(async () => {
+    const img = document.getElementById('splash-bg');
+    const audio = document.getElementById('splash-music');
+    try { await img.decode(); } catch {}
+    return {
+      imageWidth: img.naturalWidth,
+      imageHeight: img.naturalHeight,
+      audioReadyState: audio.readyState,
+      audioError: audio.error ? audio.error.code : null,
+      marker: window.__retryMarker,
+    };
+  });
+  expect(ready.imageWidth).toBe(736);
+  expect(ready.imageHeight).toBe(1104);
+  expect(ready.audioReadyState).toBeGreaterThanOrEqual(3);
+  expect(ready.audioError).toBeNull();
+  expect(ready.marker).toBe('kept');
+  expect(mainNavigations).toBe(navigationsBeforeRetry);
+
+  await expect.poll(
+    () => page.evaluate(() => bootMusicState === 'playing' || bootMusicState === 'blocked'),
+    { timeout: 2000 }
+  ).toBe(true);
+  if (await page.evaluate(() => document.getElementById('splash-music').paused)) {
+    expect(await page.evaluate(() => bootMusicState)).toBe('blocked');
+    await page.locator('#splash-bg').click({ position: { x: 120, y: 160 } });
+  }
+  await expect.poll(async () => {
+    const music = await getMusicStateForRetry(page);
+    return !music.paused && music.currentTime > 0;
+  }, { timeout: 3000 }).toBe(true);
+});
+
+function getMusicStateForRetry(page) {
+  return page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return { paused: music.paused, currentTime: music.currentTime };
+  });
+}
+
+test('tapping during the intro unlocks splash music so it autoplays when the splash loads', async ({ page }) => {
+  test.setTimeout(30_000);
+  await page.addInitScript(() => {
+    let gestureActive = false;
+    let unlocked = false;
+    const originalPlay = HTMLMediaElement.prototype.play;
+    document.addEventListener('pointerdown', () => {
+      gestureActive = true;
+      setTimeout(() => { gestureActive = false; }, 0);
+    }, true);
+    HTMLMediaElement.prototype.play = function(...args) {
+      if (gestureActive) unlocked = true;
+      if (!unlocked) return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+      return originalPlay.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  await expect(page.locator('#intro-screen')).toBeVisible();
+
+  await page.locator('#intro-screen').click({ position: { x: 195, y: 480 } });
+  await expect.poll(async () => page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return music.paused && music.currentTime < 0.01 && Math.abs(music.volume - 0.55) < 0.001;
+  }), { timeout: 2000 }).toBe(true);
+
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(async () => page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return !music.paused && music.currentTime > 0 && Math.abs(music.volume - 0.55) < 0.001;
+  }), { timeout: 3000 }).toBe(true);
+  await expect(page.locator('#splash-music-btn')).toHaveCount(0);
 });
