@@ -361,6 +361,14 @@ function updatePlayerAvatar() {
     avatar.dataset.emotion = emotion;
     if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
     avatar.alt = `Player avatar: ${emotion}`;
+
+    const avatarBg = document.getElementById('player-avatar-bg');
+    const backdrop = document.getElementById('app-backdrop-bg');
+    const backdropSrc = backdrop ? backdrop.getAttribute('src') : '';
+    if (avatarBg && backdropSrc) {
+        const backdropUrl = `url("${backdropSrc}")`;
+        if (avatarBg.style.backgroundImage !== backdropUrl) avatarBg.style.backgroundImage = backdropUrl;
+    }
 }
 
 function updateUI() {

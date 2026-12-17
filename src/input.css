@@ -57,6 +57,23 @@
         font-family: 'Inter', sans-serif;
     }
 
+    .avatar-frame {
+        position: relative;
+        display: inline-flex;
+        overflow: hidden;
+        background-color: #0c1220;
+    }
+
+    .avatar-bg {
+        position: absolute;
+        inset: -6px;
+        display: block;
+        background-position: center;
+        background-size: cover;
+        filter: blur(3px) saturate(1.15);
+        transform: scale(1.12);
+    }
+
     /* 80s chrome title, styled after the MIAMI splash lettering. */
     .game-title {
         position: relative;
