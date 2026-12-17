@@ -1503,40 +1503,60 @@ function initSplashMusic() {
     document.addEventListener('visibilitychange', handleSplashVisibilityChange);
     ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, primeSplashMusicOnGesture));
     splashScreen.addEventListener('pointerdown', event => {
-        if (bootMusicState !== 'blocked') return;
         if (event.target.closest('#enter-miami-btn')) return;
+        playSplashVideo();
+        if (bootMusicState !== 'blocked') return;
         splashMusicPausedInBackground = false;
         bootMusicWanted = true;
         playSplashMusic();
     });
 }
 
-function waitForSplashImage(forceReload = false) {
-    const img = document.getElementById('splash-bg');
-    if (!img) return Promise.resolve(false);
+function playSplashVideo() {
+    const video = document.getElementById('splash-video');
+    if (!video || video.error) return;
+    if (!video.paused && !video.ended) return;
+    let attempt;
+    try {
+        attempt = video.play();
+    } catch {
+        return;
+    }
+    if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+}
+
+function stopSplashVideo() {
+    const video = document.getElementById('splash-video');
+    if (!video) return;
+    video.pause();
+    try { video.currentTime = 0; } catch {}
+}
+
+function waitForSplashVideo(forceReload = false) {
+    const video = document.getElementById('splash-video');
+    if (!video) return Promise.resolve(false);
+    const isReady = () => !video.error && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && video.videoWidth > 0;
+    if (!forceReload) {
+        if (isReady()) return Promise.resolve(true);
+        if (video.error) return Promise.resolve(false);
+    }
     return new Promise(resolve => {
-        const finish = async () => {
-            if (!img.complete || img.naturalWidth === 0) {
-                resolve(false);
-                return;
-            }
-            if (typeof img.decode === 'function') {
-                try {
-                    await img.decode();
-                } catch {
-                    resolve(false);
-                    return;
-                }
-            }
-            resolve(true);
+        const finish = ready => {
+            video.removeEventListener('loadeddata', onReady);
+            video.removeEventListener('canplay', onReady);
+            video.removeEventListener('error', onError);
+            resolve(ready);
         };
-        if (!forceReload && img.complete) {
-            finish();
-            return;
+        const onReady = () => {
+            if (isReady()) finish(true);
+        };
+        const onError = () => finish(false);
+        video.addEventListener('loadeddata', onReady);
+        video.addEventListener('canplay', onReady);
+        video.addEventListener('error', onError);
+        if (forceReload || video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+            video.load();
         }
-        img.addEventListener('load', finish, { once: true });
-        img.addEventListener('error', () => resolve(false), { once: true });
-        if (forceReload) img.src = img.src;
     });
 }
 
@@ -1567,14 +1587,14 @@ function waitForSplashMusic(forceReload = false) {
 }
 
 function preloadSplashAssets(retry = false) {
-    const img = document.getElementById('splash-bg');
+    const video = document.getElementById('splash-video');
     const audio = document.getElementById('splash-music');
-    const imageMissing = !img || !img.complete || img.naturalWidth === 0;
+    const videoMissing = !video || Boolean(video.error) || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || video.videoWidth === 0;
     const musicMissing = !audio || audio.error !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
     splashPreloadPromise = Promise.all([
-        waitForSplashImage(retry && imageMissing),
+        waitForSplashVideo(retry && videoMissing),
         waitForSplashMusic(retry && musicMissing),
-    ]).then(([imageReady, musicReady]) => ({ imageReady, musicReady }));
+    ]).then(([videoReady, musicReady]) => ({ videoReady, musicReady }));
     return splashPreloadPromise;
 }
 
@@ -1586,12 +1606,12 @@ function showSplashLoadResult(session, assets) {
     const barWrap = document.getElementById('loading-bar-wrap');
     const enterButton = document.getElementById('enter-miami-btn');
     const retryButton = document.getElementById('retry-splash-btn');
-    const splashImage = document.getElementById('splash-bg');
+    const splashVideo = document.getElementById('splash-video');
     fill.style.width = '100%';
-    if (!assets || !assets.imageReady || !assets.musicReady) {
+    if (!assets || !assets.videoReady || !assets.musicReady) {
         percent.textContent = 'ERROR';
         log.textContent = '> asset load failed // tap try again';
-        splashImage.classList.add('hidden');
+        splashVideo.classList.add('hidden');
         barWrap.classList.remove('hidden');
         enterButton.classList.add('hidden');
         retryButton.disabled = false;
@@ -1601,7 +1621,8 @@ function showSplashLoadResult(session, assets) {
     }
     percent.textContent = '100%';
     log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
-    splashImage.classList.remove('hidden');
+    splashVideo.classList.remove('hidden');
+    playSplashVideo();
     barWrap.classList.add('hidden');
     retryButton.disabled = false;
     retryButton.classList.add('hidden');
@@ -1690,6 +1711,7 @@ function startSplashLoading(session) {
     const barWrap = document.getElementById('loading-bar-wrap');
     let logIndex = 0;
     startSplashMusic();
+    playSplashVideo();
 
     const showNextLog = () => {
         if (session !== bootSession) return;
@@ -1755,7 +1777,10 @@ function startBootSequence() {
 
     splashScreen.classList.add('hidden');
     splashScreen.classList.remove('splash-pop');
-    document.getElementById('splash-bg').classList.remove('hidden');
+    const splashVideo = document.getElementById('splash-video');
+    splashVideo.classList.remove('hidden');
+    try { splashVideo.currentTime = 0; } catch {}
+    playSplashVideo();
     document.getElementById('loading-bar-wrap').classList.remove('hidden');
     document.getElementById('loading-bar-fill').style.width = '0%';
     document.getElementById('loading-percent').textContent = '0%';
@@ -1775,6 +1800,7 @@ function startBootSequence() {
 function enterMiami() {
     stopBootTimers();
     fadeOutSplashMusic();
+    stopSplashVideo();
     document.getElementById('boot-screen')?.classList.add('hidden');
     initGame();
 }

@@ -45,12 +45,28 @@ test('source app loads its fonts locally and makes no external network requests'
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeVisible();
   await expect(page.locator('#intro-screen')).toBeVisible();
-  const splashImage = await page.evaluate(async () => {
-    const img = document.getElementById('splash-bg');
-    try { await img.decode(); } catch {}
-    return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight };
+  const splashVideo = await page.evaluate(async () => {
+    const video = document.getElementById('splash-video');
+    if (video.readyState < 1) {
+      await new Promise(resolve => {
+        video.addEventListener('loadedmetadata', resolve, { once: true });
+        video.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 3000);
+      });
+    }
+    return {
+      src: video.getAttribute('src'),
+      width: video.videoWidth,
+      height: video.videoHeight,
+      loop: video.loop,
+      muted: video.muted,
+      autoplay: video.autoplay,
+      playsInline: video.playsInline,
+      preload: video.preload,
+      errorCode: video.error ? video.error.code : null,
+    };
   });
-  expect(splashImage).toEqual({ src: './assets/splash-bg.jpg', width: 736, height: 1104 });
+  expect(splashVideo).toEqual({ src: './assets/splash-video.mp4', width: 1080, height: 1920, loop: true, muted: true, autoplay: true, playsInline: true, preload: 'auto', errorCode: null });
   const splashAudio = await page.evaluate(() => {
     const audio = document.getElementById('splash-music');
     return {
@@ -126,10 +142,11 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('href="./styles.css"');
   expect(html).not.toContain('src="./game.js"');
   expect(html).not.toContain('src="./assets/main-app-bg.jpg"');
-  expect(html).not.toContain('src="./assets/splash-bg.jpg"');
+  expect(html).not.toContain('src="./assets/splash-video.mp4"');
   expect(html).not.toContain('src="./assets/splash-music.mp3"');
   expect(html).toContain('data:font/woff2;base64,');
   expect(html).toContain('data:image/jpeg;base64,');
+  expect(html).toContain('data:video/mp4;base64,');
   expect(html).toContain('data:audio/mpeg;base64,');
 
   const externalRequests = [];
@@ -150,13 +167,20 @@ test('single-file export works from file:// with no network and keeps gameplay w
   await expect(page.locator('#boot-screen')).toBeVisible();
   await expect(page.locator('#intro-screen')).toBeVisible();
   const embeddedSplash = await page.evaluate(async () => {
-    const img = document.getElementById('splash-bg');
-    try { await img.decode(); } catch {}
-    return { src: img.getAttribute('src'), width: img.naturalWidth, height: img.naturalHeight };
+    const video = document.getElementById('splash-video');
+    if (video.readyState < 1) {
+      await new Promise(resolve => {
+        video.addEventListener('loadedmetadata', resolve, { once: true });
+        video.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 3000);
+      });
+    }
+    return { src: video.getAttribute('src'), width: video.videoWidth, height: video.videoHeight, errorCode: video.error ? video.error.code : null };
   });
-  expect(embeddedSplash.src.startsWith('data:image/jpeg;base64,')).toBe(true);
-  expect(embeddedSplash.width).toBe(736);
-  expect(embeddedSplash.height).toBe(1104);
+  expect(embeddedSplash.src.startsWith('data:video/mp4;base64,')).toBe(true);
+  expect(embeddedSplash.width).toBe(1080);
+  expect(embeddedSplash.height).toBe(1920);
+  expect(embeddedSplash.errorCode).toBeNull();
   const embeddedAppBackground = await page.evaluate(async () => {
     const img = document.getElementById('app-backdrop-bg');
     try { await img.decode(); } catch {}

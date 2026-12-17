@@ -73,6 +73,19 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-screen')).toBeHidden();
   await expect(skipButton).toBeVisible();
 
+  const getVideoState = () => page.evaluate(() => {
+    const video = document.getElementById('splash-video');
+    return {
+      paused: video.paused,
+      currentTime: video.currentTime,
+      loop: video.loop,
+      muted: video.muted,
+      autoplay: video.autoplay,
+      playsInline: video.playsInline,
+      preload: video.preload,
+      src: video.getAttribute('src'),
+    };
+  });
   const getMusicState = () => page.evaluate(() => {
     const music = document.getElementById('splash-music');
     return {
@@ -87,12 +100,12 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#splash-music-btn')).toHaveCount(0);
 
   const splash = await page.evaluate(() => {
-    const img = document.getElementById('splash-bg');
+    const video = document.getElementById('splash-video');
     const bar = document.getElementById('loading-bar-wrap').getBoundingClientRect();
     return {
-      naturalWidth: img.naturalWidth,
-      naturalHeight: img.naturalHeight,
-      objectFit: getComputedStyle(img).objectFit,
+      videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight,
+      objectFit: getComputedStyle(video).objectFit,
       barTop: bar.top,
       barBottom: bar.bottom,
       viewportHeight: window.innerHeight,
@@ -100,13 +113,26 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
       buttonHidden: document.getElementById('enter-miami-btn').classList.contains('hidden'),
     };
   });
-  expect(splash.naturalWidth).toBe(736);
-  expect(splash.naturalHeight).toBe(1104);
+  expect(splash.videoWidth).toBe(1080);
+  expect(splash.videoHeight).toBe(1920);
   expect(splash.objectFit).toBe('cover');
   expect(splash.barVisible).toBe(true);
   expect(splash.buttonHidden).toBe(true);
   expect(splash.barTop).toBeGreaterThan(splash.viewportHeight / 2);
   expect(splash.barBottom).toBeLessThanOrEqual(splash.viewportHeight + 1);
+
+  // The splash video starts looping right away.
+  const initialVideo = await getVideoState();
+  expect(initialVideo.src).toBe('./assets/splash-video.mp4');
+  expect(initialVideo.loop).toBe(true);
+  expect(initialVideo.muted).toBe(true);
+  expect(initialVideo.autoplay).toBe(true);
+  expect(initialVideo.playsInline).toBe(true);
+  expect(initialVideo.preload).toBe('auto');
+  await expect.poll(async () => {
+    const video = await getVideoState();
+    return !video.paused && video.currentTime > 0;
+  }, { timeout: 4000 }).toBe(true);
 
   // Loading gibberish flashes and the progress bar moves.
   const firstLog = await page.locator('#loading-log').textContent();
@@ -129,7 +155,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   const readyMusic = await getMusicState();
   if (readyMusic.paused) {
     expect(await page.evaluate(() => bootMusicState)).toBe('blocked');
-    await page.locator('#splash-bg').click({ position: { x: 120, y: 160 } });
+    await page.locator('#splash-video').click({ position: { x: 120, y: 160 } });
   }
   await expect.poll(async () => {
     const music = await getMusicState();
@@ -169,6 +195,11 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(loadElapsed).toBeLessThanOrEqual(6800);
   await expect(page.locator('#enter-miami-btn')).toHaveText('Enter Miami 1986');
   await expect(page.locator('#loading-bar-wrap')).toBeHidden();
+
+  // The splash video keeps looping until the start button is pressed.
+  const beforeStart = await getVideoState();
+  expect(beforeStart.loop).toBe(true);
+  expect(beforeStart.paused).toBe(false);
   const finished = await page.evaluate(() => ({
     fill: document.getElementById('loading-bar-fill').style.width,
     percent: document.getElementById('loading-percent').textContent,
@@ -202,6 +233,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(fade.samples.some(sample => sample.volume > 0.02 && sample.volume < 0.5)).toBe(true);
   const stoppedMusic = await getMusicState();
   expect(stoppedMusic.paused).toBe(true);
+  await expect.poll(async () => (await getVideoState()).paused, { timeout: 1500 }).toBe(true);
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#splash-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
@@ -270,7 +302,7 @@ async function holdAsset(page, pattern) {
   };
 }
 
-test('Enter Miami 1986 waits for slow splash music while the image is ready', async ({ page }) => {
+test('Enter Miami 1986 waits for slow splash music while the video is ready', async ({ page }) => {
   test.setTimeout(35_000);
   const musicGate = await holdAsset(page, '**/assets/splash-music.mp3');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -278,12 +310,12 @@ test('Enter Miami 1986 waits for slow splash music while the image is ready', as
   await expect.poll(musicGate.wasRequested, { timeout: 2000 }).toBe(true);
 
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
-  const image = await page.evaluate(async () => {
-    const img = document.getElementById('splash-bg');
-    try { await img.decode(); } catch {}
-    return { width: img.naturalWidth, height: img.naturalHeight };
+  await expect.poll(() => page.evaluate(() => document.getElementById('splash-video').readyState), { timeout: 4000 }).toBeGreaterThanOrEqual(3);
+  const video = await page.evaluate(() => {
+    const el = document.getElementById('splash-video');
+    return { width: el.videoWidth, height: el.videoHeight };
   });
-  expect(image).toEqual({ width: 736, height: 1104 });
+  expect(video).toEqual({ width: 1080, height: 1920 });
 
   await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
   await expect(page.locator('#loading-log')).toHaveText('> finalizing assets // waiting for splash...');
@@ -303,43 +335,44 @@ test('Enter Miami 1986 waits for slow splash music while the image is ready', as
   expect(await page.evaluate(() => document.getElementById('splash-music').readyState)).toBeGreaterThanOrEqual(3);
 });
 
-test('Enter Miami 1986 waits for a slow splash image while the music is ready', async ({ page }) => {
+test('Enter Miami 1986 waits for a slow splash video while the music is ready', async ({ page }) => {
   test.setTimeout(35_000);
-  const imageGate = await holdAsset(page, '**/assets/splash-bg.jpg');
+  const videoGate = await holdAsset(page, '**/assets/splash-video.mp4');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await expect.poll(imageGate.wasRequested, { timeout: 2000 }).toBe(true);
+  await expect.poll(videoGate.wasRequested, { timeout: 2000 }).toBe(true);
 
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(
     () => page.evaluate(() => document.getElementById('splash-music').readyState),
     { timeout: 3000 }
   ).toBeGreaterThanOrEqual(3);
-  const imageBefore = await page.evaluate(() => {
-    const img = document.getElementById('splash-bg');
-    return { width: img.naturalWidth, complete: img.complete };
+  const videoBefore = await page.evaluate(() => {
+    const video = document.getElementById('splash-video');
+    return { width: video.videoWidth, readyState: video.readyState };
   });
-  expect(imageBefore.width).toBe(0);
+  expect(videoBefore.width).toBe(0);
+  expect(videoBefore.readyState).toBeLessThan(3);
 
   await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
   await expect(page.locator('#loading-log')).toHaveText('> finalizing assets // waiting for splash...');
   await expect(page.locator('#loading-bar-wrap')).toBeVisible();
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
 
-  imageGate.release();
+  videoGate.release();
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 5000 });
   await expect(page.locator('#loading-bar-wrap')).toBeHidden();
-  const imageAfter = await page.evaluate(async () => {
-    const img = document.getElementById('splash-bg');
-    try { await img.decode(); } catch {}
-    return { width: img.naturalWidth, height: img.naturalHeight };
+  await expect.poll(() => page.evaluate(() => document.getElementById('splash-video').readyState), { timeout: 4000 }).toBeGreaterThanOrEqual(3);
+  const videoAfter = await page.evaluate(() => {
+    const video = document.getElementById('splash-video');
+    return { width: video.videoWidth, height: video.videoHeight };
   });
-  expect(imageAfter).toEqual({ width: 736, height: 1104 });
+  expect(videoAfter).toEqual({ width: 1080, height: 1920 });
 });
 
-test('Try again retries failed splash image and music without reloading the page', async ({ page }) => {
+test('Try again retries failed splash video and music without reloading the page', async ({ page }) => {
   test.setTimeout(35_000);
-  let imageRequests = 0;
+  let videoRequests = 0;
   let musicRequests = 0;
   let mainNavigations = 0;
   let releaseRetry;
@@ -347,9 +380,9 @@ test('Try again retries failed splash image and music without reloading the page
   page.on('framenavigated', frame => {
     if (frame === page.mainFrame()) mainNavigations += 1;
   });
-  await page.route('**/assets/splash-bg.jpg', async route => {
-    imageRequests += 1;
-    if (imageRequests === 1) return route.abort();
+  await page.route('**/assets/splash-video.mp4', async route => {
+    videoRequests += 1;
+    if (videoRequests === 1) return route.abort();
     await retryGate;
     return route.continue();
   });
@@ -368,10 +401,10 @@ test('Try again retries failed splash image and music without reloading the page
   await expect(retryButton).toHaveText('Try again');
   await expect(page.locator('#loading-percent')).toHaveText('ERROR');
   await expect(page.locator('#loading-log')).toHaveText('> asset load failed // tap try again');
-  await expect(page.locator('#splash-bg')).toBeHidden();
+  await expect(page.locator('#splash-video')).toBeHidden();
   await expect(page.locator('#loading-bar-wrap')).toBeVisible();
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
-  expect(imageRequests).toBe(1);
+  expect(videoRequests).toBe(1);
   expect(musicRequests).toBe(1);
 
   const navigationsBeforeRetry = mainNavigations;
@@ -382,29 +415,30 @@ test('Try again retries failed splash image and music without reloading the page
   await expect(page.locator('#loading-percent')).toHaveText('0%');
   await expect(page.locator('#loading-log')).toHaveText('> retrying asset load...');
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
-  await expect.poll(() => imageRequests).toBe(2);
+  await expect.poll(() => videoRequests).toBe(2);
   await expect.poll(() => musicRequests).toBe(2);
 
   releaseRetry();
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 5000 });
   await expect(retryButton).toBeHidden();
-  await expect(page.locator('#splash-bg')).toBeVisible();
+  await expect(page.locator('#splash-video')).toBeVisible();
   await expect(page.locator('#loading-bar-wrap')).toBeHidden();
   await expect(page.locator('#loading-log')).toHaveText('> ALL ASSETS LOADED // READY TO DRIVE');
   const ready = await page.evaluate(async () => {
-    const img = document.getElementById('splash-bg');
+    const video = document.getElementById('splash-video');
     const audio = document.getElementById('splash-music');
-    try { await img.decode(); } catch {}
     return {
-      imageWidth: img.naturalWidth,
-      imageHeight: img.naturalHeight,
+      videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight,
+      videoError: video.error ? video.error.code : null,
       audioReadyState: audio.readyState,
       audioError: audio.error ? audio.error.code : null,
       marker: window.__retryMarker,
     };
   });
-  expect(ready.imageWidth).toBe(736);
-  expect(ready.imageHeight).toBe(1104);
+  expect(ready.videoWidth).toBe(1080);
+  expect(ready.videoHeight).toBe(1920);
+  expect(ready.videoError).toBeNull();
   expect(ready.audioReadyState).toBeGreaterThanOrEqual(3);
   expect(ready.audioError).toBeNull();
   expect(ready.marker).toBe('kept');
@@ -416,7 +450,7 @@ test('Try again retries failed splash image and music without reloading the page
   ).toBe(true);
   if (await page.evaluate(() => document.getElementById('splash-music').paused)) {
     expect(await page.evaluate(() => bootMusicState)).toBe('blocked');
-    await page.locator('#splash-bg').click({ position: { x: 120, y: 160 } });
+    await page.locator('#splash-video').click({ position: { x: 120, y: 160 } });
   }
   await expect.poll(async () => {
     const music = await getMusicStateForRetry(page);
