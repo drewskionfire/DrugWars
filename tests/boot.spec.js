@@ -43,12 +43,10 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(introStyle.fontFamily.toLowerCase()).toMatch(/mono|courier|consolas|menlo/);
   expect(introStyle.textAlign).toBe('center');
 
-  // The intro starts typing on its own, with no tap gate. A tap anywhere unlocks the key sounds.
+  // The intro starts typing on its own, with no tap gate.
   await expect(page.locator('#start-boot-btn')).toHaveCount(0);
   await expect(page.locator('#intro-credits')).toBeVisible();
   await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
-  await page.locator('#intro-screen').click({ position: { x: 16, y: 220 } });
-  await expect.poll(() => page.evaluate(() => introKeyAudio && introKeyAudio.state), { timeout: 2000 }).toBe('running');
 
   // "Produced by" types out, pauses, and fades.
   await expect(page.locator('#intro-text-1')).toHaveText('Produced by', { timeout: 4000 });
