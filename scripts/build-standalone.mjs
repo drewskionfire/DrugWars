@@ -1,0 +1,94 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readText = relativePath => fs.readFileSync(path.join(root, relativePath), 'utf8');
+const readBase64 = relativePath => fs.readFileSync(path.join(root, relativePath)).toString('base64');
+
+function replaceOnce(source, search, replacement, label) {
+    if (!source.includes(search)) {
+        throw new Error(`Could not find ${label}`);
+    }
+    return source.replace(search, replacement);
+}
+
+let html = readText('index.html');
+const css = readText('styles.css');
+const js = readText('game.js');
+
+const fontDataUrls = new Map();
+const inlinedCss = css.replace(/url\((['"]?)(\.\/)?fonts\/([^)'"]+)\1\)/g, (match, quote, dot, filename) => {
+    const fontPath = path.join(root, 'fonts', filename);
+    if (!fs.existsSync(fontPath)) {
+        throw new Error(`Missing font file: fonts/${filename}`);
+    }
+    if (!fontDataUrls.has(filename)) {
+        fontDataUrls.set(filename, `data:font/woff2;base64,${readBase64(path.join('fonts', filename))}`);
+    }
+    return `url("${fontDataUrls.get(filename)}")`;
+});
+
+if (fontDataUrls.size === 0 || /url\([^)]*fonts\//.test(inlinedCss)) {
+    throw new Error('Font URLs were not fully embedded from styles.css');
+}
+if (/<\/script/i.test(js)) {
+    throw new Error('game.js contains a closing script tag and cannot be inlined safely');
+}
+
+const faviconDataUrl = `data:image/svg+xml;base64,${readBase64('favicon.svg')}`;
+html = replaceOnce(
+    html,
+    '<link rel="icon" href="./favicon.svg" type="image/svg+xml">',
+    `<link rel="icon" href="${faviconDataUrl}" type="image/svg+xml">`,
+    'favicon link in index.html'
+);
+
+const appBackgroundDataUrl = `data:image/jpeg;base64,${readBase64('assets/main-app-bg.jpg')}`;
+html = replaceOnce(
+    html,
+    '<img id="app-backdrop-bg" src="./assets/main-app-bg.jpg"',
+    `<img id="app-backdrop-bg" src="${appBackgroundDataUrl}"`,
+    'main app background image in index.html'
+);
+
+const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
+html = replaceOnce(
+    html,
+    '<video id="splash-video" src="./assets/splash-video.mp4"',
+    `<video id="splash-video" src="${splashVideoDataUrl}"`,
+    'splash background video in index.html'
+);
+
+const splashMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/splash-music.mp3')}`;
+html = replaceOnce(
+    html,
+    '<audio id="splash-music" src="./assets/splash-music.mp3"',
+    `<audio id="splash-music" src="${splashMusicDataUrl}"`,
+    'splash music audio in index.html'
+);
+html = replaceOnce(
+    html,
+    '<link rel="stylesheet" href="./styles.css">',
+    `<style>\n${inlinedCss}\n</style>`,
+    'stylesheet link in index.html'
+);
+html = replaceOnce(
+    html,
+    '<script src="./game.js"></script>',
+    `<script>\n${js}\n</script>`,
+    'game.js script tag in index.html'
+);
+
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+    if (html.includes(leftover)) {
+        throw new Error(`Standalone HTML still contains reference: ${leftover}`);
+    }
+}
+
+const outputDir = path.join(root, 'dist');
+const outputFile = path.join(outputDir, 'drug-wars-standalone.html');
+fs.mkdirSync(outputDir, { recursive: true });
+fs.writeFileSync(outputFile, html);
+
+console.log(`Built dist/drug-wars-standalone.html (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB, ${fontDataUrls.size} embedded fonts)`);

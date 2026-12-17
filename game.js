@@ -1,0 +1,2026 @@
+'use strict';
+
+const MAX_DAYS = 30;
+const START_LOCATION = 'MIAMI';
+const START_CASH = 2000;
+const START_DEBT = 5500;
+const START_COAT_CAPACITY = 100;
+const MAX_COAT_CAPACITY = 150;
+const COAT_UPGRADE_COST = 3000;
+const COAT_UPGRADE_AMOUNT = 50;
+const BASE_MAX_HEALTH = 100;
+const ARMOR_COST = 1500;
+const ARMOR_HEALTH_BONUS = 50;
+const LOAN_AMOUNT = 2000;
+const DAILY_DEBT_RATE = 0.10;
+const DAILY_BANK_RATE = 0.05;
+const BRIBE_COST = 1500;
+const DANGER_BRIBE_COST = 2500;
+const POLICE_RAID_CHANCE = 0.25;
+const DANGER_POLICE_RAID_CHANCE = 0.50;
+const POLICE_ESCAPE_CHANCE = 0.60;
+const DANGER_POLICE_ESCAPE_CHANCE = 0.45;
+const POLICE_RUN_FINE_RATE = 0.5;
+const DANGER_POLICE_RUN_FINE_RATE = 0.6;
+const POLICE_FIGHT_FINE_RATE = 0.7;
+const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
+const DANGER_SELL_BONUS = 0.15;
+const FACTION_STATUS = {
+    HOSTILE: 'Hostile',
+    NEUTRAL: 'Neutral',
+    FRIENDLY: 'Friendly'
+};
+const FACTION_HOSTILE_THRESHOLD = -30;
+const FACTION_FRIENDLY_THRESHOLD = 30;
+const FACTION_MIN_REPUTATION = -100;
+const FACTION_MAX_REPUTATION = 100;
+const FACTION_TRIBUTE_COST = 1000;
+const FACTION_TRIBUTE_GAIN = 20;
+const FACTION_DEFY_PENALTY = 20;
+const FACTION_EXCLUSIVE_BUY_GAIN = 8;
+const FACTION_POLICE_RUN_PENALTY = 10;
+const FACTION_POLICE_FIGHT_PENALTY = 15;
+const FACTION_TOUGHNESS = 2;
+const FRIENDLY_BUY_DISCOUNT = 0.5;
+const FRIENDLY_SELL_MULTIPLIER = 2.5;
+const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
+
+const MODAL_IDS = [
+    'price-compare-modal',
+    'street-market-modal',
+    'trade-modal',
+    'travel-modal',
+    'bank-modal',
+    'shark-modal',
+    'gun-modal',
+    'police-modal',
+    'faction-modal',
+    'faction-attack-modal',
+    'gameover-modal'
+];
+
+const state = {
+    day: 1,
+    maxDays: MAX_DAYS,
+    location: START_LOCATION,
+    cash: START_CASH,
+    debt: START_DEBT,
+    bank: 0,
+    health: BASE_MAX_HEALTH,
+    maxHealth: BASE_MAX_HEALTH,
+    hasArmor: false,
+    weapon: 'No Weapon',
+    coatMax: START_COAT_CAPACITY,
+    inventory: {},
+    prices: {},
+    locationPrices: {},
+    reputation: {},
+    currentEvent: null,
+    activeTradeDrug: null,
+    tradeMode: 'BUY',
+    tradeQty: 0,
+    maxTrade: 0
+};
+
+const DRUG_DATA = [
+    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️' },
+    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉' },
+    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈' },
+    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿' },
+    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊' },
+    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪' },
+    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪' },
+    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
+];
+
+// High-risk cities carry danger: true. They raise the police raid chance on arrival,
+// make police encounters tougher, and pay a 15% bonus on sales.
+// The flag stays hidden from city names and the travel list.
+// Each state has one faction. Every Florida city belongs to the Florida faction.
+const LOCATIONS = [
+    { name: 'MIAMI', danger: true, state: 'FL' },
+    { name: 'FT. LAUDERDALE', danger: false, state: 'FL' },
+    { name: 'WEST PALM BEACH', danger: true, state: 'FL' },
+    { name: 'KEY LARGO', danger: false, state: 'FL' },
+    { name: 'PALM BAY', danger: false, state: 'FL' },
+    { name: 'LAKE CITY', danger: true, state: 'FL' },
+    { name: 'TALLAHASSEE', danger: false, state: 'FL' },
+    { name: 'JACKSONVILLE', danger: true, state: 'FL' },
+    { name: 'GAINESVILLE', danger: true, state: 'FL' },
+    { name: 'PANAMA CITY', danger: false, state: 'FL' }
+];
+const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
+const STATE_NAMES = {
+    FL: 'FLORIDA'
+};
+const FACTIONS = [
+    {
+        id: 'fl-cartel',
+        state: 'FL',
+        name: 'FLORIDA CARTEL',
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎' }
+    }
+];
+const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
+
+function isDangerousLocation(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return Boolean(entry && entry.danger);
+}
+
+function getFactionForState(stateCode) {
+    return STATE_FACTIONS[stateCode] || null;
+}
+
+function getFactionForLocation(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return entry ? getFactionForState(entry.state) : null;
+}
+
+function getAllDrugs() {
+    return [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug)];
+}
+
+function findDrug(drugId) {
+    return getAllDrugs().find(drug => drug.id === drugId) || null;
+}
+
+function isFactionExclusiveDrug(drugId) {
+    return FACTIONS.some(faction => faction.exclusiveDrug.id === drugId);
+}
+
+function getFactionReputation(faction) {
+    return state.reputation[faction.state] ?? 0;
+}
+
+function getFactionStatusValue(reputation) {
+    if (reputation <= FACTION_HOSTILE_THRESHOLD) return FACTION_STATUS.HOSTILE;
+    if (reputation >= FACTION_FRIENDLY_THRESHOLD) return FACTION_STATUS.FRIENDLY;
+    return FACTION_STATUS.NEUTRAL;
+}
+
+function getFactionStatusForLocation(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction ? getFactionStatusValue(getFactionReputation(faction)) : FACTION_STATUS.NEUTRAL;
+}
+
+function adjustFactionReputation(loc, delta) {
+    const faction = getFactionForLocation(loc);
+    if (!faction) return;
+    const current = getFactionReputation(faction);
+    state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
+}
+
+function getAccountedDrugsForLocation(loc) {
+    const faction = getFactionForLocation(loc);
+    if (!faction) return [...DRUG_DATA];
+    return [...DRUG_DATA, faction.exclusiveDrug];
+}
+
+function getPoliceRaidChance(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
+}
+
+function getPoliceEscapeChance(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
+}
+
+function getPoliceBribeCost(loc) {
+    return isDangerousLocation(loc) ? DANGER_BRIBE_COST : BRIBE_COST;
+}
+
+function getPoliceRunFineRate(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_RUN_FINE_RATE : POLICE_RUN_FINE_RATE;
+}
+
+function getPoliceFightFineRate(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
+}
+
+function getFactionFightOdds() {
+    const weapon = WEAPONS.find(item => item.name === state.weapon);
+    return (weapon ? weapon.odds : 0.15) / FACTION_TOUGHNESS;
+}
+
+function getFactionEscapeChance(loc) {
+    return getPoliceEscapeChance(loc) / FACTION_TOUGHNESS;
+}
+
+function getExclusiveDrugPrice(faction, loc) {
+    const status = getFactionStatusForLocation(loc);
+    if (status === FACTION_STATUS.HOSTILE) return null;
+    if (status === FACTION_STATUS.FRIENDLY) {
+        return Math.floor(faction.exclusiveDrug.price * (1 - FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT));
+    }
+    return faction.exclusiveDrug.price;
+}
+
+function getBuyPrice(basePrice, drugId, loc) {
+    if (isFactionExclusiveDrug(drugId)) {
+        const faction = getFactionForLocation(loc);
+        if (!faction || faction.exclusiveDrug.id !== drugId) return null;
+        return getExclusiveDrugPrice(faction, loc);
+    }
+    return getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
+        ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
+        : basePrice;
+}
+
+function getSellPrice(price, loc) {
+    let sellPrice = isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+    if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
+        sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
+    }
+    return sellPrice;
+}
+
+const EVENTS = [
+    { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
+    { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.2, msg: "COKE PRICES SURGE!", targetLoc: null },
+    { text: "A tanker bust lowers supply of Heroin across Florida!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
+    { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.4, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
+    { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 3.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
+    { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
+    { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
+    { text: "A massive shipment of Peyote arrived in Florida!", drug: 'peyote', factor: 0.3, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+];
+
+const WEAPONS = [
+    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38' },
+    { name: '9mm Pistol', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm' },
+    { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun' }
+];
+
+function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+}
+
+function formatMoney(amount) {
+    const value = Math.round(amount);
+    const sign = value < 0 ? '-' : '';
+    return `${sign}$${Math.abs(value).toLocaleString('en-US')}`;
+}
+
+function normalizeQuantity(value, max) {
+    const parsed = Number.parseInt(value, 10);
+    if (!Number.isFinite(parsed)) return 0;
+    return clamp(parsed, 0, Math.max(0, max));
+}
+
+function updateDeviceTime() {
+    const timeElement = document.getElementById('device-time');
+    if (!timeElement) return;
+    timeElement.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function initGame() {
+    hideAllPopups();
+    highlightNav('market');
+
+    state.day = 1;
+    state.maxDays = MAX_DAYS;
+    state.location = START_LOCATION;
+    state.cash = START_CASH;
+    state.debt = START_DEBT;
+    state.bank = 0;
+    state.health = BASE_MAX_HEALTH;
+    state.maxHealth = BASE_MAX_HEALTH;
+    state.hasArmor = false;
+    state.weapon = 'No Weapon';
+    state.coatMax = START_COAT_CAPACITY;
+    state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
+    state.prices = {};
+    state.locationPrices = {};
+    state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
+    state.currentEvent = null;
+    state.activeTradeDrug = null;
+    state.tradeMode = 'BUY';
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+
+    generatePrices();
+    updateUI();
+    updateDeviceTime();
+}
+
+function generatePrices() {
+    state.currentEvent = null;
+    state.locationPrices = {};
+    const chosenEvent = Math.random() < 0.4 ? EVENTS[Math.floor(Math.random() * EVENTS.length)] : null;
+    let eventApplied = false;
+
+    LOCATION_NAMES.forEach(loc => {
+        state.locationPrices[loc] = {};
+        DRUG_DATA.forEach(d => {
+            let price = Math.floor(Math.random() * (d.max - d.min) + d.min);
+            const matchesTarget = chosenEvent && chosenEvent.drug === d.id && (!chosenEvent.targetLoc || chosenEvent.targetLoc === loc);
+            if (matchesTarget) {
+                price = Math.max(1, Math.floor(price * chosenEvent.factor));
+                eventApplied = true;
+            }
+            state.locationPrices[loc][d.id] = price;
+        });
+    });
+
+    if (eventApplied) {
+        state.currentEvent = chosenEvent;
+    }
+
+    const ticker = document.getElementById('event-ticker');
+    const tickerText = document.getElementById('ticker-text');
+    if (!ticker || !tickerText) return;
+
+    if (state.currentEvent) {
+        ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d bg-rose-950/35 border-rose-800/70 rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
+        const headline = document.createElement('span');
+        headline.className = 'text-rose-400 font-extrabold uppercase';
+        headline.textContent = `[EVENT] ${state.currentEvent.msg}`;
+        tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(state.currentEvent.text));
+    } else {
+        ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
+        tickerText.textContent = `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+    }
+}
+
+function updateUI() {
+    state.prices = { ...(state.locationPrices[state.location] || {}) };
+    const localFaction = getFactionForLocation(state.location);
+    if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
+
+    const progress = clamp((state.day / state.maxDays) * 100, 0, 100);
+    document.getElementById('day-text').textContent = `DAY ${state.day} / ${state.maxDays}`;
+    document.getElementById('day-progress-bar').style.width = `${progress}%`;
+    document.getElementById('current-location').textContent = state.location;
+    document.getElementById('stat-cash').textContent = formatMoney(state.cash);
+    document.getElementById('stat-debt').textContent = formatMoney(state.debt);
+    document.getElementById('stat-bank').textContent = formatMoney(state.bank);
+
+    const usedSlots = getUsedSlots();
+    document.getElementById('stat-coat').textContent = `${usedSlots} / ${state.coatMax}`;
+    document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('stat-weapon').textContent = state.weapon;
+    document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
+    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} Florida cities compared to ${state.location}`;
+
+    renderMarketList();
+    renderPriceComparison();
+    renderBankState();
+    renderSharkState();
+    renderWeaponShopState();
+    renderFactionState();
+}
+
+function renderMarketList() {
+    const marketList = document.getElementById('market-list');
+    marketList.replaceChildren();
+    const faction = getFactionForLocation(state.location);
+    const factionStatus = getFactionStatusForLocation(state.location);
+
+    getAccountedDrugsForLocation(state.location).forEach(d => {
+        const basePrice = state.prices[d.id] ?? 0;
+        const buyPrice = getBuyPrice(basePrice, d.id, state.location);
+        const displayPrice = buyPrice === null ? basePrice : buyPrice;
+        const owned = state.inventory[d.id] ?? 0;
+        const isEvent = state.currentEvent && state.currentEvent.drug === d.id && (!state.currentEvent.targetLoc || state.currentEvent.targetLoc === state.location);
+        const isExclusive = isFactionExclusiveDrug(d.id);
+        const buyLocked = buyPrice === null;
+
+        let trendBadge = '';
+        if (isEvent) {
+            trendBadge = state.currentEvent.factor < 1
+                ? `<span class="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▼ CHEAP!</span>`
+                : `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▲ HIGH!</span>`;
+        }
+
+        let factionBadge = '';
+        if (isExclusive) {
+            if (buyLocked) {
+                factionBadge = `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • HOSTILE</span>`;
+            } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
+                factionBadge = `<span class="text-[9px] bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • 25% OFF</span>`;
+            } else {
+                factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION EXCLUSIVE</span>`;
+            }
+        } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
+            factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FRIENDLY • 50% OFF</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = "card-3d rounded-xl p-2.5 flex justify-between items-center gap-2";
+        card.innerHTML = `
+            <div onclick="openTradeModal('${d.id}', 'BUY')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${d.icon}</span>
+                <div class="min-w-0">
+                    <div class="flex items-center flex-wrap gap-y-1">
+                        <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
+                        ${trendBadge}
+                        ${factionBadge}
+                    </div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
+                        <span>${buyLocked ? 'Price: <span class="text-rose-400 font-bold">LOCKED</span>' : `Price: <span class="text-emerald-400 font-bold">${formatMoney(displayPrice)}</span>`}</span>
+                        <span>Own: <span class="text-accentCyan font-bold">${owned}</span></span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+                <button onclick="openTradeModal('${d.id}', 'BUY')" class="btn-3d btn-3d-emerald-soft px-3 py-1.5 text-emerald-300 font-extrabold text-[10.5px] rounded-lg" ${buyLocked ? 'disabled' : ''}>${buyLocked ? 'LOCKED' : 'BUY'}</button>
+                <button onclick="openTradeModal('${d.id}', 'SELL')" class="btn-3d btn-3d-rose-soft px-3 py-1.5 text-rose-300 font-extrabold text-[10.5px] rounded-lg ${owned > 0 ? '' : 'opacity-40'}" ${owned > 0 ? '' : 'disabled'}>SELL</button>
+            </div>
+        `;
+        marketList.appendChild(card);
+    });
+}
+
+function renderPriceComparison() {
+    const list = document.getElementById('price-comparison-list');
+    if (!list) return;
+    list.replaceChildren();
+
+    DRUG_DATA.forEach(d => {
+        const currentBasePrice = state.prices[d.id] ?? 0;
+        const currentPrice = getBuyPrice(currentBasePrice, d.id, state.location) ?? currentBasePrice;
+
+        const districtRowsHtml = LOCATION_NAMES.map(loc => {
+            const rawLocPrice = state.locationPrices[loc]?.[d.id] ?? currentBasePrice;
+            const locPrice = getBuyPrice(rawLocPrice, d.id, loc) ?? rawLocPrice;
+            const isCurrent = loc === state.location;
+            let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
+
+            if (locPrice > currentPrice) {
+                arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
+            } else if (locPrice < currentPrice) {
+                arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+            }
+
+            return `
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
+                    isCurrent
+                        ? 'bg-accentCyan/10 border-accentCyan/40'
+                        : 'bg-slate-950/85 border-slate-800/80'
+                }">
+                    <div class="min-w-0 pr-1.5">
+                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
+                        <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(locPrice)}</div>
+                    </div>
+                    <div class="shrink-0 flex items-center">
+                        ${arrowHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const card = document.createElement('div');
+        card.className = "card-3d rounded-xl p-2.5 space-y-2";
+        card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${d.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-xs text-slate-100 tracking-wide">${d.name}</div>
+                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="text-emerald-400 font-bold">${formatMoney(currentPrice)}</span></div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold text-accentCyan bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md shrink-0">Own: ${state.inventory[d.id]}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                ${districtRowsHtml}
+            </div>
+        `;
+        list.appendChild(card);
+    });
+}
+
+function getUsedSlots() {
+    return Object.values(state.inventory).reduce((total, amount) => total + amount, 0);
+}
+
+function openPriceComparisonModal() {
+    hideAllPopups();
+    document.getElementById('price-compare-modal').classList.remove('hidden');
+    highlightNav('market');
+    updateUI();
+}
+
+function closePriceComparisonModal() {
+    document.getElementById('price-compare-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function openStreetMarketModal() {
+    hideAllPopups();
+    document.getElementById('street-market-modal').classList.remove('hidden');
+    highlightNav('market');
+    updateUI();
+}
+
+function closeStreetMarketModal() {
+    document.getElementById('street-market-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function openTradeModal(drugId, mode = 'BUY') {
+    const drug = findDrug(drugId);
+    if (!drug) return;
+
+    state.activeTradeDrug = drug;
+    state.tradeMode = mode === 'SELL' ? 'SELL' : 'BUY';
+    state.tradeQty = 0;
+
+    if (state.tradeMode === 'BUY' && getBuyPrice(state.prices[drug.id] ?? 0, drug.id, state.location) === null) {
+        const faction = getFactionForLocation(state.location);
+        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        return;
+    }
+
+    const modal = document.getElementById('trade-modal');
+    modal.classList.remove('hidden');
+    modal.scrollTop = 0;
+
+    document.getElementById('modal-drug-icon').textContent = drug.icon;
+    updateTradeModalUI();
+}
+
+function closeTradeModal() {
+    document.getElementById('trade-modal').classList.add('hidden');
+    state.activeTradeDrug = null;
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+}
+
+function setTradeMode(mode) {
+    state.tradeMode = mode === 'SELL' ? 'SELL' : 'BUY';
+    state.tradeQty = 0;
+    updateTradeModalUI();
+}
+
+function updateTradeModalUI(preserveQtyInput = false) {
+    const drug = state.activeTradeDrug;
+    if (!drug) return;
+
+    const basePrice = state.prices[drug.id] ?? 0;
+    const isBuy = state.tradeMode === 'BUY';
+    const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
+    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location);
+    const owned = state.inventory[drug.id] ?? 0;
+    const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
+
+    const tabBuy = document.getElementById('tab-buy');
+    const tabSell = document.getElementById('tab-sell');
+    const actionBtn = document.getElementById('modal-action-btn');
+    const tabInactive = "btn-3d btn-3d-slate py-2 text-xs font-extrabold rounded-lg text-slate-300";
+
+    tabBuy.className = isBuy ? "btn-3d btn-3d-emerald py-2 text-xs font-black rounded-lg text-slate-950" : tabInactive;
+    tabSell.className = isBuy ? tabInactive : "btn-3d btn-3d-rose py-2 text-xs font-black rounded-lg text-white";
+    document.getElementById('modal-title').textContent = `${state.tradeMode} ${drug.name}`;
+    actionBtn.textContent = isBuy ? "CONFIRM PURCHASE" : "CONFIRM SALE";
+    actionBtn.className = `btn-3d w-full py-3.5 font-black rounded-2xl text-sm tracking-wider flex justify-center items-center gap-2 ${isBuy ? 'btn-3d-emerald text-slate-950' : 'btn-3d-rose text-white'}`;
+    state.maxTrade = isBuy ? (price > 0 ? Math.min(Math.floor(state.cash / price), freeSlots) : 0) : owned;
+
+    state.tradeQty = normalizeQuantity(state.tradeQty, state.maxTrade);
+
+    document.getElementById('modal-price').textContent = formatMoney(price);
+    document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
+
+    const qtyInput = document.getElementById('trade-qty');
+    qtyInput.max = String(state.maxTrade);
+    if (!preserveQtyInput) {
+        qtyInput.value = String(state.tradeQty);
+    }
+
+    const slider = document.getElementById('qty-slider');
+    slider.max = String(state.maxTrade);
+    slider.value = String(state.tradeQty);
+    slider.disabled = state.maxTrade <= 0;
+
+    const totalCost = state.tradeQty * price;
+    document.getElementById('modal-breakdown-unit').textContent = formatMoney(price);
+    document.getElementById('modal-breakdown-total').textContent = formatMoney(totalCost);
+
+    const mathLabel = document.getElementById('modal-math-label');
+    const mathResult = document.getElementById('modal-math-result');
+
+    mathLabel.textContent = isBuy ? "Cash Remaining:" : "New Cash Total:";
+    mathResult.textContent = formatMoney(isBuy ? state.cash - totalCost : state.cash + totalCost);
+
+    actionBtn.disabled = state.tradeQty <= 0 || (isBuy && buyPrice === null);
+}
+
+function adjustQuantity(delta) {
+    state.tradeQty = normalizeQuantity(state.tradeQty + delta, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function onSliderChange() {
+    state.tradeQty = normalizeQuantity(document.getElementById('qty-slider').value, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function setQtyPercent(pct) {
+    state.tradeQty = Math.floor(state.maxTrade * pct);
+    updateTradeModalUI();
+}
+
+function onQtyInput() {
+    const input = document.getElementById('trade-qty');
+    state.tradeQty = normalizeQuantity(input.value, state.maxTrade);
+    updateTradeModalUI(true);
+}
+
+function validateQtyInput() {
+    const input = document.getElementById('trade-qty');
+    state.tradeQty = normalizeQuantity(input.value, state.maxTrade);
+    updateTradeModalUI();
+}
+
+function executeTrade() {
+    const drug = state.activeTradeDrug;
+    if (!drug) return;
+
+    const qty = normalizeQuantity(state.tradeQty, state.maxTrade);
+    state.tradeQty = qty;
+    if (qty <= 0) {
+        alert("Please select a valid quantity!");
+        return;
+    }
+
+    const basePrice = state.prices[drug.id] ?? 0;
+    const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
+    if (state.tradeMode === 'BUY' && buyPrice === null) {
+        const faction = getFactionForLocation(state.location);
+        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        return;
+    }
+    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
+    const total = qty * price;
+
+    if (state.tradeMode === 'BUY') {
+        if (total > state.cash) {
+            alert("Not enough cash!");
+            return;
+        }
+        if (getUsedSlots() + qty > state.coatMax) {
+            alert("Not enough trenchcoat space!");
+            return;
+        }
+        state.cash -= total;
+        state.inventory[drug.id] += qty;
+        if (isFactionExclusiveDrug(drug.id)) {
+            adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
+        }
+    } else {
+        if ((state.inventory[drug.id] ?? 0) < qty) {
+            alert("You don't have that many to sell!");
+            return;
+        }
+        state.cash += total;
+        state.inventory[drug.id] -= qty;
+    }
+
+    closeTradeModal();
+    updateUI();
+}
+
+function openTravelModal() {
+    hideAllPopups();
+    document.getElementById('travel-modal').classList.remove('hidden');
+    highlightNav('travel');
+    renderTravelList();
+}
+
+function renderTravelList() {
+    const list = document.getElementById('travel-list');
+    list.replaceChildren();
+
+    LOCATION_NAMES.forEach(loc => {
+        const isCurrent = loc === state.location;
+        const card = document.createElement('div');
+        card.className = `card-3d p-3.5 rounded-2xl flex justify-between items-center gap-3 ${
+            isCurrent ? 'border-accentCyan/50 text-accentCyan' : ''
+        }`;
+
+        card.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+                <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
+                <div class="min-w-0">
+                    <span class="font-bold text-sm text-slate-100">${loc}</span>
+                    <p class="text-[10px] text-slate-400">${isCurrent ? 'Current Location' : 'Highway drive • Advances 1 Day'}</p>
+                </div>
+            </div>
+            ${isCurrent
+                ? '<span class="text-xs font-bold bg-accentCyan/20 text-accentCyan px-3 py-1 rounded-full border border-accentCyan/30 shrink-0">HERE</span>'
+                : `<button onclick="travelTo('${loc}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
+            }
+        `;
+        list.appendChild(card);
+    });
+}
+
+function closeTravelModal() {
+    document.getElementById('travel-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function travelTo(loc) {
+    if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
+
+    state.location = loc;
+    state.day += 1;
+    state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+
+    closeTravelModal();
+
+    if (state.day > state.maxDays) {
+        endGame();
+        return;
+    }
+
+    generatePrices();
+    updateUI();
+
+    const factionStatus = getFactionStatusForLocation(state.location);
+    if (factionStatus === FACTION_STATUS.FRIENDLY) return;
+    if (factionStatus === FACTION_STATUS.HOSTILE) {
+        triggerFactionAttack();
+        return;
+    }
+
+    if (Math.random() < getPoliceRaidChance(state.location)) {
+        triggerPoliceRaid();
+    }
+}
+
+function triggerPoliceRaid() {
+    document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('police-weapon').textContent = state.weapon;
+    document.getElementById('police-cash').textContent = formatMoney(state.cash);
+    const runBtn = document.getElementById('police-run-btn');
+    const bribeBtn = document.getElementById('police-bribe-btn');
+    if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getPoliceEscapeChance(state.location) * 100)}% Success)`;
+    if (bribeBtn) bribeBtn.textContent = `BRIBE COPS (${formatMoney(getPoliceBribeCost(state.location))})`;
+    document.getElementById('police-modal').classList.remove('hidden');
+}
+
+function finishPoliceEncounter() {
+    document.getElementById('police-modal').classList.add('hidden');
+    if (state.health <= 0) {
+        endGame(true);
+    } else {
+        updateUI();
+    }
+}
+
+function policeAction(choice) {
+    if (document.getElementById('police-modal').classList.contains('hidden')) return;
+
+    if (choice === 'run') {
+        if (Math.random() < getPoliceEscapeChance(state.location)) {
+            alert("You successfully evaded Officer Hardass on the backstreets!");
+        } else {
+            const damage = Math.floor(Math.random() * 30) + 15;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
+            state.cash -= fine;
+            adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
+            alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
+        }
+        finishPoliceEncounter();
+    } else if (choice === 'fight') {
+        const weapon = WEAPONS.find(item => item.name === state.weapon);
+        if (Math.random() < (weapon ? weapon.odds : 0.15)) {
+            alert(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`);
+        } else {
+            const damage = Math.floor(Math.random() * 40) + 20;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
+            state.cash -= fine;
+            adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
+            alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
+            getAllDrugs().forEach(d => {
+                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
+            });
+        }
+        finishPoliceEncounter();
+    } else if (choice === 'bribe') {
+        const bribeCost = getPoliceBribeCost(state.location);
+        if (state.cash >= bribeCost) {
+            state.cash -= bribeCost;
+            alert(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`);
+            finishPoliceEncounter();
+        } else {
+            alert(`You don't have ${formatMoney(bribeCost)} to bribe them! You tried to flee instead...`);
+            policeAction('run');
+        }
+    }
+}
+
+function openBankModal() {
+    hideAllPopups();
+    document.getElementById('bank-modal').classList.remove('hidden');
+    document.getElementById('bank-cash-display').textContent = formatMoney(state.cash);
+    document.getElementById('bank-bal-display').textContent = formatMoney(state.bank);
+    highlightNav('bank');
+    renderBankState();
+}
+
+function closeBankModal() {
+    document.getElementById('bank-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderBankState() {
+    const depositBtn = document.getElementById('bank-deposit-btn');
+    const withdrawBtn = document.getElementById('bank-withdraw-btn');
+    if (depositBtn) depositBtn.disabled = state.cash <= 0;
+    if (withdrawBtn) withdrawBtn.disabled = state.bank <= 0;
+}
+
+function bankTransaction(type) {
+    if (type === 'deposit') {
+        if (state.cash <= 0) return;
+        state.bank += state.cash;
+        state.cash = 0;
+    } else if (type === 'withdraw') {
+        if (state.bank <= 0) return;
+        state.cash += state.bank;
+        state.bank = 0;
+    } else {
+        return;
+    }
+    updateUI();
+    openBankModal();
+}
+
+function openLoanSharkModal() {
+    hideAllPopups();
+    document.getElementById('shark-modal').classList.remove('hidden');
+    document.getElementById('shark-debt-display').textContent = formatMoney(state.debt);
+    document.getElementById('shark-cash-display').textContent = formatMoney(state.cash);
+    highlightNav('shark');
+    renderSharkState();
+}
+
+function closeLoanSharkModal() {
+    document.getElementById('shark-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderSharkState() {
+    const payBtn = document.getElementById('pay-shark-btn');
+    const payLabel = document.getElementById('pay-shark-label');
+    if (!payBtn || !payLabel) return;
+
+    if (state.debt <= 0) {
+        payLabel.textContent = 'NO DEBT';
+        payBtn.disabled = true;
+    } else if (state.cash <= 0) {
+        payLabel.textContent = 'NO CASH';
+        payBtn.disabled = true;
+    } else if (state.cash >= state.debt) {
+        payLabel.textContent = 'PAY FULL DEBT';
+        payBtn.disabled = false;
+    } else {
+        payLabel.textContent = `PAY ${formatMoney(state.cash)}`;
+        payBtn.disabled = false;
+    }
+}
+
+function payLoanShark() {
+    if (state.debt <= 0) {
+        alert("You have no debt!");
+        return;
+    }
+    const payment = Math.min(state.cash, state.debt);
+    if (payment <= 0) {
+        alert("You don't have any cash to pay the shark!");
+        return;
+    }
+    state.cash -= payment;
+    state.debt -= payment;
+    updateUI();
+    openLoanSharkModal();
+}
+
+function borrowLoanShark() {
+    state.cash += LOAN_AMOUNT;
+    state.debt += LOAN_AMOUNT;
+    updateUI();
+    openLoanSharkModal();
+}
+
+function openGunShopModal() {
+    hideAllPopups();
+    document.getElementById('gun-modal').classList.remove('hidden');
+    highlightNav('guns');
+    renderWeaponShopState();
+}
+
+function closeGunShopModal() {
+    document.getElementById('gun-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function weaponRank(name) {
+    const index = WEAPONS.findIndex(weapon => weapon.name === name);
+    return index === -1 ? 0 : index + 1;
+}
+
+function renderWeaponShopState() {
+    const currentRank = weaponRank(state.weapon);
+
+    WEAPONS.forEach(weapon => {
+        const button = document.getElementById(weapon.buttonId);
+        if (!button) return;
+        const rank = weaponRank(weapon.name);
+
+        if (rank === currentRank) {
+            button.textContent = 'OWNED';
+            button.disabled = true;
+        } else if (rank < currentRank) {
+            button.textContent = 'LOWER TIER';
+            button.disabled = true;
+        } else {
+            button.textContent = 'BUY';
+            button.disabled = state.cash < weapon.cost;
+        }
+    });
+
+    const armorBtn = document.getElementById('armor-btn');
+    if (armorBtn) {
+        armorBtn.textContent = state.hasArmor ? 'OWNED' : 'BUY';
+        armorBtn.disabled = state.hasArmor || state.cash < ARMOR_COST;
+    }
+
+    const coatBtn = document.getElementById('coat-btn');
+    if (coatBtn) {
+        const coatMaxed = state.coatMax >= MAX_COAT_CAPACITY;
+        coatBtn.textContent = coatMaxed ? 'MAXED' : 'BUY';
+        coatBtn.disabled = coatMaxed || state.cash < COAT_UPGRADE_COST;
+    }
+}
+
+function buyWeapon(name) {
+    const weapon = WEAPONS.find(item => item.name === name);
+    if (!weapon) return;
+
+    if (weaponRank(state.weapon) >= weaponRank(name)) {
+        alert("You already own that weapon or a better one.");
+        return;
+    }
+    if (state.cash < weapon.cost) {
+        alert("Not enough cash!");
+        return;
+    }
+
+    state.cash -= weapon.cost;
+    state.weapon = weapon.name;
+    alert(`Purchased ${weapon.label}! Defensive combat capabilities increased.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function buyArmor() {
+    if (state.hasArmor) {
+        alert("You already own Kevlar Body Armor.");
+        return;
+    }
+    if (state.cash < ARMOR_COST) {
+        alert("Not enough cash!");
+        return;
+    }
+    state.cash -= ARMOR_COST;
+    state.hasArmor = true;
+    state.maxHealth += ARMOR_HEALTH_BONUS;
+    state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
+    alert(`Body Armor equipped! Max health is now ${state.maxHealth}.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function buyCoatUpgrade() {
+    if (state.coatMax >= MAX_COAT_CAPACITY) {
+        alert("Your trenchcoat is already fully reinforced.");
+        return;
+    }
+    if (state.cash < COAT_UPGRADE_COST) {
+        alert("Not enough cash!");
+        return;
+    }
+    state.cash -= COAT_UPGRADE_COST;
+    state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
+    alert(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`);
+    closeGunShopModal();
+    updateUI();
+}
+
+function hideAllPopups() {
+    MODAL_IDS.forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+    });
+}
+
+function highlightNav(tab) {
+    const tabs = ['market', 'travel', 'shark', 'bank', 'guns'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        if (!btn) return;
+        if (t === tab) {
+            btn.classList.add('text-accentCyan');
+            btn.classList.remove('text-slate-300');
+        } else {
+            btn.classList.remove('text-accentCyan');
+            btn.classList.add('text-slate-300');
+        }
+    });
+}
+
+function setActiveTab(tab) {
+    if (tab === 'market') openStreetMarketModal();
+    if (tab === 'travel') openTravelModal();
+    if (tab === 'shark') openLoanSharkModal();
+    if (tab === 'bank') openBankModal();
+    if (tab === 'guns') openGunShopModal();
+}
+
+function triggerFactionAttack() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    document.getElementById('faction-attack-title').textContent = `${faction.name} AMBUSH!`;
+    document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. They hit twice as hard as the cops.`;
+    document.getElementById('faction-attack-hp').textContent = `${state.health}/${state.maxHealth}`;
+    document.getElementById('faction-attack-weapon').textContent = state.weapon;
+    document.getElementById('faction-attack-cash').textContent = formatMoney(state.cash);
+    const runBtn = document.getElementById('faction-run-btn');
+    if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getFactionEscapeChance(state.location) * 100)}% Success)`;
+    document.getElementById('faction-attack-modal').classList.remove('hidden');
+}
+
+function finishFactionEncounter() {
+    document.getElementById('faction-attack-modal').classList.add('hidden');
+    if (state.health <= 0) {
+        endGame(true, 'faction');
+    } else {
+        updateUI();
+    }
+}
+
+function factionAction(choice) {
+    if (document.getElementById('faction-attack-modal').classList.contains('hidden')) return;
+    const faction = getFactionForLocation(state.location);
+    const factionName = faction ? faction.name : 'The local faction';
+
+    if (choice === 'run') {
+        if (Math.random() < getFactionEscapeChance(state.location)) {
+            alert(`You slipped past the ${factionName} and escaped into the night!`);
+        } else {
+            const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
+            state.cash -= fine;
+            alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
+        }
+        finishFactionEncounter();
+    } else if (choice === 'fight') {
+        if (Math.random() < getFactionFightOdds()) {
+            alert(`You held off the ${factionName} and escaped! They will remember this.`);
+        } else {
+            const damage = (Math.floor(Math.random() * 40) + 20) * FACTION_TOUGHNESS;
+            state.health = Math.max(0, state.health - damage);
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
+            state.cash -= fine;
+            alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
+            getAllDrugs().forEach(d => {
+                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
+            });
+        }
+        finishFactionEncounter();
+    }
+}
+
+function renderFactionState() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const reputation = getFactionReputation(faction);
+    const status = getFactionStatusValue(reputation);
+    const stateName = STATE_NAMES[faction.state] || faction.state;
+    const statusColors = {
+        [FACTION_STATUS.HOSTILE]: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+        [FACTION_STATUS.NEUTRAL]: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        [FACTION_STATUS.FRIENDLY]: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    };
+
+    const panelName = document.getElementById('faction-panel-name');
+    const panelBadge = document.getElementById('faction-panel-status');
+    if (panelName) panelName.textContent = faction.name;
+    if (panelBadge) {
+        panelBadge.textContent = status.toUpperCase();
+        panelBadge.className = `text-[9px] font-extrabold px-2 py-0.5 rounded-full border ${statusColors[status]}`;
+    }
+
+    const headerFactionName = document.getElementById('header-faction-name');
+    const headerFactionStatus = document.getElementById('header-faction-status-value');
+    if (headerFactionName) headerFactionName.textContent = faction.name;
+    if (headerFactionStatus) {
+        const headerStatusColors = {
+            [FACTION_STATUS.HOSTILE]: 'text-rose-300',
+            [FACTION_STATUS.NEUTRAL]: 'text-amber-300',
+            [FACTION_STATUS.FRIENDLY]: 'text-emerald-300'
+        };
+        headerFactionStatus.textContent = status.toUpperCase();
+        headerFactionStatus.className = headerStatusColors[status] ?? 'text-slate-300';
+    }
+
+    const modalStatus = document.getElementById('faction-modal-status');
+    if (modalStatus) {
+        modalStatus.textContent = status;
+        modalStatus.className = `text-xs font-extrabold px-2.5 py-1 rounded-full border ${statusColors[status]}`;
+    }
+    const title = document.getElementById('faction-modal-title');
+    if (title) title.textContent = faction.name;
+    const stateLabel = document.getElementById('faction-modal-state');
+    if (stateLabel) stateLabel.textContent = `${stateName} STATE FACTION`;
+    const repText = document.getElementById('faction-rep-text');
+    if (repText) repText.textContent = `${reputation} / ${FACTION_MAX_REPUTATION}`;
+
+    const effects = document.getElementById('faction-effects');
+    if (effects) {
+        if (status === FACTION_STATUS.HOSTILE) {
+            effects.innerHTML = '<li>They attack you on arrival.</li><li>Faction fights are 2x tougher than police fights.</li><li>Exclusive drug sales are locked.</li>';
+        } else if (status === FACTION_STATUS.FRIENDLY) {
+            effects.innerHTML = '<li>No enemy attacks in this state.</li><li>Regular goods cost 50% less.</li><li>Sales pay 2.5x the normal price.</li><li>Exclusive drug is 25% off.</li>';
+        } else {
+            effects.innerHTML = '<li>Only regular police and non-faction encounters.</li><li>Standard buy and sell prices.</li><li>Exclusive drug sells at regular high retail.</li>';
+        }
+    }
+
+    const exclusivePrice = getExclusiveDrugPrice(faction, state.location);
+    const exclusiveName = document.getElementById('faction-exclusive-name');
+    if (exclusiveName) exclusiveName.textContent = `${faction.exclusiveDrug.icon} ${faction.exclusiveDrug.name}`;
+    const exclusivePriceEl = document.getElementById('faction-exclusive-price');
+    if (exclusivePriceEl) {
+        if (exclusivePrice === null) {
+            exclusivePriceEl.textContent = 'LOCKED — HOSTILE';
+        } else if (status === FACTION_STATUS.FRIENDLY) {
+            exclusivePriceEl.textContent = `${formatMoney(exclusivePrice)} (25% off ${formatMoney(faction.exclusiveDrug.price)})`;
+        } else {
+            exclusivePriceEl.textContent = `${formatMoney(exclusivePrice)} high retail`;
+        }
+    }
+    const tributeBtn = document.getElementById('faction-tribute-btn');
+    if (tributeBtn) {
+        tributeBtn.textContent = `PAY TRIBUTE (${formatMoney(FACTION_TRIBUTE_COST)}) +${FACTION_TRIBUTE_GAIN} REP`;
+        tributeBtn.disabled = state.cash < FACTION_TRIBUTE_COST || reputation >= FACTION_MAX_REPUTATION;
+    }
+    const defyBtn = document.getElementById('faction-defy-btn');
+    if (defyBtn) {
+        defyBtn.textContent = `DEFY FACTION -${FACTION_DEFY_PENALTY} REP`;
+        defyBtn.disabled = reputation <= FACTION_MIN_REPUTATION;
+    }
+}
+
+function openFactionModal() {
+    hideAllPopups();
+    document.getElementById('faction-modal').classList.remove('hidden');
+    updateUI();
+}
+
+function closeFactionModal() {
+    document.getElementById('faction-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function payFactionTribute() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const reputation = getFactionReputation(faction);
+    if (reputation >= FACTION_MAX_REPUTATION) {
+        alert(`The ${faction.name} already trusts you completely.`);
+        return;
+    }
+    if (state.cash < FACTION_TRIBUTE_COST) {
+        alert(`You need ${formatMoney(FACTION_TRIBUTE_COST)} to pay tribute!`);
+        return;
+    }
+    state.cash -= FACTION_TRIBUTE_COST;
+    adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
+    updateUI();
+    openFactionModal();
+}
+
+function defyFaction() {
+    const faction = getFactionForLocation(state.location);
+    if (!faction) return;
+    const wasHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
+    adjustFactionReputation(state.location, -FACTION_DEFY_PENALTY);
+    const isHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
+    if (isHostile && !wasHostile) {
+        closeFactionModal();
+        updateUI();
+        triggerFactionAttack();
+    } else {
+        updateUI();
+        openFactionModal();
+    }
+}
+
+function endGame(died = false, deathCause = 'police') {
+    hideAllPopups();
+    const modal = document.getElementById('gameover-modal');
+    modal.classList.remove('hidden');
+
+    const iconBox = document.getElementById('gameover-icon-box');
+    const title = document.getElementById('gameover-title');
+    const subtitle = document.getElementById('gameover-subtitle');
+
+    const finalCash = state.cash;
+    const finalBank = state.bank;
+    const finalDebt = state.debt;
+    const totalScore = finalCash + finalBank - finalDebt;
+
+    if (died) {
+        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-rose-500" aria-hidden="true"><use href="#i-skull"></use></svg>';
+        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5";
+        title.textContent = "WASTED";
+        title.className = "text-2xl font-black text-rose-500 tracking-wider";
+        const faction = getFactionForLocation(state.location);
+        subtitle.textContent = deathCause === 'faction' && faction
+            ? `The ${faction.name} got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`
+            : `Officer Hardass got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`;
+    } else {
+        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-amber-500" aria-hidden="true"><use href="#i-trophy"></use></svg>';
+        iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
+        title.textContent = "30 DAYS COMPLETED!";
+        title.className = "text-2xl font-black text-slate-100 tracking-wider";
+        subtitle.textContent = "You survived 30 days on the streets of Florida!";
+    }
+
+    document.getElementById('end-cash').textContent = formatMoney(finalCash);
+    document.getElementById('end-bank').textContent = formatMoney(finalBank);
+    document.getElementById('end-debt').textContent = formatMoney(finalDebt);
+    document.getElementById('end-total').textContent = formatMoney(totalScore);
+
+    let rankText = "STREET HUSTLER";
+    if (totalScore < 0) rankText = "IN DEBT TO THE MOB";
+    else if (totalScore > 1000000) rankText = "FLORIDA KINGPIN 👑";
+    else if (totalScore > 250000) rankText = "MAJOR DISTRIBUTOR 💰";
+    else if (totalScore > 50000) rankText = "SYNDICATE BOSS";
+    else if (totalScore > 10000) rankText = "CORNER BOSS";
+
+    document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
+}
+
+const BOOT_LOAD_MS = 5000;
+const BOOT_LOG_INTERVAL_MS = 210;
+const BOOT_LOADING_LOGS = [
+    '> mounting neon_textures.pak ................ OK',
+    '> streaming palm_tree_04.sprite ........... 87%',
+    '> calibrating sunset_gradient.bin ......... 12%',
+    '> loading mixtape_1986.ogg ................ 64%',
+    '> rasterizing chrome_bumper.shader ........ OK',
+    '> caching synthwave_skybox.dat ............ 41%',
+    '> verifying license_plate_7XK2.img ........ OK',
+    '> warming tail_light_glow.fx .............. 73%',
+    '> indexing ocean_drive_route.map .......... 58%',
+    '> decompressing cassette_hiss.raw ......... 29%',
+    '> assembling polygon_cityscape.mesh ....... 92%',
+    '> syncing vice_palm_wind.anim ............. 46%',
+    '> hashing retro_font_atlas.chr ............ OK',
+    '> streaming highway_stripes.tex ........... 67%',
+    '> calibrating dashboard_clock.timer ....... 03:21 AM',
+    '> loading night_drive_loop.mod ............ 81%',
+    '> compiling horizon_grid_lines.vert ....... 54%',
+    '> injecting retro_sunset_palette.lut ...... OK',
+    '> queuing synth_brass_stab.wav ............ 38%'
+];
+
+const BOOT_MUSIC_VOLUME = 0.55;
+const BOOT_MUSIC_FADE_MS = 350;
+// Master volume for the keyboard clicks in the intro credits.
+// Change this one value to set the click loudness (0 = silent, 1 = loud).
+const BOOT_KEY_CLICK_VOLUME = 0.5;
+const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
+let bootSession = 0;
+let bootIntroStarted = false;
+let bootLogTimer = null;
+let bootLoadFrame = null;
+let bootMusicWanted = false;
+let bootMusicState = 'off';
+let splashPreloadPromise = null;
+let splashMusicPausedInBackground = false;
+let splashMusicFadeTimer = null;
+let splashMusicFadeEndTimer = null;
+let splashMusicPriming = false;
+let splashMusicUnlocked = false;
+let introKeyAudio = null;
+let introKeyNoise = null;
+let introKeyUnlockAt = 0;
+let introKeyPrimed = false;
+
+function bootDelay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function stopBootTimers() {
+    if (bootLogTimer !== null) {
+        clearInterval(bootLogTimer);
+        bootLogTimer = null;
+    }
+    if (bootLoadFrame !== null) {
+        cancelAnimationFrame(bootLoadFrame);
+        bootLoadFrame = null;
+    }
+    bootSession += 1;
+}
+
+function hasBootSkip() {
+    try {
+        return sessionStorage.getItem(BOOT_SKIP_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function skipBoot() {
+    try {
+        sessionStorage.setItem(BOOT_SKIP_STORAGE_KEY, '1');
+    } catch {}
+    enterMiami();
+}
+
+function setSplashMusicState(state) {
+    bootMusicState = state;
+}
+
+function playSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    if (document.hidden) {
+        splashMusicPausedInBackground = bootMusicWanted;
+        return;
+    }
+    music.muted = false;
+    music.volume = BOOT_MUSIC_VOLUME;
+    let attempt;
+    try {
+        attempt = music.play();
+    } catch {
+        if (bootMusicWanted) setSplashMusicState('blocked');
+        return;
+    }
+    if (attempt && typeof attempt.then === 'function') {
+        attempt.then(() => {
+            if (bootMusicWanted) setSplashMusicState('playing');
+        }).catch(() => {
+            if (bootMusicWanted) setSplashMusicState('blocked');
+        });
+    } else if (bootMusicWanted) {
+        setSplashMusicState('playing');
+    }
+}
+
+function stopSplashMusicFade() {
+    if (splashMusicFadeTimer !== null) {
+        clearInterval(splashMusicFadeTimer);
+        splashMusicFadeTimer = null;
+    }
+    if (splashMusicFadeEndTimer !== null) {
+        clearTimeout(splashMusicFadeEndTimer);
+        splashMusicFadeEndTimer = null;
+    }
+}
+
+function finishSplashMusicFade() {
+    stopSplashMusicFade();
+    const music = document.getElementById('splash-music');
+    if (music) {
+        music.pause();
+        music.muted = false;
+        try { music.currentTime = 0; } catch {}
+        music.volume = BOOT_MUSIC_VOLUME;
+    }
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = false;
+    setSplashMusicState('off');
+}
+
+function fadeOutSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music || music.paused) {
+        stopSplashMusic();
+        return;
+    }
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = false;
+    const startVolume = music.volume;
+    const startedAt = performance.now();
+    splashMusicFadeTimer = setInterval(() => {
+        const progress = Math.min(1, (performance.now() - startedAt) / BOOT_MUSIC_FADE_MS);
+        music.volume = Math.max(0, Math.min(1, startVolume * (1 - progress)));
+        if (progress >= 1) finishSplashMusicFade();
+    }, 30);
+    splashMusicFadeEndTimer = setTimeout(finishSplashMusicFade, BOOT_MUSIC_FADE_MS + 100);
+}
+
+function startSplashMusic() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = true;
+    music.muted = false;
+    try { music.currentTime = 0; } catch {}
+    music.volume = BOOT_MUSIC_VOLUME;
+    setSplashMusicState('blocked');
+    if (!music.paused) {
+        setSplashMusicState('playing');
+        return;
+    }
+    playSplashMusic();
+}
+
+function stopSplashMusic() {
+    stopSplashMusicFade();
+    splashMusicPausedInBackground = false;
+    bootMusicWanted = false;
+    const music = document.getElementById('splash-music');
+    if (music) {
+        music.pause();
+        music.muted = false;
+        try { music.currentTime = 0; } catch {}
+        music.volume = BOOT_MUSIC_VOLUME;
+    }
+    setSplashMusicState('off');
+}
+
+function handleSplashVisibilityChange() {
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    if (document.hidden) {
+        if (splashMusicFadeTimer !== null) {
+            finishSplashMusicFade();
+            return;
+        }
+        if (bootMusicWanted && !music.paused) {
+            splashMusicPausedInBackground = true;
+            music.pause();
+        }
+        return;
+    }
+    if (splashMusicPausedInBackground) {
+        splashMusicPausedInBackground = false;
+        if (bootMusicWanted) playSplashMusic();
+    }
+}
+
+function primeSplashMusic() {
+    if (splashMusicUnlocked || splashMusicPriming || bootMusicWanted || bootMusicState !== 'off') return;
+    const music = document.getElementById('splash-music');
+    if (!music) return;
+    splashMusicPriming = true;
+    music.muted = true;
+    music.volume = 0;
+    let attempt;
+    try {
+        attempt = music.play();
+    } catch {
+        splashMusicPriming = false;
+        music.muted = false;
+        music.volume = BOOT_MUSIC_VOLUME;
+        return;
+    }
+    const finish = unlocked => {
+        splashMusicPriming = false;
+        if (unlocked) {
+            splashMusicUnlocked = true;
+            return;
+        }
+        if (!bootMusicWanted && bootMusicState === 'off') {
+            music.pause();
+            music.muted = false;
+            try { music.currentTime = 0; } catch {}
+            music.volume = BOOT_MUSIC_VOLUME;
+        }
+    };
+    if (attempt && typeof attempt.then === 'function') {
+        attempt.then(() => finish(true)).catch(() => finish(false));
+    } else {
+        finish(true);
+    }
+}
+
+function primeSplashMusicOnGesture(event) {
+    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn')) return;
+    const introScreen = document.getElementById('intro-screen');
+    const bootScreen = document.getElementById('boot-screen');
+    if (!introScreen || !bootScreen) return;
+    if (introScreen.classList.contains('hidden') || bootScreen.classList.contains('hidden')) return;
+    primeSplashMusic();
+}
+
+function initSplashMusic() {
+    const splashScreen = document.getElementById('splash-screen');
+    if (!splashScreen) return;
+    document.addEventListener('visibilitychange', handleSplashVisibilityChange);
+    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, primeSplashMusicOnGesture));
+    splashScreen.addEventListener('pointerdown', event => {
+        if (event.target.closest('#enter-miami-btn')) return;
+        playSplashVideo();
+        if (bootMusicState !== 'blocked') return;
+        splashMusicPausedInBackground = false;
+        bootMusicWanted = true;
+        playSplashMusic();
+    });
+}
+
+function playSplashVideo() {
+    const video = document.getElementById('splash-video');
+    if (!video || video.error) return;
+    if (!video.paused && !video.ended) return;
+    let attempt;
+    try {
+        attempt = video.play();
+    } catch {
+        return;
+    }
+    if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+}
+
+function stopSplashVideo() {
+    const video = document.getElementById('splash-video');
+    if (!video) return;
+    video.pause();
+    try { video.currentTime = 0; } catch {}
+}
+
+function waitForSplashVideo(forceReload = false) {
+    const video = document.getElementById('splash-video');
+    if (!video) return Promise.resolve(false);
+    const isReady = () => !video.error && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && video.videoWidth > 0;
+    if (!forceReload) {
+        if (isReady()) return Promise.resolve(true);
+        if (video.error) return Promise.resolve(false);
+    }
+    return new Promise(resolve => {
+        const finish = ready => {
+            video.removeEventListener('loadeddata', onReady);
+            video.removeEventListener('canplay', onReady);
+            video.removeEventListener('error', onError);
+            resolve(ready);
+        };
+        const onReady = () => {
+            if (isReady()) finish(true);
+        };
+        const onError = () => finish(false);
+        video.addEventListener('loadeddata', onReady);
+        video.addEventListener('canplay', onReady);
+        video.addEventListener('error', onError);
+        if (forceReload || video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+            video.load();
+        }
+    });
+}
+
+function waitForSplashMusic(forceReload = false) {
+    const audio = document.getElementById('splash-music');
+    if (!audio) return Promise.resolve(false);
+    const isReady = () => !audio.error && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    if (!forceReload) {
+        if (isReady()) return Promise.resolve(true);
+        if (audio.error) return Promise.resolve(false);
+    }
+    return new Promise(resolve => {
+        const finish = ready => {
+            audio.removeEventListener('canplay', onCanPlay);
+            audio.removeEventListener('error', onError);
+            resolve(ready);
+        };
+        const onCanPlay = () => {
+            if (isReady()) finish(true);
+        };
+        const onError = () => finish(false);
+        audio.addEventListener('canplay', onCanPlay);
+        audio.addEventListener('error', onError);
+        if (forceReload || audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+            audio.load();
+        }
+    });
+}
+
+function preloadSplashAssets(retry = false) {
+    const video = document.getElementById('splash-video');
+    const audio = document.getElementById('splash-music');
+    const videoMissing = !video || Boolean(video.error) || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || video.videoWidth === 0;
+    const musicMissing = !audio || audio.error !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+    splashPreloadPromise = Promise.all([
+        waitForSplashVideo(retry && videoMissing),
+        waitForSplashMusic(retry && musicMissing),
+    ]).then(([videoReady, musicReady]) => ({ videoReady, musicReady }));
+    return splashPreloadPromise;
+}
+
+function showSplashLoadResult(session, assets) {
+    if (session !== bootSession) return;
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    const enterButton = document.getElementById('enter-miami-btn');
+    const retryButton = document.getElementById('retry-splash-btn');
+    const splashVideo = document.getElementById('splash-video');
+    fill.style.width = '100%';
+    if (!assets || !assets.videoReady || !assets.musicReady) {
+        percent.textContent = 'ERROR';
+        log.textContent = '> asset load failed // tap try again';
+        splashVideo.classList.add('hidden');
+        barWrap.classList.remove('hidden');
+        enterButton.classList.add('hidden');
+        retryButton.disabled = false;
+        retryButton.classList.remove('hidden');
+        retryButton.focus({ preventScroll: true });
+        return;
+    }
+    percent.textContent = '100%';
+    log.textContent = '> ALL ASSETS LOADED // READY TO DRIVE';
+    splashVideo.classList.remove('hidden');
+    playSplashVideo();
+    barWrap.classList.add('hidden');
+    retryButton.disabled = false;
+    retryButton.classList.add('hidden');
+    enterButton.classList.remove('hidden');
+    enterButton.focus({ preventScroll: true });
+}
+
+function retrySplashAssets() {
+    const session = bootSession;
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    const enterButton = document.getElementById('enter-miami-btn');
+    const retryButton = document.getElementById('retry-splash-btn');
+    retryButton.disabled = true;
+    retryButton.classList.add('hidden');
+    enterButton.classList.add('hidden');
+    barWrap.classList.remove('hidden');
+    fill.style.width = '0%';
+    percent.textContent = '0%';
+    log.textContent = '> retrying asset load...';
+    preloadSplashAssets(true).then(assets => showSplashLoadResult(session, assets));
+    if (bootMusicWanted) playSplashMusic();
+}
+
+function getIntroKeyAudio() {
+    if (introKeyAudio) return introKeyAudio;
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+        introKeyAudio = new Ctor();
+    } catch {
+        introKeyAudio = null;
+    }
+    return introKeyAudio;
+}
+
+function unlockIntroKeyAudio() {
+    const ctx = getIntroKeyAudio();
+    if (!ctx) return;
+    if (!introKeyPrimed) {
+        introKeyPrimed = true;
+        try {
+            const source = ctx.createBufferSource();
+            source.buffer = ctx.createBuffer(1, 1, 22050);
+            source.connect(ctx.destination);
+            source.start(0);
+        } catch {}
+    }
+    if (ctx.state === 'running') return;
+    introKeyUnlockAt = performance.now();
+    try {
+        const attempt = ctx.resume();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+    } catch {}
+}
+
+function initIntroKeyAudio() {
+    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, unlockIntroKeyAudio, { capture: true, passive: true }));
+}
+
+function playIntroKeyClick(strength = 1) {
+    const ctx = getIntroKeyAudio();
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+        if (performance.now() - introKeyUnlockAt > 500) unlockIntroKeyAudio();
+        return;
+    }
+    const level = BOOT_KEY_CLICK_VOLUME * strength;
+    if (level <= 0.0001) return;
+    const now = ctx.currentTime;
+
+    // Each key has a slightly different voice, and each press varies a little.
+    const keyPitch = 0.96 + Math.random() * 0.08;
+    const keyTone = 0.94 + Math.random() * 0.12;
+    const pressLevel = level * (0.92 + Math.random() * 0.08);
+
+    if (!introKeyNoise) {
+        const length = Math.floor(ctx.sampleRate * 0.2);
+        introKeyNoise = [0, 1, 2].map(() => {
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const channel = buffer.getChannelData(0);
+            let peak = 0;
+            for (let i = 0; i < length; i++) {
+                channel[i] = Math.random() * 2 - 1;
+                peak = Math.max(peak, Math.abs(channel[i]));
+            }
+            const scale = peak > 0 ? 1 / peak : 1;
+            for (let i = 0; i < length; i++) channel[i] *= scale;
+            return buffer;
+        });
+    }
+    const noiseBuffer = introKeyNoise[Math.floor(Math.random() * introKeyNoise.length)];
+    const noiseOffset = Math.random() * 0.04;
+
+    const out = ctx.createGain();
+    out.gain.value = pressLevel;
+    out.connect(ctx.destination);
+
+    // 1. Contact tick: the cap hits the switch with a short, bright click.
+    const tick = ctx.createBufferSource();
+    tick.buffer = noiseBuffer;
+    tick.playbackRate.value = 0.95 + Math.random() * 0.1;
+    const tickFilter = ctx.createBiquadFilter();
+    tickFilter.type = 'bandpass';
+    tickFilter.frequency.value = 3000 * keyTone;
+    tickFilter.Q.value = 1.1;
+    const tickGain = ctx.createGain();
+    tickGain.gain.setValueAtTime(0.0001, now);
+    tickGain.gain.exponentialRampToValueAtTime(1.5, now + 0.001);
+    tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.012);
+    tick.connect(tickFilter).connect(tickGain).connect(out);
+    tick.start(now, noiseOffset, 0.03);
+
+    // 2. Mid clack: the switch housing and the keycap body, just behind the tick.
+    const clackAt = now + 0.0015;
+    const clack = ctx.createBufferSource();
+    clack.buffer = noiseBuffer;
+    const clackFilter = ctx.createBiquadFilter();
+    clackFilter.type = 'bandpass';
+    clackFilter.frequency.value = 1200 * keyTone;
+    clackFilter.Q.value = 1.2;
+    const clackGain = ctx.createGain();
+    clackGain.gain.setValueAtTime(0.0001, clackAt);
+    clackGain.gain.exponentialRampToValueAtTime(0.7, clackAt + 0.002);
+    clackGain.gain.exponentialRampToValueAtTime(0.0001, clackAt + 0.038);
+    clack.connect(clackFilter).connect(clackGain).connect(out);
+    clack.start(clackAt, noiseOffset + 0.005, 0.05);
+
+    // 3. Bottom-out thock a few ms later: the plate and case under the key.
+    const thockAt = now + 0.003 + Math.random() * 0.003;
+    const thock = ctx.createOscillator();
+    thock.type = 'triangle';
+    thock.frequency.setValueAtTime(205 * keyPitch, thockAt);
+    thock.frequency.exponentialRampToValueAtTime(115 * keyPitch, thockAt + 0.026);
+    const thockGain = ctx.createGain();
+    thockGain.gain.setValueAtTime(0.0001, thockAt);
+    thockGain.gain.exponentialRampToValueAtTime(0.1, thockAt + 0.0015);
+    thockGain.gain.exponentialRampToValueAtTime(0.0001, thockAt + 0.03);
+    thock.connect(thockGain).connect(out);
+    thock.start(thockAt);
+    thock.stop(thockAt + 0.038);
+
+    // 4. Small rattle a few ms later: the spring and stem bounce.
+    const rattleAt = now + 0.014 + Math.random() * 0.008;
+    const rattle = ctx.createBufferSource();
+    rattle.buffer = noiseBuffer;
+    rattle.playbackRate.value = 1.1 + Math.random() * 0.3;
+    const rattleFilter = ctx.createBiquadFilter();
+    rattleFilter.type = 'bandpass';
+    rattleFilter.frequency.value = 4400 * keyTone;
+    rattleFilter.Q.value = 2.2;
+    const rattleGain = ctx.createGain();
+    rattleGain.gain.setValueAtTime(0.0001, rattleAt);
+    rattleGain.gain.exponentialRampToValueAtTime(0.13, rattleAt + 0.0015);
+    rattleGain.gain.exponentialRampToValueAtTime(0.0001, rattleAt + 0.012);
+    rattle.connect(rattleFilter).connect(rattleGain).connect(out);
+    rattle.start(rattleAt, noiseOffset + 0.04, 0.03);
+
+    // 5. Quiet key release: the cap springs back before the next key press.
+    const releaseAt = now + 0.03 + Math.random() * 0.006;
+    const release = ctx.createBufferSource();
+    release.buffer = noiseBuffer;
+    release.playbackRate.value = 1.05 + Math.random() * 0.15;
+    const releaseFilter = ctx.createBiquadFilter();
+    releaseFilter.type = 'bandpass';
+    releaseFilter.frequency.value = 3700 * keyTone;
+    releaseFilter.Q.value = 1.6;
+    const releaseGain = ctx.createGain();
+    releaseGain.gain.setValueAtTime(0.0001, releaseAt);
+    releaseGain.gain.exponentialRampToValueAtTime(0.2, releaseAt + 0.0008);
+    releaseGain.gain.exponentialRampToValueAtTime(0.0001, releaseAt + 0.008);
+    release.connect(releaseFilter).connect(releaseGain).connect(out);
+    release.start(releaseAt, noiseOffset + 0.06, 0.02);
+
+    // 6. Small switch reset behind the release: softer and lower than the press clack.
+    const resetAt = releaseAt + 0.001;
+    const reset = ctx.createBufferSource();
+    reset.buffer = noiseBuffer;
+    reset.playbackRate.value = 0.98 + Math.random() * 0.06;
+    const resetFilter = ctx.createBiquadFilter();
+    resetFilter.type = 'bandpass';
+    resetFilter.frequency.value = 1700 * keyTone;
+    resetFilter.Q.value = 1.3;
+    const resetGain = ctx.createGain();
+    resetGain.gain.setValueAtTime(0.0001, resetAt);
+    resetGain.gain.exponentialRampToValueAtTime(0.07, resetAt + 0.001);
+    resetGain.gain.exponentialRampToValueAtTime(0.0001, resetAt + 0.012);
+    reset.connect(resetFilter).connect(resetGain).connect(out);
+    reset.start(resetAt, noiseOffset + 0.08, 0.02);
+}
+
+async function typeBootText(element, text, speedMs, session) {
+    for (const character of text) {
+        if (session !== bootSession) return false;
+        element.textContent += character;
+        playIntroKeyClick(character === ' ' ? 0.8 : 1);
+        await bootDelay(speedMs);
+    }
+    return session === bootSession;
+}
+
+function startBootIntroWithSound() {
+    const session = bootSession;
+    if (bootIntroStarted) return;
+    const introScreen = document.getElementById('intro-screen');
+    if (!introScreen || introScreen.classList.contains('hidden')) return;
+    bootIntroStarted = true;
+    unlockIntroKeyAudio();
+    primeSplashMusic();
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) startButton.classList.add('hidden');
+    const credits = document.getElementById('intro-credits');
+    if (credits) credits.classList.remove('hidden');
+    playBootIntro(session);
+}
+
+async function playBootIntro(session) {
+    const introScreen = document.getElementById('intro-screen');
+    const splashScreen = document.getElementById('splash-screen');
+    const credits = document.getElementById('intro-credits');
+    const line1 = document.getElementById('intro-line-1');
+    const line2 = document.getElementById('intro-line-2');
+    const text1 = document.getElementById('intro-text-1');
+    const text2 = document.getElementById('intro-text-2');
+    const cursor1 = document.getElementById('intro-cursor-1');
+
+    await bootDelay(350);
+    if (session !== bootSession) return;
+
+    if (!await typeBootText(text1, 'Produced by', 50, session)) return;
+    await bootDelay(800);
+    if (session !== bootSession) return;
+
+    line1.classList.add('is-faded');
+    await bootDelay(680);
+    if (session !== bootSession) return;
+
+    text1.textContent = '';
+    line1.classList.remove('is-faded');
+    await bootDelay(180);
+    if (session !== bootSession) return;
+
+    if (!await typeBootText(text1, 'ONFiRe Studios', 50, session)) return;
+    await bootDelay(500);
+    if (session !== bootSession) return;
+
+    cursor1.classList.add('hidden');
+    line2.classList.remove('hidden');
+    if (!await typeBootText(text2, 'Powered by NerdyBirdy Integrated Systems 2026', 36, session)) return;
+    await bootDelay(900);
+    if (session !== bootSession) return;
+
+    credits.classList.add('is-faded');
+    await bootDelay(700);
+    if (session !== bootSession) return;
+
+    introScreen.classList.add('hidden');
+    splashScreen.classList.remove('hidden');
+    splashScreen.classList.add('splash-pop');
+    startSplashLoading(session);
+}
+
+function startSplashLoading(session) {
+    const fill = document.getElementById('loading-bar-fill');
+    const percent = document.getElementById('loading-percent');
+    const log = document.getElementById('loading-log');
+    const barWrap = document.getElementById('loading-bar-wrap');
+    let logIndex = 0;
+    startSplashMusic();
+    playSplashVideo();
+
+    const showNextLog = () => {
+        if (session !== bootSession) return;
+        log.textContent = BOOT_LOADING_LOGS[logIndex % BOOT_LOADING_LOGS.length];
+        logIndex += 1;
+    };
+    showNextLog();
+    bootLogTimer = setInterval(showNextLog, BOOT_LOG_INTERVAL_MS);
+
+    const startedAt = performance.now();
+    const tick = now => {
+        if (session !== bootSession) return;
+        const progress = Math.min(1, Math.max(0, (now - startedAt) / BOOT_LOAD_MS));
+        fill.style.width = `${(progress * 100).toFixed(2)}%`;
+        percent.textContent = `${Math.floor(progress * 100)}%`;
+
+        if (progress < 1) {
+            bootLoadFrame = requestAnimationFrame(tick);
+            return;
+        }
+
+        if (bootLogTimer !== null) {
+            clearInterval(bootLogTimer);
+            bootLogTimer = null;
+        }
+        bootLoadFrame = null;
+        fill.style.width = '100%';
+        percent.textContent = '100%';
+        log.textContent = '> finalizing assets // waiting for splash...';
+
+        const finishLoading = async () => {
+            const assets = await (splashPreloadPromise || preloadSplashAssets());
+            showSplashLoadResult(session, assets);
+        };
+        finishLoading();
+    };
+    bootLoadFrame = requestAnimationFrame(tick);
+}
+
+function startBootSequence() {
+    if (hasBootSkip()) {
+        enterMiami();
+        return;
+    }
+    stopBootTimers();
+    stopSplashMusic();
+    const session = bootSession;
+    const bootScreen = document.getElementById('boot-screen');
+    const introScreen = document.getElementById('intro-screen');
+    const splashScreen = document.getElementById('splash-screen');
+    const credits = document.getElementById('intro-credits');
+    const line1 = document.getElementById('intro-line-1');
+    const line2 = document.getElementById('intro-line-2');
+
+    bootIntroStarted = false;
+    bootScreen.classList.remove('hidden');
+    introScreen.classList.remove('hidden');
+    credits.classList.add('hidden');
+    credits.classList.remove('is-faded');
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) {
+        startButton.classList.remove('hidden');
+        startButton.disabled = false;
+        startButton.focus({ preventScroll: true });
+    }
+    line1.classList.remove('is-faded');
+    document.getElementById('intro-text-1').textContent = '';
+    document.getElementById('intro-text-2').textContent = '';
+    document.getElementById('intro-cursor-1').classList.remove('hidden');
+    line2.classList.add('hidden');
+
+    splashScreen.classList.add('hidden');
+    splashScreen.classList.remove('splash-pop');
+    const splashVideo = document.getElementById('splash-video');
+    splashVideo.classList.remove('hidden');
+    try { splashVideo.currentTime = 0; } catch {}
+    playSplashVideo();
+    document.getElementById('loading-bar-wrap').classList.remove('hidden');
+    document.getElementById('loading-bar-fill').style.width = '0%';
+    document.getElementById('loading-percent').textContent = '0%';
+    document.getElementById('loading-log').textContent = '> initializing night drive systems...';
+    const enterButton = document.getElementById('enter-miami-btn');
+    enterButton.classList.add('hidden');
+    enterButton.classList.remove('splash-button-pop');
+    const retryButton = document.getElementById('retry-splash-btn');
+    retryButton.classList.add('hidden');
+    retryButton.disabled = false;
+
+    updateDeviceTime();
+    preloadSplashAssets();
+}
+
+function enterMiami() {
+    stopBootTimers();
+    if (bootMusicWanted || bootMusicState !== 'off') {
+        fadeOutSplashMusic();
+    } else {
+        stopSplashMusic();
+    }
+    stopSplashVideo();
+    document.getElementById('boot-screen')?.classList.add('hidden');
+    initGame();
+}
+
+initSplashMusic();
+initIntroKeyAudio();
+startBootSequence();
+setInterval(updateDeviceTime, 30000);
