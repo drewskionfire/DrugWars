@@ -66,12 +66,12 @@
 
     .avatar-bg {
         position: absolute;
-        inset: -6px;
+        inset: -10px;
         display: block;
         background-position: center;
         background-size: cover;
-        filter: blur(3px) saturate(1.15);
-        transform: scale(1.12);
+        filter: blur(6px) saturate(1.15);
+        transform: scale(1.15);
     }
 
     /* 80s chrome title, styled after the MIAMI splash lettering. */
@@ -80,7 +80,7 @@
         display: inline-block;
         flex-shrink: 0;
         font-weight: 900;
-        font-size: clamp(0.82rem, 4.4vw, 1.1rem);
+        font-size: clamp(0.66rem, 3.15vw, 1.05rem);
         line-height: 1.05;
         letter-spacing: 0.018em;
         text-transform: uppercase;
@@ -346,6 +346,24 @@
     @keyframes splash-button-pop {
         from { opacity: 0; transform: translateY(10px) scale(0.96); }
         to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 380px) {
+        .game-title {
+            font-size: clamp(0.64rem, 3.05vw, 0.75rem);
+        }
+    }
+
+    @media (max-width: 350px) {
+        .game-title {
+            font-size: 0.72rem;
+            white-space: normal;
+        }
+
+        #header-faction-status {
+            white-space: normal;
+            letter-spacing: 0.05em;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
