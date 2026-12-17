@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build-and-upload:
+  build-test-and-upload:
     runs-on: ubuntu-latest
     steps:
       - name: Check out main
@@ -30,6 +30,12 @@ jobs:
 
       - name: Build standalone HTML
         run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run tests
+        run: npx playwright test --workers=1
 
       - name: Upload standalone HTML to release
         env:
