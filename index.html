@@ -160,16 +160,18 @@
         </div>
 
         <!-- Main Dashboard Street Market & Price Comparison Launchers -->
-        <div id="main-play-space" class="flex-1 min-h-0 overflow-y-auto custom-scroll px-3 pt-2 pb-20 flex flex-col bg-transparent">
-            <div class="my-auto w-full flex flex-col gap-3 py-1">
-                <button onclick="openStreetMarketModal()" class="btn-3d btn-3d-amber shrink-0 w-full py-5 px-6 rounded-2xl text-slate-950 font-black text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer">
-                    <svg class="icon w-6 h-6 stroke-[2.5]" aria-hidden="true"><use href="#i-store"></use></svg>
-                    <span>Street Market</span>
-                </button>
-                <button onclick="openPriceComparisonModal()" class="btn-3d btn-3d-cyan-soft backdrop-blur-sm shrink-0 w-full py-3.5 px-5 rounded-2xl text-cyan-100 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
-                    <svg class="icon w-[18px] h-[18px] text-accentCyan" aria-hidden="true"><use href="#i-bar-chart-2"></use></svg>
-                    <span>Compare Florida Prices</span>
-                </button>
+        <div id="main-play-space" class="flex-1 min-h-0 overflow-y-auto custom-scroll px-3 flex flex-col bg-transparent">
+            <div class="my-auto w-full flex flex-col gap-2.5">
+                <div id="main-launchers" class="sticky top-0 z-10 flex flex-col gap-2.5">
+                    <button onclick="openStreetMarketModal()" class="btn-3d btn-3d-amber shrink-0 w-full py-4 px-6 rounded-2xl text-slate-950 font-black text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                        <svg class="icon w-6 h-6 stroke-[2.5]" aria-hidden="true"><use href="#i-store"></use></svg>
+                        <span>Street Market</span>
+                    </button>
+                    <button onclick="openPriceComparisonModal()" class="btn-3d btn-3d-cyan-soft backdrop-blur-sm shrink-0 w-full py-3.5 px-5 rounded-2xl text-cyan-100 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
+                        <svg class="icon w-[18px] h-[18px] text-accentCyan" aria-hidden="true"><use href="#i-bar-chart-2"></use></svg>
+                        <span>Compare Florida Prices</span>
+                    </button>
+                </div>
                 <button id="faction-panel-btn" onclick="openFactionModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
                     <span class="flex items-center gap-2.5 min-w-0">
                         <svg class="icon w-[18px] h-[18px] text-amber-300 shrink-0" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
