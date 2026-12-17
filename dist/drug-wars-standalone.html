@@ -1991,6 +1991,8 @@ const BOOT_LOADING_LOGS = [
 
 const BOOT_MUSIC_VOLUME = 0.55;
 const BOOT_MUSIC_FADE_MS = 350;
+// Master volume for the keyboard clicks in the intro credits.
+// Change this one value to set the click loudness (0 = silent, 1 = loud).
 const BOOT_KEY_CLICK_VOLUME = 0.24;
 const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
 let bootSession = 0;
@@ -2382,41 +2384,93 @@ function playIntroKeyClick(strength = 1) {
         if (performance.now() - introKeyUnlockAt > 500) unlockIntroKeyAudio();
         return;
     }
+    const level = BOOT_KEY_CLICK_VOLUME * strength;
+    if (level <= 0.0001) return;
     const now = ctx.currentTime;
-    const pitch = 0.9 + Math.random() * 0.2;
-    const level = BOOT_KEY_CLICK_VOLUME * strength * (0.75 + Math.random() * 0.25);
+
+    // Each key has a slightly different voice, and each press varies a little.
+    const keyPitch = 0.93 + Math.random() * 0.14;
+    const keyTone = 0.88 + Math.random() * 0.24;
+    const pressLevel = level * (0.8 + Math.random() * 0.2);
+
     if (!introKeyNoise) {
-        const length = Math.floor(ctx.sampleRate * 0.04);
-        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-        const channel = buffer.getChannelData(0);
-        for (let i = 0; i < length; i++) channel[i] = Math.random() * 2 - 1;
-        introKeyNoise = buffer;
+        const length = Math.floor(ctx.sampleRate * 0.12);
+        introKeyNoise = [0, 1, 2].map(() => {
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const channel = buffer.getChannelData(0);
+            let brown = 0;
+            for (let i = 0; i < length; i++) {
+                const white = Math.random() * 2 - 1;
+                brown = (brown + 0.06 * white) / 1.06;
+                channel[i] = white * 0.85 + brown * 2.2;
+            }
+            return buffer;
+        });
     }
+    const noiseBuffer = introKeyNoise[Math.floor(Math.random() * introKeyNoise.length)];
+    const noiseOffset = Math.random() * 0.04;
+
+    const out = ctx.createGain();
+    out.gain.value = pressLevel;
+    out.connect(ctx.destination);
+
+    // 1. Contact tick: the cap hits the switch with a short, bright click.
     const tick = ctx.createBufferSource();
-    tick.buffer = introKeyNoise;
-    tick.playbackRate.value = pitch;
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 2200 * pitch;
-    band.Q.value = 1.1;
+    tick.buffer = noiseBuffer;
+    tick.playbackRate.value = 0.95 + Math.random() * 0.1;
+    const tickFilter = ctx.createBiquadFilter();
+    tickFilter.type = 'bandpass';
+    tickFilter.frequency.value = 3300 * keyTone;
+    tickFilter.Q.value = 0.9;
     const tickGain = ctx.createGain();
     tickGain.gain.setValueAtTime(0.0001, now);
-    tickGain.gain.exponentialRampToValueAtTime(level, now + 0.003);
-    tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
-    tick.connect(band).connect(tickGain).connect(ctx.destination);
-    tick.start(now);
-    tick.stop(now + 0.04);
+    tickGain.gain.exponentialRampToValueAtTime(0.9, now + 0.0015);
+    tickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.012);
+    tick.connect(tickFilter).connect(tickGain).connect(out);
+    tick.start(now, noiseOffset, 0.03);
+
+    // 2. Mid clack: the switch housing and the keycap body.
+    const clack = ctx.createBufferSource();
+    clack.buffer = noiseBuffer;
+    const clackFilter = ctx.createBiquadFilter();
+    clackFilter.type = 'bandpass';
+    clackFilter.frequency.value = 1250 * keyTone;
+    clackFilter.Q.value = 1.6;
+    const clackGain = ctx.createGain();
+    clackGain.gain.setValueAtTime(0.0001, now);
+    clackGain.gain.exponentialRampToValueAtTime(0.5, now + 0.003);
+    clackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+    clack.connect(clackFilter).connect(clackGain).connect(out);
+    clack.start(now, noiseOffset + 0.005, 0.05);
+
+    // 3. Low thock: the plate and case under the key.
     const thock = ctx.createOscillator();
-    thock.type = 'sine';
-    thock.frequency.setValueAtTime(190 * pitch, now);
-    thock.frequency.exponentialRampToValueAtTime(110 * pitch, now + 0.03);
+    thock.type = 'triangle';
+    thock.frequency.setValueAtTime(230 * keyPitch, now);
+    thock.frequency.exponentialRampToValueAtTime(105 * keyPitch, now + 0.028);
     const thockGain = ctx.createGain();
     thockGain.gain.setValueAtTime(0.0001, now);
-    thockGain.gain.exponentialRampToValueAtTime(level * 0.55, now + 0.004);
-    thockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-    thock.connect(thockGain).connect(ctx.destination);
+    thockGain.gain.exponentialRampToValueAtTime(0.55, now + 0.002);
+    thockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    thock.connect(thockGain).connect(out);
     thock.start(now);
-    thock.stop(now + 0.045);
+    thock.stop(now + 0.06);
+
+    // 4. Small rattle a few ms later: the spring and stem bounce.
+    const rattleAt = now + 0.008 + Math.random() * 0.008;
+    const rattle = ctx.createBufferSource();
+    rattle.buffer = noiseBuffer;
+    rattle.playbackRate.value = 1.1 + Math.random() * 0.3;
+    const rattleFilter = ctx.createBiquadFilter();
+    rattleFilter.type = 'bandpass';
+    rattleFilter.frequency.value = 4600 * keyTone;
+    rattleFilter.Q.value = 2.4;
+    const rattleGain = ctx.createGain();
+    rattleGain.gain.setValueAtTime(0.0001, rattleAt);
+    rattleGain.gain.exponentialRampToValueAtTime(0.22, rattleAt + 0.0015);
+    rattleGain.gain.exponentialRampToValueAtTime(0.0001, rattleAt + 0.012);
+    rattle.connect(rattleFilter).connect(rattleGain).connect(out);
+    rattle.start(rattleAt, noiseOffset + 0.04, 0.03);
 }
 
 async function typeBootText(element, text, speedMs, session) {
