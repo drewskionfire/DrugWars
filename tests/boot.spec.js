@@ -220,25 +220,30 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   // Enter button fades the music out, then loads the main game menu and starts the game.
   await page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    window.__splashMusicSamples = [];
-    window.__splashMusicSampleTimer = setInterval(() => {
-      window.__splashMusicSamples.push({ paused: music.paused, volume: music.volume });
-    }, 15);
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+    window.__splashMusicVolumes = [];
+    Object.defineProperty(music, 'volume', {
+      configurable: true,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        window.__splashMusicVolumes.push(value);
+        descriptor.set.call(this, value);
+      },
+    });
   });
   await page.locator('#enter-miami-btn').click();
   await expect.poll(async () => (await getMusicState()).paused, { timeout: 1500 }).toBe(true);
   const fade = await page.evaluate(() => {
-    clearInterval(window.__splashMusicSampleTimer);
     const music = document.getElementById('splash-music');
     return {
-      samples: window.__splashMusicSamples,
+      volumes: window.__splashMusicVolumes,
       volume: music.volume,
       currentTime: music.currentTime,
     };
   });
   expect(fade.volume).toBeCloseTo(0.55, 5);
   expect(fade.currentTime).toBe(0);
-  expect(fade.samples.some(sample => sample.volume > 0.02 && sample.volume < 0.5)).toBe(true);
+  expect(fade.volumes.some(volume => volume > 0.02 && volume < 0.5)).toBe(true);
   const stoppedMusic = await getMusicState();
   expect(stoppedMusic.paused).toBe(true);
   await expect.poll(async () => (await getVideoState()).paused, { timeout: 1500 }).toBe(true);

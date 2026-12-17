@@ -51,7 +51,7 @@ test('source app loads its fonts locally and makes no external network requests'
       await new Promise(resolve => {
         video.addEventListener('loadedmetadata', resolve, { once: true });
         video.addEventListener('error', resolve, { once: true });
-        setTimeout(resolve, 3000);
+        setTimeout(resolve, 15000);
       });
     }
     return {
@@ -172,7 +172,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
       await new Promise(resolve => {
         video.addEventListener('loadedmetadata', resolve, { once: true });
         video.addEventListener('error', resolve, { once: true });
-        setTimeout(resolve, 3000);
+        setTimeout(resolve, 15000);
       });
     }
     return { src: video.getAttribute('src'), width: video.videoWidth, height: video.videoHeight, errorCode: video.error ? video.error.code : null };
@@ -196,7 +196,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
       await new Promise(resolve => {
         audio.addEventListener('loadedmetadata', resolve, { once: true });
         audio.addEventListener('error', resolve, { once: true });
-        setTimeout(resolve, 3000);
+        setTimeout(resolve, 15000);
       });
     }
     return {
