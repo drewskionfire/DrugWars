@@ -1310,6 +1310,7 @@ let splashMusicPausedInBackground = false;
 let splashMusicFadeTimer = null;
 let splashMusicFadeEndTimer = null;
 let splashMusicPriming = false;
+let splashMusicPrimeToken = 0;
 let splashMusicUnlocked = false;
 let introKeyAudio = null;
 let introKeyNoise = null;
@@ -1473,23 +1474,28 @@ function handleSplashVisibilityChange() {
     }
 }
 
-function primeSplashMusic() {
-    if (splashMusicUnlocked || splashMusicPriming || bootMusicWanted || bootMusicState !== 'off') return;
+function primeSplashMusic(fromGesture = false) {
+    if (splashMusicUnlocked || bootMusicWanted || bootMusicState !== 'off') return;
+    if (splashMusicPriming && !fromGesture) return;
     const music = document.getElementById('splash-music');
     if (!music) return;
     splashMusicPriming = true;
+    const token = ++splashMusicPrimeToken;
     music.muted = true;
     music.volume = 0;
     let attempt;
     try {
         attempt = music.play();
     } catch {
-        splashMusicPriming = false;
-        music.muted = false;
-        music.volume = BOOT_MUSIC_VOLUME;
+        if (token === splashMusicPrimeToken) {
+            splashMusicPriming = false;
+            music.muted = false;
+            music.volume = BOOT_MUSIC_VOLUME;
+        }
         return;
     }
     const finish = unlocked => {
+        if (token !== splashMusicPrimeToken) return;
         splashMusicPriming = false;
         if (unlocked) {
             splashMusicUnlocked = true;
@@ -1515,7 +1521,7 @@ function primeSplashMusicOnGesture(event) {
     const bootScreen = document.getElementById('boot-screen');
     if (!introScreen || !bootScreen) return;
     if (introScreen.classList.contains('hidden') || bootScreen.classList.contains('hidden')) return;
-    primeSplashMusic();
+    primeSplashMusic(true);
 }
 
 function initSplashMusic() {
@@ -1855,8 +1861,6 @@ function startBootIntroWithSound() {
     bootIntroStarted = true;
     unlockIntroKeyAudio();
     primeSplashMusic();
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -1973,14 +1977,8 @@ function startBootSequence() {
     bootIntroStarted = false;
     bootScreen.classList.remove('hidden');
     introScreen.classList.remove('hidden');
-    credits.classList.add('hidden');
+    credits.classList.remove('hidden');
     credits.classList.remove('is-faded');
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) {
-        startButton.classList.remove('hidden');
-        startButton.disabled = false;
-        startButton.focus({ preventScroll: true });
-    }
     line1.classList.remove('is-faded');
     document.getElementById('intro-text-1').textContent = '';
     document.getElementById('intro-text-2').textContent = '';
@@ -2006,6 +2004,7 @@ function startBootSequence() {
 
     updateDeviceTime();
     preloadSplashAssets();
+    startBootIntroWithSound();
 }
 
 function enterMiami() {
