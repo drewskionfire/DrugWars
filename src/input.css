@@ -108,6 +108,17 @@
         padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
 
+    #price-compare-modal,
+    #street-market-modal {
+        padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    #price-comparison-list,
+    #market-list {
+        min-height: 0;
+        padding-bottom: 0.75rem;
+    }
+
     /* 2.5D / 3D Tactile Push-Button Styles */
     .btn-3d {
         position: relative;
