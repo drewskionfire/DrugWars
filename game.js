@@ -45,6 +45,11 @@ const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 
+const AVATAR_EMOTIONS = {
+    neutral: './assets/avatar-neutral.svg',
+    angry: './assets/avatar-angry.svg'
+};
+
 const MODAL_IDS = [
     'price-compare-modal',
     'street-market-modal',
@@ -342,6 +347,22 @@ function generatePrices() {
     }
 }
 
+function getAvatarEmotion() {
+    const faction = getFactionForLocation(state.location);
+    if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
+    return 'neutral';
+}
+
+function updatePlayerAvatar() {
+    const avatar = document.getElementById('player-avatar');
+    if (!avatar) return;
+    const emotion = getAvatarEmotion();
+    const src = AVATAR_EMOTIONS[emotion] || AVATAR_EMOTIONS.neutral;
+    avatar.dataset.emotion = emotion;
+    if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
+    avatar.alt = `Player avatar: ${emotion}`;
+}
+
 function updateUI() {
     state.prices = { ...(state.locationPrices[state.location] || {}) };
     const localFaction = getFactionForLocation(state.location);
@@ -368,6 +389,7 @@ function updateUI() {
     renderSharkState();
     renderWeaponShopState();
     renderFactionState();
+    updatePlayerAvatar();
 }
 
 function renderMarketList() {
