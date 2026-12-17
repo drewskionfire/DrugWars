@@ -175,9 +175,16 @@ test('single-file export works from file:// with no network and keeps gameplay w
         setTimeout(resolve, 15000);
       });
     }
-    return { src: video.getAttribute('src'), width: video.videoWidth, height: video.videoHeight, errorCode: video.error ? video.error.code : null };
+    return {
+      src: video.getAttribute('src'),
+      width: video.videoWidth,
+      height: video.videoHeight,
+      readyState: video.readyState,
+      errorCode: video.error ? video.error.code : null,
+    };
   });
   expect(embeddedSplash.src.startsWith('data:video/mp4;base64,')).toBe(true);
+  expect(embeddedSplash.errorCode, `video error ${embeddedSplash.errorCode}, readyState ${embeddedSplash.readyState}`).toBeNull();
   expect(embeddedSplash.width).toBe(1080);
   expect(embeddedSplash.height).toBe(1920);
   expect(embeddedSplash.errorCode).toBeNull();

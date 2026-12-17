@@ -243,7 +243,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   });
   expect(fade.volume).toBeCloseTo(0.55, 5);
   expect(fade.currentTime).toBe(0);
-  expect(fade.volumes.some(volume => volume > 0.02 && volume < 0.5)).toBe(true);
+  expect(fade.volumes.some(volume => volume > 0.02 && volume < 0.5), `volume writes: ${JSON.stringify(fade.volumes)}`).toBe(true);
   const stoppedMusic = await getMusicState();
   expect(stoppedMusic.paused).toBe(true);
   await expect.poll(async () => (await getVideoState()).paused, { timeout: 1500 }).toBe(true);
