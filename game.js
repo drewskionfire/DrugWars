@@ -15,8 +15,16 @@ const LOAN_AMOUNT = 2000;
 const DAILY_DEBT_RATE = 0.10;
 const DAILY_BANK_RATE = 0.05;
 const BRIBE_COST = 1500;
+const DANGER_BRIBE_COST = 2500;
 const POLICE_RAID_CHANCE = 0.25;
 const DANGER_POLICE_RAID_CHANCE = 0.50;
+const POLICE_ESCAPE_CHANCE = 0.60;
+const DANGER_POLICE_ESCAPE_CHANCE = 0.45;
+const POLICE_RUN_FINE_RATE = 0.5;
+const DANGER_POLICE_RUN_FINE_RATE = 0.6;
+const POLICE_FIGHT_FINE_RATE = 0.7;
+const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
+const DANGER_SELL_BONUS = 0.15;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -63,7 +71,8 @@ const DRUG_DATA = [
     { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
 ];
 
-// High-risk cities carry danger: true. They raise the police raid chance on arrival.
+// High-risk cities carry danger: true. They raise the police raid chance on arrival,
+// make police encounters tougher, and pay a 15% bonus on sales.
 // The flag stays hidden from city names and the travel list.
 const LOCATIONS = [
     { name: 'MIAMI', danger: true },
@@ -86,6 +95,26 @@ function isDangerousLocation(loc) {
 
 function getPoliceRaidChance(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
+}
+
+function getPoliceEscapeChance(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
+}
+
+function getPoliceBribeCost(loc) {
+    return isDangerousLocation(loc) ? DANGER_BRIBE_COST : BRIBE_COST;
+}
+
+function getPoliceRunFineRate(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_RUN_FINE_RATE : POLICE_RUN_FINE_RATE;
+}
+
+function getPoliceFightFineRate(loc) {
+    return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
+}
+
+function getSellPrice(price, loc) {
+    return isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
 }
 
 const EVENTS = [
@@ -379,14 +408,15 @@ function updateTradeModalUI(preserveQtyInput = false) {
     const drug = state.activeTradeDrug;
     if (!drug) return;
 
-    const price = state.prices[drug.id] ?? 0;
+    const basePrice = state.prices[drug.id] ?? 0;
+    const isBuy = state.tradeMode === 'BUY';
+    const price = isBuy ? basePrice : getSellPrice(basePrice, state.location);
     const owned = state.inventory[drug.id] ?? 0;
     const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
 
     const tabBuy = document.getElementById('tab-buy');
     const tabSell = document.getElementById('tab-sell');
     const actionBtn = document.getElementById('modal-action-btn');
-    const isBuy = state.tradeMode === 'BUY';
     const tabInactive = "btn-3d btn-3d-slate py-2 text-xs font-extrabold rounded-lg text-slate-300";
 
     tabBuy.className = isBuy ? "btn-3d btn-3d-emerald py-2 text-xs font-black rounded-lg text-slate-950" : tabInactive;
@@ -463,7 +493,8 @@ function executeTrade() {
         return;
     }
 
-    const price = state.prices[drug.id] ?? 0;
+    const basePrice = state.prices[drug.id] ?? 0;
+    const price = state.tradeMode === 'BUY' ? basePrice : getSellPrice(basePrice, state.location);
     const total = qty * price;
 
     if (state.tradeMode === 'BUY') {
@@ -557,6 +588,10 @@ function triggerPoliceRaid() {
     document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('police-weapon').textContent = state.weapon;
     document.getElementById('police-cash').textContent = formatMoney(state.cash);
+    const runBtn = document.getElementById('police-run-btn');
+    const bribeBtn = document.getElementById('police-bribe-btn');
+    if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getPoliceEscapeChance(state.location) * 100)}% Success)`;
+    if (bribeBtn) bribeBtn.textContent = `BRIBE COPS (${formatMoney(getPoliceBribeCost(state.location))})`;
     document.getElementById('police-modal').classList.remove('hidden');
 }
 
@@ -573,12 +608,12 @@ function policeAction(choice) {
     if (document.getElementById('police-modal').classList.contains('hidden')) return;
 
     if (choice === 'run') {
-        if (Math.random() < 0.60) {
+        if (Math.random() < getPoliceEscapeChance(state.location)) {
             alert("You successfully evaded Officer Hardass on the backstreets!");
         } else {
             const damage = Math.floor(Math.random() * 30) + 15;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * 0.5);
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
             state.cash -= fine;
             alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
         }
@@ -590,7 +625,7 @@ function policeAction(choice) {
         } else {
             const damage = Math.floor(Math.random() * 40) + 20;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * 0.7);
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
             state.cash -= fine;
             alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
             DRUG_DATA.forEach(d => {
@@ -599,12 +634,13 @@ function policeAction(choice) {
         }
         finishPoliceEncounter();
     } else if (choice === 'bribe') {
-        if (state.cash >= BRIBE_COST) {
-            state.cash -= BRIBE_COST;
-            alert(`You bribed Officer Hardass with ${formatMoney(BRIBE_COST)}. He walks away looking the other way.`);
+        const bribeCost = getPoliceBribeCost(state.location);
+        if (state.cash >= bribeCost) {
+            state.cash -= bribeCost;
+            alert(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`);
             finishPoliceEncounter();
         } else {
-            alert(`You don't have ${formatMoney(BRIBE_COST)} to bribe them! You tried to flee instead...`);
+            alert(`You don't have ${formatMoney(bribeCost)} to bribe them! You tried to flee instead...`);
             policeAction('run');
         }
     }

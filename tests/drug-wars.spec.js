@@ -331,6 +331,51 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
   }
 });
 
+test('danger: dangerous cities have tougher police but pay 15% more when you sell', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  // MIAMI is dangerous: buy WEED at the base $550, then sell it for $632.
+  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-title')).toHaveText('SELL WEED');
+  await expect(page.locator('#modal-price')).toHaveText('$632');
+  await page.locator('#trade-qty').fill('1');
+  await expect(page.locator('#modal-breakdown-total')).toHaveText('$632');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  const cashAfterSale = 1450 + 632;
+  expect((await readState(page)).cash).toBe(cashAfterSale);
+
+  // Safe city: 60% escape, $1,500 bribe. A 0.5 roll escapes.
+  await triggerRaid(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (60% Success)');
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($1,500)');
+  await setRandom(page, 0.5);
+  await clickPolice(page, 'TRY TO RUN');
+  await expectDialogs(page, ['You successfully evaded Officer Hardass on the backstreets!']);
+  await expect(page.locator('#police-modal')).toBeHidden();
+
+  // Danger city: 45% escape, $2,500 bribe. The same 0.5 roll gets caught for 60% of cash.
+  await triggerRaid(page, 'WEST PALM BEACH');
+  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (45% Success)');
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500)');
+  await setRandom(page, 0.5);
+  await clickPolice(page, 'TRY TO RUN');
+  const dangerFine = Math.floor(cashAfterSale * 0.6);
+  await expectDialogs(page, [`Caught! Officer Hardass roughs you up for 30 damage and seizes ${money(dangerFine)} in cash!`]);
+  await expect(page.locator('#police-modal')).toBeHidden();
+  const s = await readState(page);
+  expect(s).toMatchObject({
+    day: 3,
+    location: 'WEST PALM BEACH',
+    health: 70,
+    cash: cashAfterSale - dangerFine,
+  });
+});
+
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   expect((await readState(page)).prices.weed).toBe(550);
@@ -371,34 +416,37 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
   await expect(page.locator('#modal-title')).toHaveText('SELL WEED');
+  // MIAMI is dangerous, so sales pay 15% more: floor(550 * 1.15) = 632.
+  await expect(page.locator('#modal-price')).toHaveText('$632');
   await expect(page.locator('#slider-max-label')).toHaveText('Max: 2');
   await expect(page.locator('#modal-action-btn')).toHaveText('CONFIRM SALE');
   await expect(page.locator('#modal-action-btn')).toBeDisabled();
   await page.locator('#trade-qty').fill('1');
-  await expect(page.locator('#modal-breakdown-total')).toHaveText('$550');
+  await expect(page.locator('#modal-breakdown-unit')).toHaveText('$632');
+  await expect(page.locator('#modal-breakdown-total')).toHaveText('$632');
   await expect(page.locator('#modal-math-label')).toHaveText('New Cash Total:');
-  await expect(page.locator('#modal-math-result')).toHaveText('$1,450');
+  await expect(page.locator('#modal-math-result')).toHaveText('$1,532');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(1450);
+  expect(s.cash).toBe(1532);
   expect(s.inventory.weed).toBe(1);
 
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
   await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
   await expect(page.locator('#trade-qty')).toHaveValue('1');
-  await expect(page.locator('#modal-breakdown-total')).toHaveText('$550');
-  await expect(page.locator('#modal-math-result')).toHaveText('$2,000');
+  await expect(page.locator('#modal-breakdown-total')).toHaveText('$632');
+  await expect(page.locator('#modal-math-result')).toHaveText('$2,164');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
 
   s = await readState(page);
-  expect(s.cash).toBe(2000);
+  expect(s.cash).toBe(2164);
   expect(s.inventory.weed).toBe(0);
   await expect(weedCard).toContainText('Own: 0');
   await expect(weedCard.getByRole('button', { name: 'SELL', exact: true })).toBeDisabled();
-  expect(await readTopBar(page)).toMatchObject({ cash: '$2,000', coat: '0 / 100' });
+  expect(await readTopBar(page)).toMatchObject({ cash: '$2,164', coat: '0 / 100' });
   await closeMarket(page);
   await expectNoModals(page);
 });
@@ -478,7 +526,7 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await expectNoModals(page);
 });
 
-test('raid run: evade keeps health and cash; caught takes 44 damage and half the cash', async ({ page }) => {
+test('raid run: evade keeps health and cash; caught in a danger city takes 44 damage and 60% of cash', async ({ page }) => {
   await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.1);
@@ -496,13 +544,13 @@ test('raid run: evade keeps health and cash; caught takes 44 damage and half the
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
-  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $1,000 in cash!']);
+  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $1,200 in cash!']);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 56, maxHealth: 100, cash: 1000, debt: 6655 });
+  expect(s).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 56, maxHealth: 100, cash: 800, debt: 6655 });
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '56/100', cash: '$1,000', debt: '$6,655',
+    day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '56/100', cash: '$800', debt: '$6,655',
   });
 });
 
@@ -543,10 +591,10 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await expectPoliceModal(page, { hp: '100/100', weapon: '.38 Special', cash: '$650' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'FIGHT BACK');
-  // Math.floor(650 * 0.7) is 454 in JavaScript floating point.
-  const fine = Math.floor(650 * 0.7);
-  expect(fine).toBe(454);
-  await expectDialogs(page, [`You were outgunned! Caught 59 damage, lost $454, and lost some inventory!`]);
+  // WEST PALM BEACH is dangerous: fight losses seize 80% of cash.
+  const fine = Math.floor(650 * 0.8);
+  expect(fine).toBe(520);
+  await expectDialogs(page, [`You were outgunned! Caught 59 damage, lost $520, and lost some inventory!`]);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
@@ -572,10 +620,11 @@ test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught',
   // Low cash + fallback evade.
   await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$500' });
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500)');
   await setRandom(page, 0.1);
   await clickPolice(page, 'BRIBE COPS');
   await expectDialogs(page, [
-    "You don't have $1,500 to bribe them! You tried to flee instead...",
+    "You don't have $2,500 to bribe them! You tried to flee instead...",
     'You successfully evaded Officer Hardass on the backstreets!',
   ]);
   await expect(page.locator('#police-modal')).toBeHidden();
@@ -616,39 +665,39 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   let s = await readState(page);
   expect(s).toMatchObject({ day: 1, cash: 2000, bank: 2000, debt: 7500, health: 100 });
 
-  // First raid: run caught. 100 HP -> 56 HP, cash $2,000 -> $1,000.
+  // First raid in a danger city: run caught. 100 HP -> 56 HP, cash $2,000 -> $800 (60% seized).
   await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
-  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $1,000 in cash!']);
+  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $1,200 in cash!']);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'WEST PALM BEACH', health: 56, cash: 1000, bank: 2100, debt: 8250 });
+  expect(s).toMatchObject({ day: 2, location: 'WEST PALM BEACH', health: 56, cash: 800, bank: 2100, debt: 8250 });
 
-  // Second raid: fight lost. 56 HP -> 0 HP, cash $1,000 -> $300, bank $2,100 -> $2,205, debt -> $9,075.
+  // Second raid in a safe city: fight lost. 56 HP -> 0 HP, cash $800 -> $240, bank $2,100 -> $2,205, debt -> $9,075.
   await triggerRaid(page, 'KEY LARGO');
-  await expectPoliceModal(page, { hp: '56/100', weapon: 'No Weapon', cash: '$1,000' });
+  await expectPoliceModal(page, { hp: '56/100', weapon: 'No Weapon', cash: '$800' });
   await setRandom(page, 0.999);
   await clickPolice(page, 'FIGHT BACK');
-  await expectDialogs(page, ['You were outgunned! Caught 59 damage, lost $700, and lost some inventory!']);
+  await expectDialogs(page, ['You were outgunned! Caught 59 damage, lost $560, and lost some inventory!']);
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#police-modal')).toBeHidden();
   expect(await readVisibleModals(page)).toEqual(['gameover-modal']);
   s = await readState(page);
-  expect(s).toMatchObject({ day: 3, location: 'KEY LARGO', health: 0, maxHealth: 100, cash: 300, bank: 2205, debt: 9075 });
-  const expectedTotal = 300 + 2205 - 9075;
-  expect(expectedTotal).toBe(-6570);
+  expect(s).toMatchObject({ day: 3, location: 'KEY LARGO', health: 0, maxHealth: 100, cash: 240, bank: 2205, debt: 9075 });
+  const expectedTotal = 240 + 2205 - 9075;
+  expect(expectedTotal).toBe(-6630);
   const screen = await readGameOver(page);
   expect(screen).toMatchObject({
     title: 'WASTED',
     subtitle: 'Officer Hardass got you. Game ended on Day 3',
     iconUse: '#i-skull',
-    cash: '$300',
+    cash: '$240',
     bank: '$2,205',
     debt: '$9,075',
-    total: '-$6,570',
+    total: '-$6,630',
     rank: 'RANK: IN DEBT TO THE MOB',
     playAgainText: 'PLAY AGAIN',
     playAgainVisible: true,
