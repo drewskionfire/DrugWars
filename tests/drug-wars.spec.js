@@ -9,6 +9,8 @@ const MODAL_IDS = [
   'shark-modal',
   'gun-modal',
   'police-modal',
+  'faction-modal',
+  'faction-attack-modal',
   'gameover-modal',
 ];
 
@@ -376,13 +378,220 @@ test('danger: dangerous cities have tougher police but pay 15% more when you sel
   });
 });
 
+test('factions: each state has one faction that starts neutral with a custom exclusive drug', async ({ page }) => {
+  const info = await page.evaluate(() => ({
+    states: LOCATIONS.map(loc => loc.state),
+    factions: FACTIONS.map(faction => ({
+      state: faction.state,
+      name: faction.name,
+      drug: { ...faction.exclusiveDrug },
+    })),
+    status: getFactionStatusForLocation('MIAMI'),
+    reputation: getFactionReputation(getFactionForLocation('MIAMI')),
+    flakePrice: state.prices.flake,
+    flakeOwned: state.inventory.flake,
+  }));
+  expect(new Set(info.states)).toEqual(new Set(['FL']));
+  expect(info.factions).toEqual([
+    { state: 'FL', name: 'FLORIDA CARTEL', drug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎' } },
+  ]);
+  expect(info.status).toBe('Neutral');
+  expect(info.reputation).toBe(0);
+  expect(info.flakePrice).toBe(32000);
+  expect(info.flakeOwned).toBe(0);
+
+  await restartWithRandom(page, 0.5);
+  await expect(page.locator('#faction-panel-name')).toHaveText('FLORIDA CARTEL');
+  await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await expect(page.locator('#faction-modal-title')).toHaveText('FLORIDA CARTEL');
+  await expect(page.locator('#faction-modal-state')).toHaveText('FLORIDA STATE FACTION');
+  await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
+  await expect(page.locator('#faction-rep-text')).toHaveText('0 / 100');
+  await expect(page.locator('#faction-exclusive-name')).toContainText('PURE FLAKE');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$32,000 high retail');
+  await expect(page.locator('#faction-effects')).toContainText('Only regular police and non-faction encounters.');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+  await expect(page.locator('#faction-modal')).toBeHidden();
+
+  // Neutral status: exclusive drug sells at full high retail, regular prices are unchanged.
+  await page.locator('#nav-market').click();
+  const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
+  await expect(exclusiveCard).toContainText('FACTION EXCLUSIVE');
+  await expect(exclusiveCard).toContainText('$32,000');
+  await exclusiveCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await expect(page.locator('#modal-price')).toHaveText('$32,000');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await expect(page.locator('#market-list > div').filter({ hasText: 'WEED' })).toContainText('$550');
+  await closeMarket(page);
+});
+
+test('factions: friendly status removes attacks, halves buy prices, boosts sales, and discounts the exclusive drug', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await page.locator('#faction-tribute-btn').click();
+  await page.locator('#faction-tribute-btn').click();
+  let s = await readState(page);
+  expect(s.cash).toBe(0);
+  const reputation = await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')));
+  expect(reputation).toBe(40);
+  await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
+  await expect(page.locator('#faction-panel-status')).toHaveText('FRIENDLY');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$24,000 (25% off $32,000)');
+  await expect(page.locator('#faction-effects')).toContainText('No enemy attacks in this state.');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  await page.evaluate(() => { state.cash = 50000; updateUI(); });
+  await page.locator('#nav-market').click();
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
+  await expect(weedCard).toContainText('$275');
+  await expect(weedCard).toContainText('FRIENDLY • 50% OFF');
+  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  s = await readState(page);
+  expect(s.cash).toBe(49725);
+  expect(s.inventory.weed).toBe(1);
+
+  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then 2.5x friendly sales: $1,580.
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$1,580');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(51305);
+
+  const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
+  await expect(exclusiveCard).toContainText('$24,000');
+  await expect(exclusiveCard).toContainText('FACTION • 25% OFF');
+  await exclusiveCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$24,000');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(27305);
+  expect(s.inventory.flake).toBe(1);
+  // Buying the exclusive drug builds reputation: 40 + 8 = 48, still Friendly.
+  expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(48);
+  await closeMarket(page);
+
+  // Friendly states have no police or faction attacks, even with a 0 raid roll.
+  await setTravelRandom(page, 0.5, 0);
+  await openTravel(page);
+  await clickTravel(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 27305 });
+
+  // Safe city: friendly sale of the exclusive drug is 2.5x high retail ($32,000 -> $80,000).
+  await page.locator('#nav-market').click();
+  const safeExclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
+  await safeExclusiveCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$80,000');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(107305);
+  expect(s.inventory.flake).toBe(0);
+  await closeMarket(page);
+});
+
+test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {
+  await page.locator('#nav-guns').click();
+  await page.locator('#weapon-btn-38').click();
+  await expectDialogs(page, ['Purchased .38 Special Revolver! Defensive combat capabilities increased.']);
+  await expect(page.locator('#gun-modal')).toBeHidden();
+
+  // -20 reputation is still Neutral. Defying the faction pushes it to -40 (Hostile) and triggers an attack.
+  await page.evaluate(() => {
+    const faction = getFactionForLocation('MIAMI');
+    state.reputation[faction.state] = -20;
+    updateUI();
+  });
+  await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
+  await page.locator('#faction-defy-btn').click();
+  await expect(page.locator('#faction-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeVisible();
+  await expect(page.locator('#faction-attack-title')).toHaveText('FLORIDA CARTEL AMBUSH!');
+  await expect(page.locator('#faction-attack-hp')).toHaveText('100/100');
+  await expect(page.locator('#faction-attack-weapon')).toHaveText('.38 Special');
+  await expect(page.locator('#faction-run-btn')).toHaveText('TRY TO RUN (23% Success)');
+
+  // .38 Special has 40% police fight odds; hostile faction halves that to 20%.
+  // A 0.3 roll wins against police but loses here: damage (floor(0.3*40)+20)*2 = 64, fine 80% of $1,200 = $960.
+  await setRandom(page, 0.3);
+  await page.locator('#faction-fight-btn').click();
+  await expectDialogs(page, ['FLORIDA CARTEL overpowered you! Took 64 damage, lost $960, and lost half your stash!']);
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  let s = await readState(page);
+  expect(s).toMatchObject({ day: 1, location: 'MIAMI', health: 36, cash: 240, weapon: '.38 Special' });
+  const rep = await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')));
+  expect(rep).toBe(-40);
+  await expect(page.locator('#faction-panel-status')).toHaveText('HOSTILE');
+
+  // Hostile market locks the exclusive drug.
+  await page.locator('#nav-market').click();
+  const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
+  await expect(exclusiveCard).toContainText('FACTION • HOSTILE');
+  await expect(exclusiveCard).toContainText('LOCKED');
+  await expect(exclusiveCard.getByRole('button', { name: 'LOCKED', exact: true })).toBeDisabled();
+  expect(await page.evaluate(() => getBuyPrice(state.prices.flake, 'flake', 'MIAMI'))).toBeNull();
+  await closeMarket(page);
+
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-status')).toHaveText('Hostile');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('LOCKED — HOSTILE');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  // Hostile arrival forces an ambush instead of a police roll. Safe city escape chance is 60% / 2 = 30%.
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#faction-attack-modal')).toBeVisible();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-run-btn')).toHaveText('TRY TO RUN (30% Success)');
+  await setRandom(page, 0.1);
+  await page.locator('#faction-run-btn').click();
+  await expectDialogs(page, ['You slipped past the FLORIDA CARTEL and escaped into the night!']);
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 36, cash: 240 });
+});
+
+test('factions: police losses lower reputation, and tribute raises it', async ({ page }) => {
+  await triggerRaid(page, 'FT. LAUDERDALE');
+  await setRandom(page, 0.999);
+  await clickPolice(page, 'TRY TO RUN');
+  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $1,000 in cash!']);
+  await expect(page.locator('#police-modal')).toBeHidden();
+  let rep = await page.evaluate(() => getFactionReputation(getFactionForLocation('FT. LAUDERDALE')));
+  expect(rep).toBe(-10);
+  await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
+
+  await page.locator('#faction-panel-btn').click();
+  await page.locator('#faction-tribute-btn').click();
+  rep = await page.evaluate(() => getFactionReputation(getFactionForLocation('FT. LAUDERDALE')));
+  expect(rep).toBe(10);
+  await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
+  await expect(page.locator('#faction-rep-text')).toHaveText('10 / 100');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+});
+
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   expect((await readState(page)).prices.weed).toBe(550);
 
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
-  await expect(page.locator('#market-list > div')).toHaveCount(8);
+  await expect(page.locator('#market-list > div')).toHaveCount(9);
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await expect(weedCard).toContainText('$550');
   await expect(weedCard).toContainText('Own: 0');
