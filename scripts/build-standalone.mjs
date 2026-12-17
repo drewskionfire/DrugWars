@@ -15,7 +15,7 @@ function replaceOnce(source, search, replacement, label) {
 
 let html = readText('index.html');
 const css = readText('styles.css');
-const js = readText('game.js');
+let js = readText('game.js');
 
 const fontDataUrls = new Map();
 const inlinedCss = css.replace(/url\((['"]?)(\.\/)?fonts\/([^)'"]+)\1\)/g, (match, quote, dot, filename) => {
@@ -52,6 +52,27 @@ html = replaceOnce(
     'main app background image in index.html'
 );
 
+const avatarNeutralDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-neutral.svg')}`;
+const avatarAngryDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-angry.svg')}`;
+html = replaceOnce(
+    html,
+    'src="./assets/avatar-neutral.svg"',
+    `src="${avatarNeutralDataUrl}"`,
+    'neutral avatar in index.html'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatar-neutral.svg'",
+    `'${avatarNeutralDataUrl}'`,
+    'neutral avatar in game.js'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatar-angry.svg'",
+    `'${avatarAngryDataUrl}'`,
+    'angry avatar in game.js'
+);
+
 const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
 html = replaceOnce(
     html,
@@ -80,7 +101,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral.svg"', './assets/avatar-angry.svg', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }
