@@ -115,7 +115,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   });
   expect(splash.videoWidth).toBe(1080);
   expect(splash.videoHeight).toBe(1920);
-  expect(splash.objectFit).toBe('cover');
+  expect(splash.objectFit).toBe('contain');
   expect(splash.barVisible).toBe(true);
   expect(splash.buttonHidden).toBe(true);
   expect(splash.barTop).toBeGreaterThan(splash.viewportHeight / 2);
