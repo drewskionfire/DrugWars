@@ -2394,7 +2394,7 @@ function playIntroKeyClick(strength = 1) {
     const pressLevel = level * (0.92 + Math.random() * 0.08);
 
     if (!introKeyNoise) {
-        const length = Math.floor(ctx.sampleRate * 0.12);
+        const length = Math.floor(ctx.sampleRate * 0.2);
         introKeyNoise = [0, 1, 2].map(() => {
             const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
             const channel = buffer.getChannelData(0);
@@ -2474,6 +2474,38 @@ function playIntroKeyClick(strength = 1) {
     rattleGain.gain.exponentialRampToValueAtTime(0.0001, rattleAt + 0.012);
     rattle.connect(rattleFilter).connect(rattleGain).connect(out);
     rattle.start(rattleAt, noiseOffset + 0.04, 0.03);
+
+    // 5. Quiet key release: the cap springs back before the next key press.
+    const releaseAt = now + 0.03 + Math.random() * 0.006;
+    const release = ctx.createBufferSource();
+    release.buffer = noiseBuffer;
+    release.playbackRate.value = 1.05 + Math.random() * 0.15;
+    const releaseFilter = ctx.createBiquadFilter();
+    releaseFilter.type = 'bandpass';
+    releaseFilter.frequency.value = 3700 * keyTone;
+    releaseFilter.Q.value = 1.6;
+    const releaseGain = ctx.createGain();
+    releaseGain.gain.setValueAtTime(0.0001, releaseAt);
+    releaseGain.gain.exponentialRampToValueAtTime(0.2, releaseAt + 0.0008);
+    releaseGain.gain.exponentialRampToValueAtTime(0.0001, releaseAt + 0.008);
+    release.connect(releaseFilter).connect(releaseGain).connect(out);
+    release.start(releaseAt, noiseOffset + 0.06, 0.02);
+
+    // 6. Small switch reset behind the release: softer and lower than the press clack.
+    const resetAt = releaseAt + 0.001;
+    const reset = ctx.createBufferSource();
+    reset.buffer = noiseBuffer;
+    reset.playbackRate.value = 0.98 + Math.random() * 0.06;
+    const resetFilter = ctx.createBiquadFilter();
+    resetFilter.type = 'bandpass';
+    resetFilter.frequency.value = 1700 * keyTone;
+    resetFilter.Q.value = 1.3;
+    const resetGain = ctx.createGain();
+    resetGain.gain.setValueAtTime(0.0001, resetAt);
+    resetGain.gain.exponentialRampToValueAtTime(0.07, resetAt + 0.001);
+    resetGain.gain.exponentialRampToValueAtTime(0.0001, resetAt + 0.012);
+    reset.connect(resetFilter).connect(resetGain).connect(out);
+    reset.start(resetAt, noiseOffset + 0.08, 0.02);
 }
 
 async function typeBootText(element, text, speedMs, session) {
