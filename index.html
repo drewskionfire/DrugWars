@@ -169,6 +169,15 @@
                 </div>
                 <p id="rank-perk" class="text-[9px] text-slate-400 mt-1 truncate">No perk yet. Sell goods for profit or win fights to earn respect.</p>
             </div>
+
+            <!-- Active Drug High Row -->
+            <div id="high-status-row" class="hidden card-3d p-2 rounded-xl border-amber-700/50">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-amber-300">HIGH: <span id="stat-high-drug">COCAINE</span></span>
+                    <span id="stat-high-days" class="text-amber-200">3 DAYS LEFT</span>
+                </div>
+                <p id="stat-high-effects" class="text-[9px] text-slate-400 mt-1">Bonus: +20% sale prices. Downside: -10 health each day.</p>
+            </div>
         </div>
 
         <!-- Live Events / Ticker -->
@@ -289,6 +298,12 @@
                 <div class="grid grid-cols-2 gap-2.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
                     <button id="tab-buy" onclick="setTradeMode('BUY')" class="btn-3d py-2 text-xs font-extrabold rounded-lg transition-all">BUY</button>
                     <button id="tab-sell" onclick="setTradeMode('SELL')" class="btn-3d py-2 text-xs font-extrabold rounded-lg transition-all">SELL</button>
+                </div>
+
+                <div id="modal-high-info" class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 text-[10px] leading-snug">
+                    <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (STARTS WHEN YOU BUY)</p>
+                    <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +20% sale prices</p>
+                    <p id="modal-high-downside" class="text-rose-300">Downside: -10 health each day</p>
                 </div>
 
                 <div class="card-3d p-3 rounded-2xl space-y-3">
@@ -654,6 +669,12 @@
                     </div>
                 </div>
 
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">High</p>
+                    <p id="trap-high" class="text-xs font-extrabold text-amber-300">None</p>
+                    <p id="trap-high-effects" class="text-[10px] text-slate-400 mt-1">Buy a drug to get high. Each high gives a bonus and a downside.</p>
+                </div>
+
                 <div class="grid grid-cols-2 gap-2">
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-emerald-400 font-bold uppercase">Cash Total</p>
@@ -800,6 +821,11 @@
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Respect Ranks</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Sell goods for profit or win fights to earn respect. Each rank unlocks a perk:</p>
                         <ul id="howto-respect-list" class="text-[11px] text-slate-300 mt-1.5 space-y-0.5 leading-snug"></ul>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each trip uses 1 high day. Your avatar stays stoned while the high lasts. The trade screen shows each drug's high.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

@@ -399,7 +399,22 @@ test('factions: each state has one faction that starts neutral with a custom exc
   }));
   expect(new Set(info.states)).toEqual(new Set(['FL']));
   expect(info.factions).toEqual([
-    { state: 'FL', name: 'FLORIDA CARTEL', drug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎' } },
+    {
+      state: 'FL',
+      name: 'FLORIDA CARTEL',
+      drug: {
+        id: 'flake',
+        name: 'PURE FLAKE',
+        price: 32000,
+        icon: '💎',
+        high: {
+          days: 3,
+          bonus: '+25% fight odds',
+          downside: '+20% police raid chance, fines 20% higher',
+          effects: { fightBonus: 0.25, raidDelta: 0.20, fineMult: 1.2 },
+        },
+      },
+    },
   ]);
   expect(info.status).toBe('Neutral');
   expect(info.reputation).toBe(0);
