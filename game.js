@@ -365,6 +365,7 @@ function getBaseAvatarEmotion() {
     if (isPlayerDead) return 'dead';
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
+    if (isLowHealth()) return 'worried';
     return 'neutral';
 }
 
@@ -851,8 +852,7 @@ function finishPoliceEncounter(tookDamage = false) {
         endGame(true);
     } else {
         updateUI();
-        if (isLowHealth()) triggerAvatarReaction('worried');
-        else if (tookDamage) triggerAvatarReaction('sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
     }
 }
 
@@ -1153,8 +1153,7 @@ function finishFactionEncounter(tookDamage = false) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (isLowHealth()) triggerAvatarReaction('worried');
-        else if (tookDamage) triggerAvatarReaction('sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
     }
 }
 
