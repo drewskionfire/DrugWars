@@ -79,7 +79,8 @@ const AVATAR_EMOTIONS = {
     angry: './assets/avatar-angry-128.png',
     dead: './assets/avatar-dead-128.png',
     stoned: './assets/avatar-stoned-128.png',
-    sick: './assets/avatar-sick-128.png'
+    sick: './assets/avatar-sick-128.png',
+    shot: './assets/avatar-shot-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
@@ -1190,13 +1191,13 @@ function triggerPoliceRaid() {
     document.getElementById('police-modal').classList.remove('hidden');
 }
 
-function finishPoliceEncounter(tookDamage = false) {
+function finishPoliceEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('police-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true);
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'sick');
         saveGame();
     }
 }
@@ -1230,7 +1231,7 @@ function policeAction(choice) {
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
             alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
             loseHalfInventory();
-            finishPoliceEncounter(true);
+            finishPoliceEncounter(true, true);
             return;
         }
         finishPoliceEncounter();
@@ -1547,13 +1548,13 @@ function triggerFactionAttack() {
     document.getElementById('faction-attack-modal').classList.remove('hidden');
 }
 
-function finishFactionEncounter(tookDamage = false) {
+function finishFactionEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('faction-attack-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'sick');
         saveGame();
     }
 }
@@ -1587,7 +1588,7 @@ function factionAction(choice) {
             state.cash -= fine;
             alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
             loseHalfInventory();
-            finishFactionEncounter(true);
+            finishFactionEncounter(true, true);
             return;
         }
         finishFactionEncounter();
