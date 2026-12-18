@@ -225,6 +225,9 @@ test('single-file export works from file:// with no network and keeps gameplay w
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
 
+  await page.locator('#howto-start-btn').click();
+  await expect(page.locator('#howto-modal')).toBeHidden();
+
   // Run one real trade to prove the inlined script and styles work from a local file.
   await page.evaluate(() => { Math.random = () => 0.99; });
   const cashBefore = await page.evaluate(() => state.cash);

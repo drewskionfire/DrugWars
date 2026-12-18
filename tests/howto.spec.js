@@ -1,0 +1,88 @@
+const { test, expect } = require('@playwright/test');
+
+const HOW_TO_KEY = 'drugWarsHowToSeen';
+
+test.beforeEach(async ({ page }) => {
+  page._dialogs = [];
+  page._errors = [];
+
+  page.on('dialog', async dialog => {
+    page._dialogs.push(dialog.message());
+    await dialog.accept();
+  });
+  page.on('pageerror', error => page._errors.push(`pageerror: ${error.message}`));
+  page.on('console', message => {
+    if (message.type() === 'error') page._errors.push(`console: ${message.text()}`);
+  });
+
+  await page.addInitScript(() => {
+    Math.random = () => 0.5;
+    try {
+      sessionStorage.setItem('drugWarsBootSkipped', '1');
+    } catch {}
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(page._dialogs, 'unexpected browser dialog').toEqual([]);
+  expect(page._errors, 'browser errors').toEqual([]);
+});
+
+test('first run shows the how-to-play panel once and Start Playing opens the game', async ({ page }) => {
+  await page.goto('/');
+
+  const modal = page.locator('#howto-modal');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#howto-title')).toHaveText('HOW TO PLAY');
+  await expect(modal).toContainText('Your score is cash + bank - debt');
+  await expect(modal).toContainText('$5,500 in debt');
+  await expect(modal).toContainText('Debt grows 10% each day');
+  await expect(modal).toContainText('SMALL TIME (25 respect)');
+  await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
+  await expect(modal).toContainText('KINGPIN (600 respect)');
+  await expect(modal).toContainText('Pay $1,000 tribute (+20 rep) or defy them (-20 rep)');
+  await expect(modal).toContainText('At +30 rep they become Friendly');
+  await expect(modal).toContainText('At -30 rep they become Hostile');
+
+  // A reload before Start Playing does not save the run, so the panel returns.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(modal).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), HOW_TO_KEY)).toBeNull();
+
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+  expect(await page.evaluate(key => localStorage.getItem(key), HOW_TO_KEY)).toBe('1');
+
+  // Reloading resumes the saved run and does not show the panel again.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(modal).toBeHidden();
+
+  // A new run after the first one also keeps the panel closed.
+  await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(modal).toBeHidden();
+});
+
+test('a resumed save never shows the panel, even without the seen flag', async ({ page }) => {
+  await page.goto('/');
+  const modal = page.locator('#howto-modal');
+  await expect(modal).toBeVisible();
+
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+
+  // Save a run, then clear the how-to flag. A resumed run is not a first run.
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'FT. LAUDERDALE' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await page.evaluate(key => localStorage.removeItem(key), HOW_TO_KEY);
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  await expect(modal).toBeHidden();
+});

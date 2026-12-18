@@ -49,6 +49,9 @@ test.beforeEach(async ({ page }) => {
   // this per action to reach exact branches; each test gets a fresh page.
   await page.addInitScript(() => {
     Math.random = () => 0.99;
+    try {
+      localStorage.setItem('drugWarsHowToSeen', '1');
+    } catch {}
   });
 
   await page.goto('/');

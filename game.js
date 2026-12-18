@@ -44,6 +44,27 @@ const FACTION_TOUGHNESS = 2;
 const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
+const SAVE_STORAGE_KEY = 'drugWarsSave';
+const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
+const SAVE_VERSION = 2;
+const RESPECT_PER_PROFIT = 500;
+const POLICE_FIGHT_RESPECT = 5;
+const FACTION_FIGHT_RESPECT = 10;
+const RESPECT_PERKS = {
+    FIGHT_ODDS: 0.05,
+    BRIBE_DISCOUNT: 0.15,
+    ESCAPE_CHANCE: 0.10,
+    WEAPON_DISCOUNT: 0.20,
+    FINE_REDUCTION: 0.25
+};
+const RESPECT_RANKS = [
+    { name: 'NOBODY', threshold: 0, perk: 'No perk yet. Sell goods for profit or win fights to earn respect.' },
+    { name: 'SMALL TIME', threshold: 25, perk: '+5% chance to win fights.' },
+    { name: 'HUSTLER', threshold: 75, perk: 'Bribes cost 15% less.' },
+    { name: 'CONNECT', threshold: 150, perk: '+10% chance to run from police and factions.' },
+    { name: 'HEAVY HITTER', threshold: 300, perk: 'Guns cost 20% less.' },
+    { name: 'KINGPIN', threshold: 600, perk: 'Fines are 25% lower when caught.' }
+];
 
 const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
 const AVATAR_EMOTIONS = {
@@ -88,6 +109,8 @@ const state = {
     hasArmor: false,
     weapon: 'No Weapon',
     coatMax: START_COAT_CAPACITY,
+    respect: 0,
+    costBasis: {},
     inventory: {},
     prices: {},
     locationPrices: {},
@@ -194,16 +217,50 @@ function getAccountedDrugsForLocation(loc) {
     return [...DRUG_DATA, faction.exclusiveDrug];
 }
 
+function getRespectRankIndex() {
+    let index = 0;
+    RESPECT_RANKS.forEach((rank, i) => {
+        if (state.respect >= rank.threshold) index = i;
+    });
+    return index;
+}
+
+function getRespectRank() {
+    return RESPECT_RANKS[getRespectRankIndex()];
+}
+
+function hasRespectPerk(minRankIndex) {
+    return getRespectRankIndex() >= minRankIndex;
+}
+
+function addRespect(amount) {
+    const gained = Math.floor(amount);
+    if (!Number.isFinite(gained) || gained <= 0) return 0;
+    const rankBefore = getRespectRankIndex();
+    state.respect += gained;
+    if (getRespectRankIndex() > rankBefore) {
+        showRankUpTicker(getRespectRank());
+    }
+    return gained;
+}
+
+function getFineMultiplier() {
+    return hasRespectPerk(5) ? 1 - RESPECT_PERKS.FINE_REDUCTION : 1;
+}
+
 function getPoliceRaidChance(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
 }
 
 function getPoliceEscapeChance(loc) {
-    return isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
+    const base = isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
+    const bonus = hasRespectPerk(3) ? RESPECT_PERKS.ESCAPE_CHANCE : 0;
+    return Math.min(0.95, base + bonus);
 }
 
 function getPoliceBribeCost(loc) {
-    return isDangerousLocation(loc) ? DANGER_BRIBE_COST : BRIBE_COST;
+    const base = isDangerousLocation(loc) ? DANGER_BRIBE_COST : BRIBE_COST;
+    return hasRespectPerk(2) ? Math.floor(base * (1 - RESPECT_PERKS.BRIBE_DISCOUNT)) : base;
 }
 
 function getPoliceRunFineRate(loc) {
@@ -214,9 +271,15 @@ function getPoliceFightFineRate(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
 }
 
-function getFactionFightOdds() {
+function getPoliceFightOdds() {
     const weapon = WEAPONS.find(item => item.name === state.weapon);
-    return (weapon ? weapon.odds : 0.15) / FACTION_TOUGHNESS;
+    const base = weapon ? weapon.odds : 0.15;
+    const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
+    return Math.min(0.95, base + bonus);
+}
+
+function getFactionFightOdds() {
+    return getPoliceFightOdds() / FACTION_TOUGHNESS;
 }
 
 function getFactionEscapeChance(loc) {
@@ -263,9 +326,9 @@ const EVENTS = [
 ];
 
 const WEAPONS = [
-    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38' },
-    { name: '9mm Pistol', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm' },
-    { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun' }
+    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38' },
+    { name: '9mm Pistol', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
+    { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun' }
 ];
 
 function clamp(value, min, max) {
@@ -290,7 +353,206 @@ function updateDeviceTime() {
     timeElement.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function getSaveSnapshot() {
+    return {
+        version: SAVE_VERSION,
+        savedAt: Date.now(),
+        day: state.day,
+        maxDays: state.maxDays,
+        location: state.location,
+        cash: state.cash,
+        debt: state.debt,
+        bank: state.bank,
+        health: state.health,
+        maxHealth: state.maxHealth,
+        hasArmor: state.hasArmor,
+        weapon: state.weapon,
+        coatMax: state.coatMax,
+        inventory: { ...state.inventory },
+        locationPrices: state.locationPrices,
+        reputation: { ...state.reputation },
+        respect: state.respect,
+        costBasis: { ...state.costBasis },
+        eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
+    };
+}
+
+function saveGame() {
+    try {
+        localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getSaveSnapshot()));
+    } catch {}
+}
+
+function clearSavedGame() {
+    try {
+        localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {}
+}
+
+function hasSeenHowToPlay() {
+    try {
+        return localStorage.getItem(HOW_TO_SEEN_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function openHowToPlay() {
+    const modal = document.getElementById('howto-modal');
+    if (!modal) return;
+    const list = document.getElementById('howto-respect-list');
+    if (list) {
+        list.replaceChildren(...RESPECT_RANKS.slice(1).map(rank => {
+            const item = document.createElement('li');
+            const name = document.createElement('span');
+            name.className = 'font-bold text-slate-100';
+            name.textContent = `${rank.name} (${rank.threshold} respect):`;
+            item.append(name, ` ${rank.perk}`);
+            return item;
+        }));
+    }
+    for (const el of modal.parentElement.children) {
+        if (el !== modal) el.inert = true;
+    }
+    modal.classList.remove('hidden');
+    document.getElementById('howto-start-btn')?.focus({ preventScroll: true });
+}
+
+function dismissHowToPlay() {
+    const modal = document.getElementById('howto-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    for (const el of modal.parentElement.children) {
+        if (el !== modal) el.inert = false;
+    }
+    try {
+        localStorage.setItem(HOW_TO_SEEN_STORAGE_KEY, '1');
+    } catch {}
+    saveGame();
+}
+
+function parseSavedGame(raw) {
+    if (!raw) return null;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!data || typeof data !== 'object' || ![1, SAVE_VERSION].includes(data.version)) return null;
+    const isLegacySave = data.version === 1;
+    if (!Number.isInteger(data.day) || data.day < 1 || data.day > MAX_DAYS) return null;
+    if (!LOCATION_NAMES.includes(data.location)) return null;
+    if (![data.cash, data.debt, data.bank].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return null;
+    if (typeof data.maxHealth !== 'number' || !Number.isFinite(data.maxHealth) || data.maxHealth < BASE_MAX_HEALTH) return null;
+    if (typeof data.health !== 'number' || !Number.isFinite(data.health) || data.health <= 0 || data.health > data.maxHealth) return null;
+    if (typeof data.hasArmor !== 'boolean') return null;
+    if (!['No Weapon', ...WEAPONS.map(weapon => weapon.name)].includes(data.weapon)) return null;
+    if (typeof data.coatMax !== 'number' || !Number.isFinite(data.coatMax) || data.coatMax < START_COAT_CAPACITY || data.coatMax > MAX_COAT_CAPACITY) return null;
+    if (!data.inventory || typeof data.inventory !== 'object') return null;
+    const inventory = {};
+    for (const drug of getAllDrugs()) {
+        const amount = data.inventory[drug.id];
+        if (!Number.isInteger(amount) || amount < 0) return null;
+        inventory[drug.id] = amount;
+    }
+    if (!data.locationPrices || typeof data.locationPrices !== 'object') return null;
+    const locationPrices = {};
+    for (const loc of LOCATION_NAMES) {
+        const prices = data.locationPrices[loc];
+        if (!prices || typeof prices !== 'object') return null;
+        locationPrices[loc] = {};
+        for (const drug of DRUG_DATA) {
+            const price = prices[drug.id];
+            if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+            locationPrices[loc][drug.id] = Math.floor(price);
+        }
+    }
+    if (!data.reputation || typeof data.reputation !== 'object') return null;
+    const reputation = {};
+    for (const faction of FACTIONS) {
+        const rep = data.reputation[faction.state];
+        if (typeof rep !== 'number' || !Number.isFinite(rep) || rep < FACTION_MIN_REPUTATION || rep > FACTION_MAX_REPUTATION) return null;
+        reputation[faction.state] = Math.round(rep);
+    }
+    const respect = isLegacySave ? 0 : data.respect;
+    if (!Number.isInteger(respect) || respect < 0) return null;
+    if (!isLegacySave && (!data.costBasis || typeof data.costBasis !== 'object' || Array.isArray(data.costBasis))) return null;
+    const costBasis = {};
+    for (const drug of getAllDrugs()) {
+        const basis = isLegacySave ? 0 : (data.costBasis[drug.id] ?? 0);
+        if (typeof basis !== 'number' || !Number.isFinite(basis) || basis < 0) return null;
+        costBasis[drug.id] = Math.floor(basis);
+    }
+    let currentEvent = null;
+    if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
+        if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
+        currentEvent = EVENTS[data.eventIndex];
+    }
+    return {
+        day: data.day,
+        maxDays: MAX_DAYS,
+        location: data.location,
+        cash: data.cash,
+        debt: data.debt,
+        bank: data.bank,
+        health: data.health,
+        maxHealth: data.maxHealth,
+        hasArmor: data.hasArmor,
+        weapon: data.weapon,
+        coatMax: data.coatMax,
+        inventory,
+        locationPrices,
+        reputation,
+        respect,
+        costBasis,
+        currentEvent
+    };
+}
+
+function resumeSavedGame() {
+    let raw = null;
+    try {
+        raw = localStorage.getItem(SAVE_STORAGE_KEY);
+    } catch {
+        return false;
+    }
+    const saved = parseSavedGame(raw);
+    if (!saved) return false;
+
+    hideAllPopups();
+    highlightNav('market');
+    state.day = saved.day;
+    state.maxDays = saved.maxDays;
+    state.location = saved.location;
+    state.cash = saved.cash;
+    state.debt = saved.debt;
+    state.bank = saved.bank;
+    state.health = saved.health;
+    state.maxHealth = saved.maxHealth;
+    state.hasArmor = saved.hasArmor;
+    state.weapon = saved.weapon;
+    state.coatMax = saved.coatMax;
+    state.inventory = saved.inventory;
+    state.locationPrices = saved.locationPrices;
+    state.reputation = saved.reputation;
+    state.respect = saved.respect;
+    state.costBasis = saved.costBasis;
+    state.currentEvent = saved.currentEvent;
+    state.prices = {};
+    state.activeTradeDrug = null;
+    state.tradeMode = 'BUY';
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+
+    updateUI();
+    updateTicker(`Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`);
+    updateDeviceTime();
+    return true;
+}
+
 function initGame() {
+    clearSavedGame();
     hideAllPopups();
     isPlayerDead = false;
     clearAvatarReaction();
@@ -307,6 +569,8 @@ function initGame() {
     state.hasArmor = false;
     state.weapon = 'No Weapon';
     state.coatMax = START_COAT_CAPACITY;
+    state.respect = 0;
+    state.costBasis = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.prices = {};
     state.locationPrices = {};
@@ -320,6 +584,11 @@ function initGame() {
     generatePrices();
     updateUI();
     updateDeviceTime();
+    if (hasSeenHowToPlay()) {
+        saveGame();
+    } else {
+        openHowToPlay();
+    }
 }
 
 function generatePrices() {
@@ -345,6 +614,21 @@ function generatePrices() {
         state.currentEvent = chosenEvent;
     }
 
+    updateTicker();
+}
+
+function showRankUpTicker(rank) {
+    const ticker = document.getElementById('event-ticker');
+    const tickerText = document.getElementById('ticker-text');
+    if (!ticker || !tickerText) return;
+    ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d bg-amber-950/40 border-amber-700/70 rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
+    const headline = document.createElement('span');
+    headline.className = 'text-accentYellow font-extrabold uppercase';
+    headline.textContent = `RANK UP — ${rank.name}!`;
+    tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(rank.perk));
+}
+
+function updateTicker(message = null) {
     const ticker = document.getElementById('event-ticker');
     const tickerText = document.getElementById('ticker-text');
     if (!ticker || !tickerText) return;
@@ -357,7 +641,7 @@ function generatePrices() {
         tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(state.currentEvent.text));
     } else {
         ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
-        tickerText.textContent = `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+        tickerText.textContent = message || `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
     }
 }
 
@@ -450,6 +734,27 @@ function updateUI() {
     renderWeaponShopState();
     renderFactionState();
     updatePlayerAvatar();
+    renderRespectState();
+}
+
+function renderRespectState() {
+    const rankIndex = getRespectRankIndex();
+    const rank = RESPECT_RANKS[rankIndex];
+    const nextRank = RESPECT_RANKS[rankIndex + 1] || null;
+    const rankEl = document.getElementById('stat-rank');
+    const respectEl = document.getElementById('stat-respect');
+    const barEl = document.getElementById('respect-progress-bar');
+    const perkEl = document.getElementById('rank-perk');
+    if (rankEl) rankEl.textContent = rank.name;
+    if (perkEl) perkEl.textContent = rank.perk;
+    if (nextRank) {
+        const progress = ((state.respect - rank.threshold) / (nextRank.threshold - rank.threshold)) * 100;
+        if (barEl) barEl.style.width = `${clamp(progress, 0, 100)}%`;
+        if (respectEl) respectEl.textContent = `${state.respect} / ${nextRank.threshold}`;
+    } else {
+        if (barEl) barEl.style.width = '100%';
+        if (respectEl) respectEl.textContent = `${state.respect} (MAX)`;
+    }
 }
 
 function renderMarketList() {
@@ -747,22 +1052,30 @@ function executeTrade() {
         }
         state.cash -= total;
         state.inventory[drug.id] += qty;
+        state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
         if (isFactionExclusiveDrug(drug.id)) {
             adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
         }
     } else {
-        if ((state.inventory[drug.id] ?? 0) < qty) {
+        const ownedBefore = state.inventory[drug.id] ?? 0;
+        if (ownedBefore < qty) {
             alert("You don't have that many to sell!");
             return;
         }
+        const basisBefore = state.costBasis[drug.id] ?? 0;
+        const costRemoved = ownedBefore > 0 ? Math.round((basisBefore * qty) / ownedBefore) : 0;
         state.cash += total;
         state.inventory[drug.id] -= qty;
+        state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
+        const profit = total - costRemoved;
+        if (profit > 0) addRespect(Math.floor(profit / RESPECT_PER_PROFIT));
     }
 
     closeTradeModal();
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     if (!isSale) triggerAvatarReaction('stoned');
+    saveGame();
 }
 
 function openTravelModal() {
@@ -824,7 +1137,10 @@ function travelTo(loc) {
     updateUI();
 
     const factionStatus = getFactionStatusForLocation(state.location);
-    if (factionStatus === FACTION_STATUS.FRIENDLY) return;
+    if (factionStatus === FACTION_STATUS.FRIENDLY) {
+        saveGame();
+        return;
+    }
     if (factionStatus === FACTION_STATUS.HOSTILE) {
         triggerFactionAttack();
         return;
@@ -832,7 +1148,19 @@ function travelTo(loc) {
 
     if (Math.random() < getPoliceRaidChance(state.location)) {
         triggerPoliceRaid();
+        return;
     }
+    saveGame();
+}
+
+function loseHalfInventory() {
+    getAllDrugs().forEach(d => {
+        const owned = state.inventory[d.id] ?? 0;
+        const remaining = Math.floor(owned / 2);
+        const basis = state.costBasis[d.id] ?? 0;
+        state.costBasis[d.id] = owned > 0 ? Math.round((basis * remaining) / owned) : 0;
+        state.inventory[d.id] = remaining;
+    });
 }
 
 function triggerPoliceRaid() {
@@ -853,6 +1181,7 @@ function finishPoliceEncounter(tookDamage = false) {
     } else {
         updateUI();
         if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
+        saveGame();
     }
 }
 
@@ -865,7 +1194,7 @@ function policeAction(choice) {
         } else {
             const damage = Math.floor(Math.random() * 30) + 15;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
             alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
@@ -874,19 +1203,17 @@ function policeAction(choice) {
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
-        const weapon = WEAPONS.find(item => item.name === state.weapon);
-        if (Math.random() < (weapon ? weapon.odds : 0.15)) {
+        if (Math.random() < getPoliceFightOdds()) {
             alert(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`);
+            addRespect(POLICE_FIGHT_RESPECT);
         } else {
             const damage = Math.floor(Math.random() * 40) + 20;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
             alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
-            getAllDrugs().forEach(d => {
-                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
-            });
+            loseHalfInventory();
             finishPoliceEncounter(true);
             return;
         }
@@ -939,6 +1266,7 @@ function bankTransaction(type) {
     }
     updateUI();
     openBankModal();
+    saveGame();
 }
 
 function openLoanSharkModal() {
@@ -991,6 +1319,7 @@ function payLoanShark() {
     updateUI();
     openLoanSharkModal();
     if (clearedDebt) triggerAvatarReaction('happy');
+    saveGame();
 }
 
 function borrowLoanShark() {
@@ -998,6 +1327,7 @@ function borrowLoanShark() {
     state.debt += LOAN_AMOUNT;
     updateUI();
     openLoanSharkModal();
+    saveGame();
 }
 
 function openGunShopModal() {
@@ -1017,6 +1347,10 @@ function weaponRank(name) {
     return index === -1 ? 0 : index + 1;
 }
 
+function getWeaponCost(weapon) {
+    return hasRespectPerk(4) ? Math.floor(weapon.cost * (1 - RESPECT_PERKS.WEAPON_DISCOUNT)) : weapon.cost;
+}
+
 function renderWeaponShopState() {
     const currentRank = weaponRank(state.weapon);
 
@@ -1024,6 +1358,8 @@ function renderWeaponShopState() {
         const button = document.getElementById(weapon.buttonId);
         if (!button) return;
         const rank = weaponRank(weapon.name);
+        const priceEl = document.getElementById(weapon.priceId);
+        if (priceEl) priceEl.textContent = formatMoney(getWeaponCost(weapon));
 
         if (rank === currentRank) {
             button.textContent = 'OWNED';
@@ -1033,7 +1369,7 @@ function renderWeaponShopState() {
             button.disabled = true;
         } else {
             button.textContent = 'BUY';
-            button.disabled = state.cash < weapon.cost;
+            button.disabled = state.cash < getWeaponCost(weapon);
         }
     });
 
@@ -1059,16 +1395,18 @@ function buyWeapon(name) {
         alert("You already own that weapon or a better one.");
         return;
     }
-    if (state.cash < weapon.cost) {
+    const cost = getWeaponCost(weapon);
+    if (state.cash < cost) {
         alert("Not enough cash!");
         return;
     }
 
-    state.cash -= weapon.cost;
+    state.cash -= cost;
     state.weapon = weapon.name;
     alert(`Purchased ${weapon.label}! Defensive combat capabilities increased.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function buyArmor() {
@@ -1087,6 +1425,7 @@ function buyArmor() {
     alert(`Body Armor equipped! Max health is now ${state.maxHealth}.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function buyCoatUpgrade() {
@@ -1103,6 +1442,7 @@ function buyCoatUpgrade() {
     alert(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function hideAllPopups() {
@@ -1154,6 +1494,7 @@ function finishFactionEncounter(tookDamage = false) {
     } else {
         updateUI();
         if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
+        saveGame();
     }
 }
 
@@ -1168,7 +1509,7 @@ function factionAction(choice) {
         } else {
             const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
+            const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
             finishFactionEncounter(true);
@@ -1178,15 +1519,14 @@ function factionAction(choice) {
     } else if (choice === 'fight') {
         if (Math.random() < getFactionFightOdds()) {
             alert(`You held off the ${factionName} and escaped! They will remember this.`);
+            addRespect(FACTION_FIGHT_RESPECT);
         } else {
             const damage = (Math.floor(Math.random() * 40) + 20) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
-            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location));
+            const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
-            getAllDrugs().forEach(d => {
-                state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
-            });
+            loseHalfInventory();
             finishFactionEncounter(true);
             return;
         }
@@ -1302,6 +1642,7 @@ function payFactionTribute() {
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
     updateUI();
     openFactionModal();
+    saveGame();
 }
 
 function defyFaction() {
@@ -1317,10 +1658,12 @@ function defyFaction() {
     } else {
         updateUI();
         openFactionModal();
+        saveGame();
     }
 }
 
 function endGame(died = false, deathCause = 'police') {
+    clearSavedGame();
     hideAllPopups();
     if (died) {
         isPlayerDead = true;
@@ -1373,6 +1716,8 @@ function endGame(died = false, deathCause = 'police') {
     else if (totalScore > 10000) rankText = "CORNER BOSS";
 
     document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
+    const respectRank = getRespectRank();
+    document.getElementById('end-respect').textContent = `${respectRank.name} • ${state.respect} respect`;
 }
 
 const BOOT_LOAD_MS = 5000;
@@ -2122,7 +2467,7 @@ function enterMiami() {
     }
     stopSplashVideo();
     document.getElementById('boot-screen')?.classList.add('hidden');
-    initGame();
+    if (!resumeSavedGame()) initGame();
 }
 
 preloadAvatarEmotions();

@@ -259,6 +259,8 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#stat-debt')).toHaveText('$5,500');
   await expect(page.locator('#stat-health')).toHaveText('100/100');
   await expect(page.locator('#stat-weapon')).toHaveText('No Weapon');
+  await page.locator('#howto-start-btn').click();
+  await expect(page.locator('#howto-modal')).toBeHidden();
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
   await expect(page.locator('#market-list > div')).toHaveCount(9);
