@@ -50,7 +50,7 @@ const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
     happy: './assets/avatar-happy-128.png',
     worried: './assets/avatar-worried-128.png',
-    angry: './assets/avatar-sad-128.png',
+    angry: './assets/avatar-angry-128.png',
     dead: './assets/avatar-dead-128.png',
     stoned: './assets/avatar-stoned-128.png',
     sick: './assets/avatar-sick-128.png'
