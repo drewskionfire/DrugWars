@@ -69,15 +69,19 @@ const RESPECT_RANKS = [
 const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
 const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
-    happy: './assets/avatar-happy.svg',
-    worried: './assets/avatar-worried.svg',
-    angry: './assets/avatar-angry.svg'
+    happy: './assets/avatar-happy-128.png',
+    worried: './assets/avatar-worried-128.png',
+    angry: './assets/avatar-sad-128.png',
+    dead: './assets/avatar-dead-128.png',
+    stoned: './assets/avatar-stoned-128.png',
+    sick: './assets/avatar-sick-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
 const LOW_HEALTH_RATIO = 0.3;
 let avatarReaction = null;
 let avatarReactionTimer = null;
+let isPlayerDead = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -550,6 +554,7 @@ function resumeSavedGame() {
 function initGame() {
     clearSavedGame();
     hideAllPopups();
+    isPlayerDead = false;
     clearAvatarReaction();
     highlightNav('market');
 
@@ -641,8 +646,10 @@ function updateTicker(message = null) {
 }
 
 function getBaseAvatarEmotion() {
+    if (isPlayerDead) return 'dead';
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
+    if (isLowHealth()) return 'worried';
     return 'neutral';
 }
 
@@ -659,7 +666,7 @@ function clearAvatarReaction() {
 }
 
 function triggerAvatarReaction(emotion, duration = AVATAR_REACTION_MS) {
-    if (!AVATAR_EMOTIONS[emotion]) return;
+    if (isPlayerDead || !AVATAR_EMOTIONS[emotion]) return;
     if (avatarReactionTimer !== null) clearTimeout(avatarReactionTimer);
     avatarReaction = emotion;
     updatePlayerAvatar();
@@ -1067,6 +1074,7 @@ function executeTrade() {
     closeTradeModal();
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
+    if (!isSale) triggerAvatarReaction('stoned');
     saveGame();
 }
 
@@ -1166,13 +1174,13 @@ function triggerPoliceRaid() {
     document.getElementById('police-modal').classList.remove('hidden');
 }
 
-function finishPoliceEncounter() {
+function finishPoliceEncounter(tookDamage = false) {
     document.getElementById('police-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true);
     } else {
         updateUI();
-        if (isLowHealth()) triggerAvatarReaction('worried');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
         saveGame();
     }
 }
@@ -1190,6 +1198,8 @@ function policeAction(choice) {
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
             alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
+            finishPoliceEncounter(true);
+            return;
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
@@ -1204,6 +1214,8 @@ function policeAction(choice) {
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
             alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
             loseHalfInventory();
+            finishPoliceEncounter(true);
+            return;
         }
         finishPoliceEncounter();
     } else if (choice === 'bribe') {
@@ -1475,13 +1487,13 @@ function triggerFactionAttack() {
     document.getElementById('faction-attack-modal').classList.remove('hidden');
 }
 
-function finishFactionEncounter() {
+function finishFactionEncounter(tookDamage = false) {
     document.getElementById('faction-attack-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (isLowHealth()) triggerAvatarReaction('worried');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction('sick');
         saveGame();
     }
 }
@@ -1500,6 +1512,8 @@ function factionAction(choice) {
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
+            finishFactionEncounter(true);
+            return;
         }
         finishFactionEncounter();
     } else if (choice === 'fight') {
@@ -1513,6 +1527,8 @@ function factionAction(choice) {
             state.cash -= fine;
             alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
             loseHalfInventory();
+            finishFactionEncounter(true);
+            return;
         }
         finishFactionEncounter();
     }
@@ -1649,6 +1665,11 @@ function defyFaction() {
 function endGame(died = false, deathCause = 'police') {
     clearSavedGame();
     hideAllPopups();
+    if (died) {
+        isPlayerDead = true;
+        clearAvatarReaction();
+        updatePlayerAvatar();
+    }
     const modal = document.getElementById('gameover-modal');
     modal.classList.remove('hidden');
 
@@ -1662,8 +1683,12 @@ function endGame(died = false, deathCause = 'police') {
     const totalScore = finalCash + finalBank - finalDebt;
 
     if (died) {
-        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-rose-500" aria-hidden="true"><use href="#i-skull"></use></svg>';
-        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5";
+        const deadAvatar = document.createElement('img');
+        deadAvatar.src = AVATAR_EMOTIONS.dead;
+        deadAvatar.alt = 'Player avatar: dead';
+        deadAvatar.className = 'w-full h-full object-contain rounded-full';
+        iconBox.replaceChildren(deadAvatar);
+        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5 overflow-hidden";
         title.textContent = "WASTED";
         title.className = "text-2xl font-black text-rose-500 tracking-wider";
         const faction = getFactionForLocation(state.location);

@@ -52,33 +52,54 @@ html = replaceOnce(
     'main app background image in index.html'
 );
 
-const avatarNeutralDataUrl = `data:image/png;base64,${readBase64('assets/avatar-neutral.png')}`;
-const avatarHappyDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-happy.svg')}`;
-const avatarWorriedDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-worried.svg')}`;
-const avatarAngryDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-angry.svg')}`;
+const avatarNeutralDataUrl = `data:image/png;base64,${readBase64('assets/avatar-neutral-128.png')}`;
+const avatarHappyDataUrl = `data:image/png;base64,${readBase64('assets/avatar-happy-128.png')}`;
+const avatarWorriedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-worried-128.png')}`;
+const avatarAngryDataUrl = `data:image/png;base64,${readBase64('assets/avatar-sad-128.png')}`;
+const avatarDeadDataUrl = `data:image/png;base64,${readBase64('assets/avatar-dead-128.png')}`;
+const avatarStonedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-stoned-128.png')}`;
+const avatarSickDataUrl = `data:image/png;base64,${readBase64('assets/avatar-sick-128.png')}`;
 html = replaceOnce(
     html,
-    'src="./assets/avatar-neutral.png"',
+    'src="./assets/avatar-neutral-128.png"',
     `src="${avatarNeutralDataUrl}"`,
     'neutral avatar in index.html'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-happy.svg'",
+    "'./assets/avatar-happy-128.png'",
     `'${avatarHappyDataUrl}'`,
     'happy avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-worried.svg'",
+    "'./assets/avatar-worried-128.png'",
     `'${avatarWorriedDataUrl}'`,
     'worried avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-angry.svg'",
+    "'./assets/avatar-sad-128.png'",
     `'${avatarAngryDataUrl}'`,
     'angry avatar in game.js'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatar-dead-128.png'",
+    `'${avatarDeadDataUrl}'`,
+    'dead avatar in game.js'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatar-stoned-128.png'",
+    `'${avatarStonedDataUrl}'`,
+    'stoned avatar in game.js'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatar-sick-128.png'",
+    `'${avatarSickDataUrl}'`,
+    'sick avatar in game.js'
 );
 
 const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
@@ -109,7 +130,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral.png"', './assets/avatar-neutral.png', './assets/avatar-happy.svg', './assets/avatar-worried.svg', './assets/avatar-angry.svg', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-sad-128.png', './assets/avatar-dead-128.png', './assets/avatar-stoned-128.png', './assets/avatar-sick-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }
