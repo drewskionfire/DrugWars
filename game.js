@@ -47,8 +47,15 @@ const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 
 const AVATAR_EMOTIONS = {
     neutral: './assets/avatar-neutral.svg',
+    happy: './assets/avatar-happy.svg',
+    worried: './assets/avatar-worried.svg',
     angry: './assets/avatar-angry.svg'
 };
+const AVATAR_REACTION_MS = 2000;
+const BIG_SALE_THRESHOLD = 5000;
+const LOW_HEALTH_RATIO = 0.3;
+let avatarReaction = null;
+let avatarReactionTimer = null;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -280,6 +287,7 @@ function updateDeviceTime() {
 
 function initGame() {
     hideAllPopups();
+    clearAvatarReaction();
     highlightNav('market');
 
     state.day = 1;
@@ -347,10 +355,45 @@ function generatePrices() {
     }
 }
 
-function getAvatarEmotion() {
+function getBaseAvatarEmotion() {
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
     return 'neutral';
+}
+
+function getAvatarEmotion() {
+    return avatarReaction || getBaseAvatarEmotion();
+}
+
+function clearAvatarReaction() {
+    if (avatarReactionTimer !== null) {
+        clearTimeout(avatarReactionTimer);
+        avatarReactionTimer = null;
+    }
+    avatarReaction = null;
+}
+
+function triggerAvatarReaction(emotion, duration = AVATAR_REACTION_MS) {
+    if (!AVATAR_EMOTIONS[emotion]) return;
+    if (avatarReactionTimer !== null) clearTimeout(avatarReactionTimer);
+    avatarReaction = emotion;
+    updatePlayerAvatar();
+    avatarReactionTimer = setTimeout(() => {
+        avatarReaction = null;
+        avatarReactionTimer = null;
+        updatePlayerAvatar();
+    }, duration);
+}
+
+function isLowHealth() {
+    return state.health > 0 && state.health <= state.maxHealth * LOW_HEALTH_RATIO;
+}
+
+function preloadAvatarEmotions() {
+    Object.values(AVATAR_EMOTIONS).forEach(src => {
+        const image = new Image();
+        image.src = src;
+    });
 }
 
 function updatePlayerAvatar() {
@@ -359,6 +402,7 @@ function updatePlayerAvatar() {
     const emotion = getAvatarEmotion();
     const src = AVATAR_EMOTIONS[emotion] || AVATAR_EMOTIONS.neutral;
     avatar.dataset.emotion = emotion;
+    avatar.dataset.baseEmotion = getBaseAvatarEmotion();
     if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
     avatar.alt = `Player avatar: ${emotion}`;
 
@@ -680,6 +724,7 @@ function executeTrade() {
         alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
         return;
     }
+    const isSale = state.tradeMode === 'SELL';
     const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
     const total = qty * price;
 
@@ -708,6 +753,7 @@ function executeTrade() {
 
     closeTradeModal();
     updateUI();
+    if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
 }
 
 function openTravelModal() {
@@ -797,6 +843,7 @@ function finishPoliceEncounter() {
         endGame(true);
     } else {
         updateUI();
+        if (isLowHealth()) triggerAvatarReaction('worried');
     }
 }
 
@@ -927,8 +974,10 @@ function payLoanShark() {
     }
     state.cash -= payment;
     state.debt -= payment;
+    const clearedDebt = state.debt <= 0;
     updateUI();
     openLoanSharkModal();
+    if (clearedDebt) triggerAvatarReaction('happy');
 }
 
 function borrowLoanShark() {
@@ -1091,6 +1140,7 @@ function finishFactionEncounter() {
         endGame(true, 'faction');
     } else {
         updateUI();
+        if (isLowHealth()) triggerAvatarReaction('worried');
     }
 }
 
@@ -2049,6 +2099,7 @@ function enterMiami() {
     initGame();
 }
 
+preloadAvatarEmotions();
 initSplashMusic();
 initIntroKeyAudio();
 startBootSequence();
