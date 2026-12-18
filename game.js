@@ -12,6 +12,11 @@ const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
 const LOAN_AMOUNT = 2000;
+const BASE_LOAN_LIMIT = 25000;
+const LOAN_LIMIT_FIRST_THRESHOLD = 100000;
+const LOAN_LIMIT_MILLION_THRESHOLD = 1000000;
+const LOAN_LIMIT_STEP = 2000000;
+const LOAN_LIMIT_MULTIPLIER = 4;
 const DAILY_DEBT_RATE = 0.10;
 const DAILY_BANK_RATE = 0.05;
 const BRIBE_COST = 1500;
@@ -104,6 +109,7 @@ const state = {
     location: START_LOCATION,
     cash: START_CASH,
     debt: START_DEBT,
+    loanLimit: BASE_LOAN_LIMIT,
     bank: 0,
     health: BASE_MAX_HEALTH,
     maxHealth: BASE_MAX_HEALTH,
@@ -363,6 +369,7 @@ function getSaveSnapshot() {
         location: state.location,
         cash: state.cash,
         debt: state.debt,
+        loanLimit: state.loanLimit,
         bank: state.bank,
         health: state.health,
         maxHealth: state.maxHealth,
@@ -478,6 +485,9 @@ function parseSavedGame(raw) {
     }
     const respect = isLegacySave ? 0 : data.respect;
     if (!Number.isInteger(respect) || respect < 0) return null;
+    const savedLoanLimit = typeof data.loanLimit === 'number' && Number.isFinite(data.loanLimit) && data.loanLimit >= BASE_LOAN_LIMIT
+        ? data.loanLimit
+        : getLoanLimitForAssets(data.cash + data.bank);
     if (!isLegacySave && (!data.costBasis || typeof data.costBasis !== 'object' || Array.isArray(data.costBasis))) return null;
     const costBasis = {};
     for (const drug of getAllDrugs()) {
@@ -496,6 +506,7 @@ function parseSavedGame(raw) {
         location: data.location,
         cash: data.cash,
         debt: data.debt,
+        loanLimit: savedLoanLimit,
         bank: data.bank,
         health: data.health,
         maxHealth: data.maxHealth,
@@ -528,6 +539,7 @@ function resumeSavedGame() {
     state.location = saved.location;
     state.cash = saved.cash;
     state.debt = saved.debt;
+    state.loanLimit = saved.loanLimit;
     state.bank = saved.bank;
     state.health = saved.health;
     state.maxHealth = saved.maxHealth;
@@ -564,6 +576,7 @@ function initGame() {
     state.location = START_LOCATION;
     state.cash = START_CASH;
     state.debt = START_DEBT;
+    state.loanLimit = BASE_LOAN_LIMIT;
     state.bank = 0;
     state.health = BASE_MAX_HEALTH;
     state.maxHealth = BASE_MAX_HEALTH;
@@ -709,6 +722,7 @@ function updatePlayerAvatar() {
 }
 
 function updateUI() {
+    updateLoanLimit();
     state.prices = { ...(state.locationPrices[state.location] || {}) };
     const localFaction = getFactionForLocation(state.location);
     if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
@@ -1285,6 +1299,30 @@ function closeLoanSharkModal() {
     highlightNav('market');
 }
 
+function getLoanLimitForAssets(assets) {
+    let limit = BASE_LOAN_LIMIT;
+    if (assets > LOAN_LIMIT_FIRST_THRESHOLD) limit *= LOAN_LIMIT_MULTIPLIER;
+    if (assets >= LOAN_LIMIT_MILLION_THRESHOLD) {
+        const steps = 1 + Math.floor((assets - LOAN_LIMIT_MILLION_THRESHOLD) / LOAN_LIMIT_STEP);
+        limit *= Math.pow(LOAN_LIMIT_MULTIPLIER, steps);
+    }
+    return limit;
+}
+
+function updateLoanLimit() {
+    const limit = getLoanLimitForAssets(state.cash + state.bank);
+    if (limit > state.loanLimit) state.loanLimit = limit;
+    return state.loanLimit;
+}
+
+function getLoanRoom() {
+    return Math.max(0, updateLoanLimit() - state.debt);
+}
+
+function getBorrowAmount() {
+    return Math.min(LOAN_AMOUNT, getLoanRoom());
+}
+
 function renderSharkState() {
     const payBtn = document.getElementById('pay-shark-btn');
     const payLabel = document.getElementById('pay-shark-label');
@@ -1302,6 +1340,24 @@ function renderSharkState() {
     } else {
         payLabel.textContent = `PAY ${formatMoney(state.cash)}`;
         payBtn.disabled = false;
+    }
+
+    const limit = updateLoanLimit();
+    const room = Math.max(0, limit - state.debt);
+    const limitEl = document.getElementById('shark-limit-display');
+    const availableEl = document.getElementById('shark-available-display');
+    const borrowBtn = document.getElementById('borrow-shark-btn');
+    const borrowLabel = document.getElementById('borrow-shark-label');
+    if (limitEl) limitEl.textContent = formatMoney(limit);
+    if (availableEl) availableEl.textContent = formatMoney(room);
+    if (borrowBtn && borrowLabel) {
+        if (room <= 0) {
+            borrowLabel.textContent = 'LOAN MAXED';
+            borrowBtn.disabled = true;
+        } else {
+            borrowLabel.textContent = `BORROW ${formatMoney(Math.min(LOAN_AMOUNT, room))}`;
+            borrowBtn.disabled = false;
+        }
     }
 }
 
@@ -1325,8 +1381,10 @@ function payLoanShark() {
 }
 
 function borrowLoanShark() {
-    state.cash += LOAN_AMOUNT;
-    state.debt += LOAN_AMOUNT;
+    const amount = getBorrowAmount();
+    if (amount <= 0) return;
+    state.cash += amount;
+    state.debt += amount;
     updateUI();
     openLoanSharkModal();
     saveGame();
