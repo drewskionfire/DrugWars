@@ -641,6 +641,59 @@
             </button>
         </div>
 
+        <!-- First-Run How to Play Panel -->
+        <div id="howto-modal" class="hidden absolute inset-0 bg-[#060913]/[0.98] z-[55] flex flex-col justify-center items-center p-3" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+            <div id="howto-panel" class="w-full max-h-full card-3d rounded-2xl p-3 flex flex-col gap-2.5">
+                <div class="flex items-start justify-between gap-3 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-accentYellow flex items-center justify-center shadow-inner shrink-0">
+                            <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-map"></use></svg>
+                        </div>
+                        <div>
+                            <h2 id="howto-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">HOW TO PLAY</h2>
+                            <p class="text-[10px] text-slate-400">Your first day on the streets of Florida.</p>
+                        </div>
+                    </div>
+                    <button id="howto-close-btn" type="button" onclick="dismissHowToPlay()" aria-label="Close How to Play" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white shrink-0">
+                        <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                    </button>
+                </div>
+
+                <div id="howto-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentYellow">30-Day Goal</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days and finish with the highest score: cash + bank - debt. Buy low, travel to sell high. Each trip uses 1 day.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Debt</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt to the loan shark. Debt grows 10% each day. Pay it down from the DEBT tile or the SHARK tab.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Respect Ranks</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Sell goods for profit or win fights to earn respect. Each rank unlocks a perk:</p>
+                        <ul class="text-[11px] text-slate-300 mt-1.5 space-y-0.5 leading-snug">
+                            <li><span class="font-bold text-slate-100">SMALL TIME (25):</span> +5% chance to win fights.</li>
+                            <li><span class="font-bold text-slate-100">HUSTLER (75):</span> bribes cost 15% less.</li>
+                            <li><span class="font-bold text-slate-100">CONNECT (150):</span> +10% chance to run.</li>
+                            <li><span class="font-bold text-slate-100">HEAVY HITTER (300):</span> guns cost 20% less.</li>
+                            <li><span class="font-bold text-slate-100">KINGPIN (600):</span> fines are 25% lower when caught.</li>
+                        </ul>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Florida is run by the FLORIDA CARTEL. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Friendly factions cut prices and pay more. Hostile factions lock their exclusive drug and attack you.</p>
+                    </section>
+                </div>
+
+                <button id="howto-start-btn" type="button" onclick="dismissHowToPlay()" class="btn-3d btn-3d-amber w-full shrink-0 py-3 text-slate-950 font-black rounded-2xl text-sm tracking-wider uppercase">
+                    Start Playing
+                </button>
+            </div>
+        </div>
+
         <!-- Touch Navigation Bottom Bar -->
         <div id="bottom-nav" class="shrink-0 bg-[#0b101c]/45 backdrop-blur-md border-t border-slate-700/60 py-2 px-2.5 flex justify-around items-center gap-1.5 z-40">
             <button onclick="setActiveTab('market')" id="nav-market" class="btn-3d btn-3d-slate flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-accentCyan">

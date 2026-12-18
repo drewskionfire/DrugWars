@@ -45,6 +45,7 @@ const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const SAVE_STORAGE_KEY = 'drugWarsSave';
+const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const SAVE_VERSION = 2;
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
@@ -371,6 +372,42 @@ function clearSavedGame() {
     } catch {}
 }
 
+function hasSeenHowToPlay() {
+    try {
+        return localStorage.getItem(HOW_TO_SEEN_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function markHowToPlaySeen() {
+    try {
+        localStorage.setItem(HOW_TO_SEEN_STORAGE_KEY, '1');
+    } catch {}
+}
+
+function openHowToPlay() {
+    const modal = document.getElementById('howto-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    const scrollArea = document.getElementById('howto-scroll');
+    if (scrollArea) scrollArea.scrollTop = 0;
+    const startButton = document.getElementById('howto-start-btn');
+    if (startButton) startButton.focus({ preventScroll: true });
+}
+
+function dismissHowToPlay() {
+    const modal = document.getElementById('howto-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    markHowToPlaySeen();
+}
+
+function maybeShowFirstRunHowTo() {
+    if (hasSeenHowToPlay()) return;
+    openHowToPlay();
+}
+
 function parseSavedGame(raw) {
     if (!raw) return null;
     let data;
@@ -523,6 +560,7 @@ function initGame() {
     updateUI();
     updateDeviceTime();
     saveGame();
+    maybeShowFirstRunHowTo();
 }
 
 function generatePrices() {

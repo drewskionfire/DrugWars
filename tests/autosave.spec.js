@@ -19,6 +19,7 @@ test.beforeEach(async ({ page }) => {
     Math.random = () => 0.99;
     try {
       sessionStorage.setItem('drugWarsBootSkipped', '1');
+      localStorage.setItem('drugWarsHowToSeen', '1');
     } catch {}
   });
 });
