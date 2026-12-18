@@ -73,8 +73,9 @@ test('auto-saves a trade and travel, then resumes the run after reload', async (
   expect(before.location).toBe('FT. LAUDERDALE');
   expect(before.inventory.ludes).toBeGreaterThan(0);
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.version).toBe(1);
+  expect(saved.version).toBe(2);
   expect(saved.day).toBe(2);
+  expect(saved.respect).toBe(0);
 
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -100,6 +101,26 @@ test('restart starts a fresh run and replaces the old save', async ({ page }) =>
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
   await expect(page.locator('#stat-cash')).toHaveText('$2,000');
+});
+
+test('a version 1 save still loads, with respect starting at zero', async ({ page }) => {
+  await page.goto('/');
+  await buyLudes(page);
+  const legacy = await page.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.version = 1;
+    delete saved.respect;
+    delete saved.costBasis;
+    localStorage.setItem(key, JSON.stringify(saved));
+    return saved;
+  }, SAVE_KEY);
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#stat-rank')).toHaveText('NOBODY');
+  await expect(page.locator('#stat-respect')).toHaveText('0 / 25');
+  const restored = await readState(page);
+  expect(restored.inventory.ludes).toBe(legacy.inventory.ludes);
 });
 
 test('a broken save falls back to a new run, and a finished run clears the save', async ({ page }) => {

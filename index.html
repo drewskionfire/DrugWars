@@ -36,6 +36,7 @@
         <symbol id="i-arrow-up-from-line" viewBox="0 0 24 24"><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></symbol>
         <symbol id="i-dollar-sign" viewBox="0 0 24 24"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
     </svg>
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
@@ -147,6 +148,21 @@
                     <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-shield"></use></svg>
                     <span id="stat-weapon" class="font-bold text-slate-300 truncate">No Weapon</span>
                 </div>
+            </div>
+
+            <!-- Respect / Rank Row -->
+            <div class="card-3d p-2 rounded-xl">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-slate-400 flex items-center gap-1">
+                        <svg class="icon w-3.5 h-3.5 text-accentYellow" aria-hidden="true"><use href="#i-star"></use></svg>
+                        Rank: <span id="stat-rank" class="text-accentYellow">NOBODY</span>
+                    </span>
+                    <span id="stat-respect" class="text-cyan-300">0 / 25</span>
+                </div>
+                <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                    <div id="respect-progress-bar" class="bg-gradient-to-r from-cyan-500 to-accentCyan h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p id="rank-perk" class="text-[9px] text-slate-400 mt-1 truncate">No perk yet. Sell goods for profit or win fights to earn respect.</p>
             </div>
         </div>
 
@@ -416,7 +432,7 @@
                     <div>
                         <h4 class="font-bold text-slate-200 text-sm">.38 Special Revolver</h4>
                         <p class="text-xs text-slate-400">Light defense against muggers</p>
-                        <p class="text-xs text-amber-400 font-bold mt-1">$800</p>
+                        <p id="weapon-price-38" class="text-xs text-amber-400 font-bold mt-1">$800</p>
                     </div>
                     <button id="weapon-btn-38" onclick="buyWeapon('.38 Special')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
                 </div>
@@ -425,7 +441,7 @@
                     <div>
                         <h4 class="font-bold text-slate-200 text-sm">9mm Handgun</h4>
                         <p class="text-xs text-slate-400">Reliable firepower</p>
-                        <p class="text-xs text-amber-400 font-bold mt-1">$2,200</p>
+                        <p id="weapon-price-9mm" class="text-xs text-amber-400 font-bold mt-1">$2,200</p>
                     </div>
                     <button id="weapon-btn-9mm" onclick="buyWeapon('9mm Pistol')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
                 </div>
@@ -434,7 +450,7 @@
                     <div>
                         <h4 class="font-bold text-slate-200 text-sm">Shotgun</h4>
                         <p class="text-xs text-slate-400">High defense in combat encounters</p>
-                        <p class="text-xs text-amber-400 font-bold mt-1">$4,500</p>
+                        <p id="weapon-price-shotgun" class="text-xs text-amber-400 font-bold mt-1">$4,500</p>
                     </div>
                     <button id="weapon-btn-shotgun" onclick="buyWeapon('Shotgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
                 </div>
@@ -606,6 +622,10 @@
                 <div class="flex justify-between border-b border-slate-800 pb-2">
                     <span class="text-slate-400 text-xs">Unpaid Debt:</span>
                     <span id="end-debt" class="font-bold text-rose-400 text-sm">$0</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-xs">Street Respect:</span>
+                    <span id="end-respect" class="font-bold text-accentCyan text-sm">NOBODY • 0 respect</span>
                 </div>
                 <div class="flex justify-between pt-1">
                     <span class="text-slate-200 font-bold text-sm">TOTAL SCORE:</span>
