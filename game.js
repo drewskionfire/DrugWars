@@ -45,8 +45,9 @@ const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 
+const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
 const AVATAR_EMOTIONS = {
-    neutral: './assets/avatar-neutral.png',
+    neutral: initialAvatarSrc,
     happy: './assets/avatar-happy.svg',
     worried: './assets/avatar-worried.svg',
     angry: './assets/avatar-angry.svg'
