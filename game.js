@@ -52,7 +52,8 @@ const AVATAR_EMOTIONS = {
     worried: './assets/avatar-worried-128.png',
     angry: './assets/avatar-sad-128.png',
     dead: './assets/avatar-dead-128.png',
-    stoned: './assets/avatar-stoned-128.png'
+    stoned: './assets/avatar-stoned-128.png',
+    sick: './assets/avatar-sick-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
@@ -844,13 +845,14 @@ function triggerPoliceRaid() {
     document.getElementById('police-modal').classList.remove('hidden');
 }
 
-function finishPoliceEncounter() {
+function finishPoliceEncounter(tookDamage = false) {
     document.getElementById('police-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true);
     } else {
         updateUI();
         if (isLowHealth()) triggerAvatarReaction('worried');
+        else if (tookDamage) triggerAvatarReaction('sick');
     }
 }
 
@@ -867,6 +869,8 @@ function policeAction(choice) {
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
             alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
+            finishPoliceEncounter(true);
+            return;
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
@@ -883,6 +887,8 @@ function policeAction(choice) {
             getAllDrugs().forEach(d => {
                 state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
             });
+            finishPoliceEncounter(true);
+            return;
         }
         finishPoliceEncounter();
     } else if (choice === 'bribe') {
@@ -1141,13 +1147,14 @@ function triggerFactionAttack() {
     document.getElementById('faction-attack-modal').classList.remove('hidden');
 }
 
-function finishFactionEncounter() {
+function finishFactionEncounter(tookDamage = false) {
     document.getElementById('faction-attack-modal').classList.add('hidden');
     if (state.health <= 0) {
         endGame(true, 'faction');
     } else {
         updateUI();
         if (isLowHealth()) triggerAvatarReaction('worried');
+        else if (tookDamage) triggerAvatarReaction('sick');
     }
 }
 
@@ -1165,6 +1172,8 @@ function factionAction(choice) {
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location));
             state.cash -= fine;
             alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
+            finishFactionEncounter(true);
+            return;
         }
         finishFactionEncounter();
     } else if (choice === 'fight') {
@@ -1179,6 +1188,8 @@ function factionAction(choice) {
             getAllDrugs().forEach(d => {
                 state.inventory[d.id] = Math.floor((state.inventory[d.id] ?? 0) / 2);
             });
+            finishFactionEncounter(true);
+            return;
         }
         finishFactionEncounter();
     }
