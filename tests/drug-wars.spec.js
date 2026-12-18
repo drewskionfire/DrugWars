@@ -234,6 +234,8 @@ async function readGameOver(page) {
       titleClass: title.className,
       iconUse: iconBox.querySelector('use')?.getAttribute('href'),
       iconSvgClass: iconBox.querySelector('svg')?.getAttribute('class'),
+      iconImgAlt: iconBox.querySelector('img')?.getAttribute('alt'),
+      iconImgSrc: iconBox.querySelector('img')?.getAttribute('src'),
       iconBoxClass: iconBox.className,
       cash: document.getElementById('end-cash').textContent,
       bank: document.getElementById('end-bank').textContent,
@@ -902,7 +904,8 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   expect(screen).toMatchObject({
     title: 'WASTED',
     subtitle: 'Officer Hardass got you. Game ended on Day 3',
-    iconUse: '#i-skull',
+    iconImgAlt: 'Player avatar: dead',
+    iconImgSrc: './assets/avatar-dead-128.png',
     cash: '$240',
     bank: '$2,205',
     debt: '$9,075',
@@ -911,7 +914,6 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
     playAgainText: 'PLAY AGAIN',
     playAgainVisible: true,
   });
-  expect(screen.iconSvgClass).toContain('text-rose-500');
   expect(screen.iconBoxClass).toContain('border-rose-500');
   expect(screen.titleClass).toContain('text-rose-500');
 
