@@ -44,6 +44,8 @@ const FACTION_TOUGHNESS = 2;
 const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
+const SAVE_STORAGE_KEY = 'drugWarsSave';
+const SAVE_VERSION = 1;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -273,7 +275,148 @@ function updateDeviceTime() {
     timeElement.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function getSaveSnapshot() {
+    return {
+        version: SAVE_VERSION,
+        savedAt: Date.now(),
+        day: state.day,
+        maxDays: state.maxDays,
+        location: state.location,
+        cash: state.cash,
+        debt: state.debt,
+        bank: state.bank,
+        health: state.health,
+        maxHealth: state.maxHealth,
+        hasArmor: state.hasArmor,
+        weapon: state.weapon,
+        coatMax: state.coatMax,
+        inventory: { ...state.inventory },
+        locationPrices: state.locationPrices,
+        reputation: { ...state.reputation },
+        eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
+    };
+}
+
+function saveGame() {
+    try {
+        localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getSaveSnapshot()));
+    } catch {}
+}
+
+function clearSavedGame() {
+    try {
+        localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {}
+}
+
+function parseSavedGame(raw) {
+    if (!raw) return null;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return null;
+    if (!Number.isInteger(data.day) || data.day < 1 || data.day > MAX_DAYS) return null;
+    if (!LOCATION_NAMES.includes(data.location)) return null;
+    if (![data.cash, data.debt, data.bank].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return null;
+    if (typeof data.maxHealth !== 'number' || !Number.isFinite(data.maxHealth) || data.maxHealth < BASE_MAX_HEALTH) return null;
+    if (typeof data.health !== 'number' || !Number.isFinite(data.health) || data.health <= 0 || data.health > data.maxHealth) return null;
+    if (typeof data.hasArmor !== 'boolean') return null;
+    if (!['No Weapon', ...WEAPONS.map(weapon => weapon.name)].includes(data.weapon)) return null;
+    if (typeof data.coatMax !== 'number' || !Number.isFinite(data.coatMax) || data.coatMax < START_COAT_CAPACITY || data.coatMax > MAX_COAT_CAPACITY) return null;
+    if (!data.inventory || typeof data.inventory !== 'object') return null;
+    const inventory = {};
+    for (const drug of getAllDrugs()) {
+        const amount = data.inventory[drug.id];
+        if (!Number.isInteger(amount) || amount < 0) return null;
+        inventory[drug.id] = amount;
+    }
+    if (!data.locationPrices || typeof data.locationPrices !== 'object') return null;
+    const locationPrices = {};
+    for (const loc of LOCATION_NAMES) {
+        const prices = data.locationPrices[loc];
+        if (!prices || typeof prices !== 'object') return null;
+        locationPrices[loc] = {};
+        for (const drug of DRUG_DATA) {
+            const price = prices[drug.id];
+            if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+            locationPrices[loc][drug.id] = Math.floor(price);
+        }
+    }
+    if (!data.reputation || typeof data.reputation !== 'object') return null;
+    const reputation = {};
+    for (const faction of FACTIONS) {
+        const rep = data.reputation[faction.state];
+        if (typeof rep !== 'number' || !Number.isFinite(rep) || rep < FACTION_MIN_REPUTATION || rep > FACTION_MAX_REPUTATION) return null;
+        reputation[faction.state] = Math.round(rep);
+    }
+    let currentEvent = null;
+    if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
+        if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
+        currentEvent = EVENTS[data.eventIndex];
+    }
+    return {
+        day: data.day,
+        maxDays: MAX_DAYS,
+        location: data.location,
+        cash: data.cash,
+        debt: data.debt,
+        bank: data.bank,
+        health: data.health,
+        maxHealth: data.maxHealth,
+        hasArmor: data.hasArmor,
+        weapon: data.weapon,
+        coatMax: data.coatMax,
+        inventory,
+        locationPrices,
+        reputation,
+        currentEvent
+    };
+}
+
+function resumeSavedGame() {
+    let raw = null;
+    try {
+        raw = localStorage.getItem(SAVE_STORAGE_KEY);
+    } catch {
+        return false;
+    }
+    const saved = parseSavedGame(raw);
+    if (!saved) return false;
+
+    hideAllPopups();
+    highlightNav('market');
+    state.day = saved.day;
+    state.maxDays = saved.maxDays;
+    state.location = saved.location;
+    state.cash = saved.cash;
+    state.debt = saved.debt;
+    state.bank = saved.bank;
+    state.health = saved.health;
+    state.maxHealth = saved.maxHealth;
+    state.hasArmor = saved.hasArmor;
+    state.weapon = saved.weapon;
+    state.coatMax = saved.coatMax;
+    state.inventory = saved.inventory;
+    state.locationPrices = saved.locationPrices;
+    state.reputation = saved.reputation;
+    state.currentEvent = saved.currentEvent;
+    state.prices = {};
+    state.activeTradeDrug = null;
+    state.tradeMode = 'BUY';
+    state.tradeQty = 0;
+    state.maxTrade = 0;
+
+    updateUI();
+    updateTicker(`Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`);
+    updateDeviceTime();
+    return true;
+}
+
 function initGame() {
+    clearSavedGame();
     hideAllPopups();
     highlightNav('market');
 
@@ -301,6 +444,7 @@ function initGame() {
     generatePrices();
     updateUI();
     updateDeviceTime();
+    saveGame();
 }
 
 function generatePrices() {
@@ -326,6 +470,10 @@ function generatePrices() {
         state.currentEvent = chosenEvent;
     }
 
+    updateTicker();
+}
+
+function updateTicker(message = null) {
     const ticker = document.getElementById('event-ticker');
     const tickerText = document.getElementById('ticker-text');
     if (!ticker || !tickerText) return;
@@ -338,7 +486,7 @@ function generatePrices() {
         tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(state.currentEvent.text));
     } else {
         ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
-        tickerText.textContent = `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+        tickerText.textContent = message || `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
     }
 }
 
@@ -678,6 +826,7 @@ function executeTrade() {
 
     closeTradeModal();
     updateUI();
+    saveGame();
 }
 
 function openTravelModal() {
@@ -739,7 +888,10 @@ function travelTo(loc) {
     updateUI();
 
     const factionStatus = getFactionStatusForLocation(state.location);
-    if (factionStatus === FACTION_STATUS.FRIENDLY) return;
+    if (factionStatus === FACTION_STATUS.FRIENDLY) {
+        saveGame();
+        return;
+    }
     if (factionStatus === FACTION_STATUS.HOSTILE) {
         triggerFactionAttack();
         return;
@@ -747,7 +899,9 @@ function travelTo(loc) {
 
     if (Math.random() < getPoliceRaidChance(state.location)) {
         triggerPoliceRaid();
+        return;
     }
+    saveGame();
 }
 
 function triggerPoliceRaid() {
@@ -767,6 +921,7 @@ function finishPoliceEncounter() {
         endGame(true);
     } else {
         updateUI();
+        saveGame();
     }
 }
 
@@ -849,6 +1004,7 @@ function bankTransaction(type) {
     }
     updateUI();
     openBankModal();
+    saveGame();
 }
 
 function openLoanSharkModal() {
@@ -899,6 +1055,7 @@ function payLoanShark() {
     state.debt -= payment;
     updateUI();
     openLoanSharkModal();
+    saveGame();
 }
 
 function borrowLoanShark() {
@@ -906,6 +1063,7 @@ function borrowLoanShark() {
     state.debt += LOAN_AMOUNT;
     updateUI();
     openLoanSharkModal();
+    saveGame();
 }
 
 function openGunShopModal() {
@@ -977,6 +1135,7 @@ function buyWeapon(name) {
     alert(`Purchased ${weapon.label}! Defensive combat capabilities increased.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function buyArmor() {
@@ -995,6 +1154,7 @@ function buyArmor() {
     alert(`Body Armor equipped! Max health is now ${state.maxHealth}.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function buyCoatUpgrade() {
@@ -1011,6 +1171,7 @@ function buyCoatUpgrade() {
     alert(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`);
     closeGunShopModal();
     updateUI();
+    saveGame();
 }
 
 function hideAllPopups() {
@@ -1061,6 +1222,7 @@ function finishFactionEncounter() {
         endGame(true, 'faction');
     } else {
         updateUI();
+        saveGame();
     }
 }
 
@@ -1205,6 +1367,7 @@ function payFactionTribute() {
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
     updateUI();
     openFactionModal();
+    saveGame();
 }
 
 function defyFaction() {
@@ -1220,10 +1383,12 @@ function defyFaction() {
     } else {
         updateUI();
         openFactionModal();
+        saveGame();
     }
 }
 
 function endGame(died = false, deathCause = 'police') {
+    clearSavedGame();
     hideAllPopups();
     const modal = document.getElementById('gameover-modal');
     modal.classList.remove('hidden');
@@ -2017,7 +2182,7 @@ function enterMiami() {
     }
     stopSplashVideo();
     document.getElementById('boot-screen')?.classList.add('hidden');
-    initGame();
+    if (!resumeSavedGame()) initGame();
 }
 
 initSplashMusic();
