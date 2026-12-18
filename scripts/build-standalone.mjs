@@ -57,6 +57,7 @@ const avatarHappyDataUrl = `data:image/png;base64,${readBase64('assets/avatar-ha
 const avatarWorriedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-worried-128.png')}`;
 const avatarAngryDataUrl = `data:image/png;base64,${readBase64('assets/avatar-sad-128.png')}`;
 const avatarDeadDataUrl = `data:image/png;base64,${readBase64('assets/avatar-dead-128.png')}`;
+const avatarStonedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-stoned-128.png')}`;
 html = replaceOnce(
     html,
     'src="./assets/avatar-neutral-128.png"',
@@ -87,6 +88,12 @@ js = replaceOnce(
     `'${avatarDeadDataUrl}'`,
     'dead avatar in game.js'
 );
+js = replaceOnce(
+    js,
+    "'./assets/avatar-stoned-128.png'",
+    `'${avatarStonedDataUrl}'`,
+    'stoned avatar in game.js'
+);
 
 const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
 html = replaceOnce(
@@ -116,7 +123,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-sad-128.png', './assets/avatar-dead-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-sad-128.png', './assets/avatar-dead-128.png', './assets/avatar-stoned-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

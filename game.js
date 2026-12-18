@@ -51,7 +51,8 @@ const AVATAR_EMOTIONS = {
     happy: './assets/avatar-happy-128.png',
     worried: './assets/avatar-worried-128.png',
     angry: './assets/avatar-sad-128.png',
-    dead: './assets/avatar-dead-128.png'
+    dead: './assets/avatar-dead-128.png',
+    stoned: './assets/avatar-stoned-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
@@ -759,6 +760,7 @@ function executeTrade() {
     closeTradeModal();
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
+    if (!isSale) triggerAvatarReaction('stoned');
 }
 
 function openTravelModal() {
