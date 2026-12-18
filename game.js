@@ -48,7 +48,7 @@ const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
 const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
-    happy: './assets/avatar-happy.svg',
+    happy: './assets/avatar-happy-128.png',
     worried: './assets/avatar-worried.svg',
     angry: './assets/avatar-angry.svg'
 };
