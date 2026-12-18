@@ -37,6 +37,7 @@
         <symbol id="i-dollar-sign" viewBox="0 0 24 24"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
         <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
     </svg>
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
@@ -202,6 +203,13 @@
                     <span id="faction-panel-name" class="truncate">FLORIDA CARTEL</span>
                 </span>
                 <span id="faction-panel-status" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">NEUTRAL</span>
+            </button>
+            <button id="trap-house-btn" onclick="openTrapHouseModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
+                <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="icon w-[18px] h-[18px] text-emerald-300 shrink-0" aria-hidden="true"><use href="#i-home"></use></svg>
+                    <span class="truncate">TRAP HOUSE</span>
+                </span>
+                <span id="trap-house-level-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">LV 1</span>
             </button>
         </div>
 
@@ -601,6 +609,116 @@
                 <button id="faction-fight-btn" onclick="factionAction('fight')" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider uppercase">
                     FIGHT BACK (2X TOUGHER)
                 </button>
+            </div>
+        </div>
+
+        <!-- Trap House Player Overview Modal -->
+        <div id="trap-house-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col p-4">
+            <div class="flex justify-between items-center pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center shadow-inner">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-home"></use></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-100 tracking-wide uppercase">TRAP HOUSE</h3>
+                        <p id="trap-house-subtitle" class="text-[10px] text-slate-400">MIAMI • DAY 1 / 30</p>
+                    </div>
+                </div>
+                <button onclick="closeTrapHouseModal()" aria-label="Close Trap House" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
+                <div class="card-3d rounded-xl p-3.5 flex items-center gap-3.5">
+                    <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none">
+                        <span id="trap-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                        <img id="trap-avatar" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase">Status</p>
+                        <p id="trap-status" class="text-sm font-extrabold text-slate-100">NEUTRAL</p>
+                        <p id="trap-level" class="text-[11px] font-bold text-emerald-300 mt-1">LEVEL 1 • NOBODY</p>
+                        <p id="trap-location" class="text-[10px] text-slate-400 mt-0.5">MIAMI</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-emerald-400 font-bold uppercase">Cash Total</p>
+                        <p id="trap-cash" class="text-sm font-extrabold text-emerald-300 mt-0.5">$2,000</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-cyan-400 font-bold uppercase">Bank Savings</p>
+                        <p id="trap-bank" class="text-sm font-extrabold text-cyan-300 mt-0.5">$0</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-rose-400 font-bold uppercase">Debt</p>
+                        <p id="trap-debt" class="text-sm font-extrabold text-rose-300 mt-0.5">$5,500</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-amber-400 font-bold uppercase">Days Left</p>
+                        <p id="trap-days-left" class="text-sm font-extrabold text-amber-300 mt-0.5">30</p>
+                    </div>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-2">Loadout</p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <p class="text-[10px] text-slate-400">Weapon</p>
+                            <p id="trap-weapon" class="font-bold text-slate-100">No Weapon</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Armor</p>
+                            <p id="trap-armor" class="font-bold text-slate-100">None</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-2">Vitals &amp; Stats</p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <p class="text-[10px] text-slate-400">Health</p>
+                            <p id="trap-health" class="font-bold text-rose-300">100/100</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Coat Capacity</p>
+                            <p id="trap-coat" class="font-bold text-amber-300">0 / 100</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Day</p>
+                            <p id="trap-day" class="font-bold text-slate-100">1 / 30</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Location</p>
+                            <p id="trap-location-stat" class="font-bold text-slate-100">MIAMI</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Respect</p>
+                            <p id="trap-respect" class="font-bold text-cyan-300">0 / 25</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Net Worth</p>
+                            <p id="trap-net-worth" class="font-bold text-slate-100">-$3,500</p>
+                        </div>
+                    </div>
+                    <p id="trap-perk" class="text-[10px] text-slate-400 mt-2">No perk yet. Sell goods for profit or win fights to earn respect.</p>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <div class="flex justify-between items-center mb-2">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase">Inventory</p>
+                        <span id="trap-inventory-total" class="text-[10px] font-bold text-amber-300">0 / 100 slots</span>
+                    </div>
+                    <div id="trap-inventory" class="space-y-1.5"></div>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-2">Faction Status</p>
+                    <div id="trap-factions" class="space-y-2"></div>
+                </div>
             </div>
         </div>
 

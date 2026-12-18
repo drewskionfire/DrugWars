@@ -94,6 +94,7 @@ const MODAL_IDS = [
     'police-modal',
     'faction-modal',
     'faction-attack-modal',
+    'trap-house-modal',
     'gameover-modal'
 ];
 
@@ -734,6 +735,7 @@ function updateUI() {
     renderWeaponShopState();
     renderFactionState();
     updatePlayerAvatar();
+    renderTrapHouse();
     renderRespectState();
 }
 
@@ -1624,6 +1626,123 @@ function openFactionModal() {
 function closeFactionModal() {
     document.getElementById('faction-modal').classList.add('hidden');
     highlightNav('market');
+}
+
+function openTrapHouseModal() {
+    hideAllPopups();
+    document.getElementById('trap-house-modal').classList.remove('hidden');
+    highlightNav('market');
+    updateUI();
+}
+
+function closeTrapHouseModal() {
+    document.getElementById('trap-house-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderTrapHouse() {
+    const rankIndex = getRespectRankIndex();
+    const rank = RESPECT_RANKS[rankIndex];
+    const nextRank = RESPECT_RANKS[rankIndex + 1] || null;
+    const level = rankIndex + 1;
+    const badge = document.getElementById('trap-house-level-badge');
+    if (badge) badge.textContent = `LV ${level}`;
+
+    const modal = document.getElementById('trap-house-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+
+    const emotion = getAvatarEmotion();
+    const avatar = document.getElementById('trap-avatar');
+    if (avatar) {
+        const src = AVATAR_EMOTIONS[emotion] || AVATAR_EMOTIONS.neutral;
+        if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
+        avatar.alt = `Player avatar: ${emotion}`;
+        avatar.dataset.emotion = emotion;
+    }
+    const avatarBg = document.getElementById('trap-avatar-bg');
+    const backdrop = document.getElementById('app-backdrop-bg');
+    const backdropSrc = backdrop ? backdrop.getAttribute('src') : '';
+    if (avatarBg && backdropSrc) avatarBg.style.backgroundImage = `url("${backdropSrc}")`;
+
+    setText('trap-house-subtitle', `${state.location} • DAY ${state.day} / ${state.maxDays}`);
+    setText('trap-status', emotion.toUpperCase());
+    setText('trap-level', `LEVEL ${level} • ${rank.name}`);
+    setText('trap-location', state.location);
+    setText('trap-cash', formatMoney(state.cash));
+    setText('trap-bank', formatMoney(state.bank));
+    setText('trap-debt', formatMoney(state.debt));
+    setText('trap-days-left', String(Math.max(0, state.maxDays - state.day + 1)));
+    setText('trap-weapon', state.weapon);
+    setText('trap-armor', state.hasArmor ? 'Kevlar Body Armor' : 'None');
+    setText('trap-health', `${state.health}/${state.maxHealth}`);
+    setText('trap-coat', `${getUsedSlots()} / ${state.coatMax}`);
+    setText('trap-day', `${state.day} / ${state.maxDays}`);
+    setText('trap-location-stat', state.location);
+    setText('trap-respect', nextRank ? `${state.respect} / ${nextRank.threshold}` : `${state.respect} (MAX)`);
+    setText('trap-perk', rank.perk);
+    setText('trap-net-worth', formatMoney(state.cash + state.bank - state.debt));
+    setText('trap-inventory-total', `${getUsedSlots()} / ${state.coatMax} slots`);
+
+    const inventory = document.getElementById('trap-inventory');
+    if (inventory) {
+        inventory.replaceChildren();
+        getAllDrugs().forEach(drug => {
+            const amount = state.inventory[drug.id] ?? 0;
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${amount > 0 ? 'bg-slate-950/85 border-slate-700/80' : 'bg-slate-950/40 border-slate-800/60 opacity-60'}`;
+            const name = document.createElement('span');
+            name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
+            const icon = document.createElement('span');
+            icon.textContent = drug.icon;
+            const label = document.createElement('span');
+            label.className = 'truncate';
+            label.textContent = drug.name;
+            name.append(icon, label);
+            const count = document.createElement('span');
+            count.className = `text-xs font-extrabold ${amount > 0 ? 'text-accentCyan' : 'text-slate-500'}`;
+            count.textContent = `x${amount}`;
+            row.append(name, count);
+            inventory.appendChild(row);
+        });
+    }
+
+    const factions = document.getElementById('trap-factions');
+    if (factions) {
+        factions.replaceChildren();
+        const statusColors = {
+            [FACTION_STATUS.HOSTILE]: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+            [FACTION_STATUS.NEUTRAL]: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+            [FACTION_STATUS.FRIENDLY]: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+        };
+        FACTIONS.forEach(faction => {
+            const reputation = getFactionReputation(faction);
+            const status = getFactionStatusValue(reputation);
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 rounded-lg bg-slate-950/85 border border-slate-800/80 px-2.5 py-2';
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const stateName = document.createElement('p');
+            stateName.className = 'text-[10px] font-bold text-slate-400 uppercase';
+            stateName.textContent = STATE_NAMES[faction.state] || faction.state;
+            const factionName = document.createElement('p');
+            factionName.className = 'text-xs font-extrabold text-slate-100 truncate';
+            factionName.textContent = faction.name;
+            const rep = document.createElement('p');
+            rep.className = 'text-[10px] text-slate-400';
+            rep.textContent = `Reputation: ${reputation} / ${FACTION_MAX_REPUTATION}`;
+            info.append(stateName, factionName, rep);
+            const statusBadge = document.createElement('span');
+            statusBadge.className = `text-[9px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${statusColors[status]}`;
+            statusBadge.textContent = status.toUpperCase();
+            row.append(info, statusBadge);
+            factions.appendChild(row);
+        });
+    }
 }
 
 function payFactionTribute() {
