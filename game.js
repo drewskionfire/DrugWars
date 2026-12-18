@@ -50,7 +50,7 @@ const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
     happy: './assets/avatar-happy-128.png',
     worried: './assets/avatar-worried-128.png',
-    angry: './assets/avatar-angry.svg'
+    angry: './assets/avatar-sad-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
