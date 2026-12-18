@@ -50,13 +50,15 @@ const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
     happy: './assets/avatar-happy-128.png',
     worried: './assets/avatar-worried-128.png',
-    angry: './assets/avatar-sad-128.png'
+    angry: './assets/avatar-sad-128.png',
+    dead: './assets/avatar-dead-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const BIG_SALE_THRESHOLD = 5000;
 const LOW_HEALTH_RATIO = 0.3;
 let avatarReaction = null;
 let avatarReactionTimer = null;
+let isPlayerDead = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -288,6 +290,7 @@ function updateDeviceTime() {
 
 function initGame() {
     hideAllPopups();
+    isPlayerDead = false;
     clearAvatarReaction();
     highlightNav('market');
 
@@ -357,6 +360,7 @@ function generatePrices() {
 }
 
 function getBaseAvatarEmotion() {
+    if (isPlayerDead) return 'dead';
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
     return 'neutral';
@@ -375,7 +379,7 @@ function clearAvatarReaction() {
 }
 
 function triggerAvatarReaction(emotion, duration = AVATAR_REACTION_MS) {
-    if (!AVATAR_EMOTIONS[emotion]) return;
+    if (isPlayerDead || !AVATAR_EMOTIONS[emotion]) return;
     if (avatarReactionTimer !== null) clearTimeout(avatarReactionTimer);
     avatarReaction = emotion;
     updatePlayerAvatar();
@@ -1306,6 +1310,11 @@ function defyFaction() {
 
 function endGame(died = false, deathCause = 'police') {
     hideAllPopups();
+    if (died) {
+        isPlayerDead = true;
+        clearAvatarReaction();
+        updatePlayerAvatar();
+    }
     const modal = document.getElementById('gameover-modal');
     modal.classList.remove('hidden');
 
@@ -1319,8 +1328,12 @@ function endGame(died = false, deathCause = 'police') {
     const totalScore = finalCash + finalBank - finalDebt;
 
     if (died) {
-        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-rose-500" aria-hidden="true"><use href="#i-skull"></use></svg>';
-        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5";
+        const deadAvatar = document.createElement('img');
+        deadAvatar.src = AVATAR_EMOTIONS.dead;
+        deadAvatar.alt = 'Player avatar: dead';
+        deadAvatar.className = 'w-full h-full object-contain rounded-full';
+        iconBox.replaceChildren(deadAvatar);
+        iconBox.className = "w-20 h-20 bg-rose-500/10 border border-rose-500 rounded-full flex items-center justify-center mb-5 overflow-hidden";
         title.textContent = "WASTED";
         title.className = "text-2xl font-black text-rose-500 tracking-wider";
         const faction = getFactionForLocation(state.location);
