@@ -62,23 +62,27 @@
             </div>
         </div>
 
+        <!-- Scrollable Main Screen Content -->
+        <div id="main-play-space" class="flex-1 min-h-0 overflow-y-auto custom-scroll flex flex-col bg-transparent">
+
         <!-- App Header -->
-        <div id="app-header" class="shrink-0 px-4 py-3 bg-[#0c1220]/60 backdrop-blur-md border-b border-slate-700/60 flex justify-between items-center gap-2">
-            <div class="min-w-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <h1 class="header-title game-title" aria-label="Drug Wars: Miami 1986">
-                        <span class="game-title-outline" aria-hidden="true">Drug Wars: Miami 1986</span>
-                        <span class="game-title-fill" aria-hidden="true">Drug Wars: Miami 1986</span>
-                    </h1>
-                    <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-md border border-slate-700 font-bold shrink-0">v3.5.2</span>
-                </div>
-                <p id="header-faction-status" class="text-[10px] text-slate-300 uppercase tracking-widest font-semibold mt-1 whitespace-nowrap">
+        <div id="app-header" class="shrink-0 px-4 py-3 bg-[#0c1220]/60 backdrop-blur-md border-b border-slate-700/60 flex items-center gap-2">
+            <div class="min-w-0 min-h-8">
+                <h1 class="header-title game-title" aria-label="Drug Wars: Miami 1986">
+                    <span class="game-title-outline" aria-hidden="true">Drug Wars: Miami 1986</span>
+                    <span class="game-title-fill" aria-hidden="true">Drug Wars: Miami 1986</span>
+                </h1>
+                <p id="header-faction-status" class="text-[9px] text-slate-300 uppercase tracking-[0.08em] font-semibold mt-1 whitespace-nowrap">
                     <span id="header-faction-name">FLORIDA CARTEL</span>
                     <span class="text-slate-500">•</span>
                     <span id="header-faction-status-value" class="text-amber-300">NEUTRAL</span>
                 </p>
             </div>
-            <button onclick="initGame()" aria-label="Restart Game" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-200 hover:text-white">
+            <span class="avatar-frame w-8 h-8 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none mx-auto">
+                <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                <img id="player-avatar" src="./assets/avatar-neutral.png" data-emotion="neutral" width="32" height="32" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+            </span>
+            <button onclick="initGame()" aria-label="Restart Game" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-200 hover:text-white shrink-0">
                 <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
             </button>
         </div>
@@ -180,31 +184,29 @@
             </div>
         </div>
 
-        <!-- Main Dashboard Street Market & Price Comparison Launchers -->
-        <div id="main-play-space" class="flex-1 min-h-0 overflow-y-auto custom-scroll px-3 flex flex-col bg-transparent">
-            <div class="my-auto w-full flex flex-col gap-2.5">
-                <div id="main-launchers" class="sticky top-0 z-10 flex flex-col gap-2.5">
-                    <button onclick="openStreetMarketModal()" class="btn-3d btn-3d-amber shrink-0 w-full py-4 px-6 rounded-2xl text-slate-950 font-black text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer">
-                        <svg class="icon w-6 h-6 stroke-[2.5]" aria-hidden="true"><use href="#i-store"></use></svg>
-                        <span>Street Market</span>
-                    </button>
-                    <button onclick="openPriceComparisonModal()" class="btn-3d btn-3d-cyan-soft backdrop-blur-sm shrink-0 w-full py-3.5 px-5 rounded-2xl text-cyan-100 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
-                        <svg class="icon w-[18px] h-[18px] text-accentCyan" aria-hidden="true"><use href="#i-bar-chart-2"></use></svg>
-                        <span>Compare Florida Prices</span>
-                    </button>
-                </div>
-                <button id="faction-panel-btn" onclick="openFactionModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg class="icon w-[18px] h-[18px] text-amber-300 shrink-0" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
-                        <span id="faction-panel-name" class="truncate">FLORIDA CARTEL</span>
-                    </span>
-                    <span id="faction-panel-status" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">NEUTRAL</span>
-                </button>
-            </div>
+        </div>
+
+        <!-- Pinned Main Menu Buttons -->
+        <div id="main-launchers" class="shrink-0 px-3 py-2.5 flex flex-col gap-2.5 bg-transparent">
+            <button onclick="openStreetMarketModal()" class="btn-3d btn-3d-amber shrink-0 w-full py-4 px-6 rounded-2xl text-slate-950 font-black text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                <svg class="icon w-6 h-6 stroke-[2.5]" aria-hidden="true"><use href="#i-store"></use></svg>
+                <span>Street Market</span>
+            </button>
+            <button onclick="openPriceComparisonModal()" class="btn-3d btn-3d-cyan-soft backdrop-blur-sm shrink-0 w-full py-3.5 px-5 rounded-2xl text-cyan-100 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
+                <svg class="icon w-[18px] h-[18px] text-accentCyan" aria-hidden="true"><use href="#i-bar-chart-2"></use></svg>
+                <span>Compare Florida Prices</span>
+            </button>
+            <button id="faction-panel-btn" onclick="openFactionModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
+                <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="icon w-[18px] h-[18px] text-amber-300 shrink-0" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                    <span id="faction-panel-name" class="truncate">FLORIDA CARTEL</span>
+                </span>
+                <span id="faction-panel-status" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">NEUTRAL</span>
+            </button>
         </div>
 
         <!-- Pop-Up Modal: Drug Price Comparison Across All Locations -->
-        <div id="price-compare-modal" class="hidden absolute inset-0 bg-[#060913] z-40 flex flex-col p-4 pb-20">
+        <div id="price-compare-modal" class="hidden absolute inset-0 bg-[#060913] z-40 flex flex-col p-4">
             <div class="flex justify-between items-center pb-3 mb-2 border-b border-slate-800">
                 <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-accentCyan flex items-center justify-center shadow-inner">
@@ -239,7 +241,7 @@
         </div>
 
         <!-- Pop-Up Scrollable Street Market Modal -->
-        <div id="street-market-modal" class="hidden absolute inset-0 bg-[#060913] z-40 flex flex-col p-4 pb-20">
+        <div id="street-market-modal" class="hidden absolute inset-0 bg-[#060913] z-40 flex flex-col p-4">
             <div class="flex justify-between items-center pb-3 mb-2 border-b border-slate-800">
                 <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-accentYellow flex items-center justify-center shadow-inner">
@@ -716,11 +718,7 @@
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
-                <button id="start-boot-btn" type="button" onclick="startBootIntroWithSound()" class="relative z-20 flex flex-col items-center gap-2 rounded-2xl border border-emerald-300/40 bg-black/60 px-6 py-4 font-mono text-center text-[#d9ffe4] shadow-[0_0_24px_rgba(52,211,153,0.25)] backdrop-blur-sm transition-transform active:scale-95">
-                    <span class="text-sm sm:text-base font-bold uppercase tracking-[0.2em]">Tap to start</span>
-                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Sound on</span>
-                </button>
-                <div id="intro-credits" class="intro-fade relative z-10 hidden w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
+                <div id="intro-credits" class="intro-fade relative z-10 w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
                     <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
                     <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>
                 </div>

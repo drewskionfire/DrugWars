@@ -43,13 +43,10 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(introStyle.fontFamily.toLowerCase()).toMatch(/mono|courier|consolas|menlo/);
   expect(introStyle.textAlign).toBe('center');
 
-  // The intro waits for a tap so audio is allowed to start.
-  const startButton = page.locator('#start-boot-btn');
-  await expect(startButton).toBeVisible();
-  await expect(startButton).toContainText('Tap to start');
-  await startButton.click();
-  await expect(startButton).toBeHidden();
-  await expect.poll(() => page.evaluate(() => introKeyAudio && introKeyAudio.state), { timeout: 2000 }).toBe('running');
+  // The intro starts typing on its own, with no tap gate.
+  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
+  await expect(page.locator('#intro-credits')).toBeVisible();
+  await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
 
   // "Produced by" types out, pauses, and fades.
   await expect(page.locator('#intro-text-1')).toHaveText('Produced by', { timeout: 4000 });
@@ -280,8 +277,6 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   const skipButton = page.locator('#skip-boot-btn');
   await expect(skipButton).toBeVisible();
   await expect(skipButton).toContainText('Skip intro');
-  await expect(page.locator('#start-boot-btn')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
 
   // The control stays available on the loading screen and skips straight into the game.
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
@@ -332,7 +327,6 @@ test('Enter Miami 1986 waits for slow splash music while the video is ready', as
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect.poll(musicGate.wasRequested, { timeout: 2000 }).toBe(true);
-  await page.locator('#start-boot-btn').click();
 
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(() => page.evaluate(() => document.getElementById('splash-video').readyState), { timeout: 4000 }).toBeGreaterThanOrEqual(3);
@@ -366,7 +360,6 @@ test('Enter Miami 1986 waits for a slow splash video while the music is ready', 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect.poll(videoGate.wasRequested, { timeout: 2000 }).toBe(true);
-  await page.locator('#start-boot-btn').click();
 
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(
@@ -421,7 +414,6 @@ test('Try again retries failed splash video and music without reloading the page
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   const retryButton = page.locator('#retry-splash-btn');
   await expect(retryButton).toBeVisible({ timeout: 7000 });
@@ -492,7 +484,7 @@ function getMusicStateForRetry(page) {
   });
 }
 
-test('Tap to start unlocks the intro sounds and splash music so they play when needed', async ({ page }) => {
+test('Intro starts without a gate and the first tap unlocks key sounds and splash music', async ({ page }) => {
   test.setTimeout(30_000);
   await page.addInitScript(() => {
     let gestureActive = false;
@@ -512,7 +504,10 @@ test('Tap to start unlocks the intro sounds and splash music so they play when n
   });
   await page.goto('/');
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
+  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
+  await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
+  await page.locator('#intro-screen').click({ position: { x: 16, y: 220 } });
+  await expect.poll(() => page.evaluate(() => introKeyAudio && introKeyAudio.state), { timeout: 2000 }).toBe('running');
 
   // The tap unlocks the loop and keeps it playing silently during the intro.
   await expect.poll(async () => page.evaluate(() => {

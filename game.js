@@ -66,6 +66,19 @@ const RESPECT_RANKS = [
     { name: 'KINGPIN', threshold: 600, perk: 'Fines are 25% lower when caught.' }
 ];
 
+const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
+const AVATAR_EMOTIONS = {
+    neutral: initialAvatarSrc,
+    happy: './assets/avatar-happy.svg',
+    worried: './assets/avatar-worried.svg',
+    angry: './assets/avatar-angry.svg'
+};
+const AVATAR_REACTION_MS = 2000;
+const BIG_SALE_THRESHOLD = 5000;
+const LOW_HEALTH_RATIO = 0.3;
+let avatarReaction = null;
+let avatarReactionTimer = null;
+
 const MODAL_IDS = [
     'price-compare-modal',
     'street-market-modal',
@@ -537,6 +550,7 @@ function resumeSavedGame() {
 function initGame() {
     clearSavedGame();
     hideAllPopups();
+    clearAvatarReaction();
     highlightNav('market');
 
     state.day = 1;
@@ -626,6 +640,66 @@ function updateTicker(message = null) {
     }
 }
 
+function getBaseAvatarEmotion() {
+    const faction = getFactionForLocation(state.location);
+    if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
+    return 'neutral';
+}
+
+function getAvatarEmotion() {
+    return avatarReaction || getBaseAvatarEmotion();
+}
+
+function clearAvatarReaction() {
+    if (avatarReactionTimer !== null) {
+        clearTimeout(avatarReactionTimer);
+        avatarReactionTimer = null;
+    }
+    avatarReaction = null;
+}
+
+function triggerAvatarReaction(emotion, duration = AVATAR_REACTION_MS) {
+    if (!AVATAR_EMOTIONS[emotion]) return;
+    if (avatarReactionTimer !== null) clearTimeout(avatarReactionTimer);
+    avatarReaction = emotion;
+    updatePlayerAvatar();
+    avatarReactionTimer = setTimeout(() => {
+        avatarReaction = null;
+        avatarReactionTimer = null;
+        updatePlayerAvatar();
+    }, duration);
+}
+
+function isLowHealth() {
+    return state.health > 0 && state.health <= state.maxHealth * LOW_HEALTH_RATIO;
+}
+
+function preloadAvatarEmotions() {
+    Object.values(AVATAR_EMOTIONS).forEach(src => {
+        const image = new Image();
+        image.src = src;
+    });
+}
+
+function updatePlayerAvatar() {
+    const avatar = document.getElementById('player-avatar');
+    if (!avatar) return;
+    const emotion = getAvatarEmotion();
+    const src = AVATAR_EMOTIONS[emotion] || AVATAR_EMOTIONS.neutral;
+    avatar.dataset.emotion = emotion;
+    avatar.dataset.baseEmotion = getBaseAvatarEmotion();
+    if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
+    avatar.alt = `Player avatar: ${emotion}`;
+
+    const avatarBg = document.getElementById('player-avatar-bg');
+    const backdrop = document.getElementById('app-backdrop-bg');
+    const backdropSrc = backdrop ? backdrop.getAttribute('src') : '';
+    if (avatarBg && backdropSrc) {
+        const backdropUrl = `url("${backdropSrc}")`;
+        if (avatarBg.style.backgroundImage !== backdropUrl) avatarBg.style.backgroundImage = backdropUrl;
+    }
+}
+
 function updateUI() {
     state.prices = { ...(state.locationPrices[state.location] || {}) };
     const localFaction = getFactionForLocation(state.location);
@@ -652,6 +726,7 @@ function updateUI() {
     renderSharkState();
     renderWeaponShopState();
     renderFactionState();
+    updatePlayerAvatar();
     renderRespectState();
 }
 
@@ -955,6 +1030,7 @@ function executeTrade() {
         alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
         return;
     }
+    const isSale = state.tradeMode === 'SELL';
     const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
     const total = qty * price;
 
@@ -990,6 +1066,7 @@ function executeTrade() {
 
     closeTradeModal();
     updateUI();
+    if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     saveGame();
 }
 
@@ -1095,6 +1172,7 @@ function finishPoliceEncounter() {
         endGame(true);
     } else {
         updateUI();
+        if (isLowHealth()) triggerAvatarReaction('worried');
         saveGame();
     }
 }
@@ -1225,8 +1303,10 @@ function payLoanShark() {
     }
     state.cash -= payment;
     state.debt -= payment;
+    const clearedDebt = state.debt <= 0;
     updateUI();
     openLoanSharkModal();
+    if (clearedDebt) triggerAvatarReaction('happy');
     saveGame();
 }
 
@@ -1401,6 +1481,7 @@ function finishFactionEncounter() {
         endGame(true, 'faction');
     } else {
         updateUI();
+        if (isLowHealth()) triggerAvatarReaction('worried');
         saveGame();
     }
 }
@@ -1655,6 +1736,7 @@ let splashMusicPausedInBackground = false;
 let splashMusicFadeTimer = null;
 let splashMusicFadeEndTimer = null;
 let splashMusicPriming = false;
+let splashMusicPrimeToken = 0;
 let splashMusicUnlocked = false;
 let introKeyAudio = null;
 let introKeyNoise = null;
@@ -1818,23 +1900,28 @@ function handleSplashVisibilityChange() {
     }
 }
 
-function primeSplashMusic() {
-    if (splashMusicUnlocked || splashMusicPriming || bootMusicWanted || bootMusicState !== 'off') return;
+function primeSplashMusic(fromGesture = false) {
+    if (splashMusicUnlocked || bootMusicWanted || bootMusicState !== 'off') return;
+    if (splashMusicPriming && !fromGesture) return;
     const music = document.getElementById('splash-music');
     if (!music) return;
     splashMusicPriming = true;
+    const token = ++splashMusicPrimeToken;
     music.muted = true;
     music.volume = 0;
     let attempt;
     try {
         attempt = music.play();
     } catch {
-        splashMusicPriming = false;
-        music.muted = false;
-        music.volume = BOOT_MUSIC_VOLUME;
+        if (token === splashMusicPrimeToken) {
+            splashMusicPriming = false;
+            music.muted = false;
+            music.volume = BOOT_MUSIC_VOLUME;
+        }
         return;
     }
     const finish = unlocked => {
+        if (token !== splashMusicPrimeToken) return;
         splashMusicPriming = false;
         if (unlocked) {
             splashMusicUnlocked = true;
@@ -1860,7 +1947,7 @@ function primeSplashMusicOnGesture(event) {
     const bootScreen = document.getElementById('boot-screen');
     if (!introScreen || !bootScreen) return;
     if (introScreen.classList.contains('hidden') || bootScreen.classList.contains('hidden')) return;
-    primeSplashMusic();
+    primeSplashMusic(true);
 }
 
 function initSplashMusic() {
@@ -2200,8 +2287,6 @@ function startBootIntroWithSound() {
     bootIntroStarted = true;
     unlockIntroKeyAudio();
     primeSplashMusic();
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -2318,14 +2403,8 @@ function startBootSequence() {
     bootIntroStarted = false;
     bootScreen.classList.remove('hidden');
     introScreen.classList.remove('hidden');
-    credits.classList.add('hidden');
+    credits.classList.remove('hidden');
     credits.classList.remove('is-faded');
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) {
-        startButton.classList.remove('hidden');
-        startButton.disabled = false;
-        startButton.focus({ preventScroll: true });
-    }
     line1.classList.remove('is-faded');
     document.getElementById('intro-text-1').textContent = '';
     document.getElementById('intro-text-2').textContent = '';
@@ -2351,6 +2430,7 @@ function startBootSequence() {
 
     updateDeviceTime();
     preloadSplashAssets();
+    startBootIntroWithSound();
 }
 
 function enterMiami() {
@@ -2365,6 +2445,7 @@ function enterMiami() {
     if (!resumeSavedGame()) initGame();
 }
 
+preloadAvatarEmotions();
 initSplashMusic();
 initIntroKeyAudio();
 startBootSequence();

@@ -57,13 +57,30 @@
         font-family: 'Inter', sans-serif;
     }
 
+    .avatar-frame {
+        position: relative;
+        display: inline-flex;
+        overflow: hidden;
+        background-color: #0c1220;
+    }
+
+    .avatar-bg {
+        position: absolute;
+        inset: -6px;
+        display: block;
+        background-position: center;
+        background-size: cover;
+        filter: blur(3px) saturate(1.15);
+        transform: scale(1.12);
+    }
+
     /* 80s chrome title, styled after the MIAMI splash lettering. */
     .game-title {
         position: relative;
         display: inline-block;
         flex-shrink: 0;
         font-weight: 900;
-        font-size: clamp(0.82rem, 4.4vw, 1.1rem);
+        font-size: clamp(0.82rem, 4.3vw, 1.1rem);
         line-height: 1.05;
         letter-spacing: 0.018em;
         text-transform: uppercase;
@@ -106,6 +123,17 @@
 
     #bottom-nav {
         padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    #price-compare-modal,
+    #street-market-modal {
+        padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    #price-comparison-list,
+    #market-list {
+        min-height: 0;
+        padding-bottom: 0.75rem;
     }
 
     /* 2.5D / 3D Tactile Push-Button Styles */
@@ -318,6 +346,18 @@
     @keyframes splash-button-pop {
         from { opacity: 0; transform: translateY(10px) scale(0.96); }
         to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 380px) {
+        .game-title {
+            font-size: clamp(0.72rem, 4vw, 0.95rem);
+        }
+    }
+
+    @media (max-width: 350px) {
+        .game-title {
+            font-size: 0.74rem;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
