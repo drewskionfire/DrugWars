@@ -80,7 +80,7 @@
         display: inline-block;
         flex-shrink: 0;
         font-weight: 900;
-        font-size: clamp(0.66rem, 3.15vw, 1.05rem);
+        font-size: clamp(0.82rem, 4.3vw, 1.1rem);
         line-height: 1.05;
         letter-spacing: 0.018em;
         text-transform: uppercase;
@@ -350,19 +350,13 @@
 
     @media (max-width: 380px) {
         .game-title {
-            font-size: clamp(0.64rem, 3.05vw, 0.75rem);
+            font-size: clamp(0.72rem, 4vw, 0.95rem);
         }
     }
 
     @media (max-width: 350px) {
         .game-title {
-            font-size: 0.72rem;
-            white-space: normal;
-        }
-
-        #header-faction-status {
-            white-space: normal;
-            letter-spacing: 0.05em;
+            font-size: 0.74rem;
         }
     }
 
