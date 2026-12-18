@@ -806,6 +806,57 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await expectNoModals(page);
 });
 
+test('loan shark: Moe caps loans at $25,000, raises the cap 4x with assets, and never lowers it', async ({ page }) => {
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  await expect(page.locator('#shark-limit-display')).toHaveText('$25,000');
+  await expect(page.locator('#shark-available-display')).toHaveText('$19,500');
+  await expect(page.locator('#borrow-shark-label')).toHaveText('BORROW $2,000');
+
+  // Debt starts at $5,500, so $19,500 is left under the $25,000 cap.
+  for (let i = 0; i < 9; i += 1) {
+    await page.locator('#borrow-shark-btn').click();
+  }
+  let s = await readState(page);
+  expect(s.debt).toBe(5500 + 9 * 2000);
+  await expect(page.locator('#shark-available-display')).toHaveText('$1,500');
+  await expect(page.locator('#borrow-shark-label')).toHaveText('BORROW $1,500');
+  await page.locator('#borrow-shark-btn').click();
+  s = await readState(page);
+  expect(s.debt).toBe(25000);
+  expect(s.cash).toBe(2000 + 19500);
+  await expect(page.locator('#shark-available-display')).toHaveText('$0');
+  await expect(page.locator('#borrow-shark-label')).toHaveText('LOAN MAXED');
+  await expect(page.locator('#borrow-shark-btn')).toBeDisabled();
+  await closeShark(page);
+
+  // Over $100,000 in cash or bank raises the cap 4x to $100,000.
+  await page.evaluate(() => { state.cash = 150000; state.bank = 0; state.debt = 0; updateUI(); });
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-limit-display')).toHaveText('$100,000');
+  await expect(page.locator('#shark-available-display')).toHaveText('$100,000');
+  await closeShark(page);
+
+  // $1,000,000 raises the cap 4x again to $400,000.
+  await page.evaluate(() => { state.cash = 0; state.bank = 1000000; updateUI(); });
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-limit-display')).toHaveText('$400,000');
+  await closeShark(page);
+
+  // Each additional $2,000,000 raises the cap 4x: $3,000,000 -> $1,600,000.
+  await page.evaluate(() => { state.cash = 1500000; state.bank = 1500000; updateUI(); });
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-limit-display')).toHaveText('$1,600,000');
+  await closeShark(page);
+
+  // The cap never goes down after the player spends the money.
+  await page.evaluate(() => { state.cash = 0; state.bank = 0; updateUI(); });
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-limit-display')).toHaveText('$1,600,000');
+  await expect(page.locator('#shark-available-display')).toHaveText('$1,600,000');
+  await closeShark(page);
+});
+
 test('raid run: evade keeps health and cash; caught in a danger city takes 44 damage and 60% of cash', async ({ page }) => {
   await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
