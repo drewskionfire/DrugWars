@@ -49,7 +49,7 @@ const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute(
 const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
     happy: './assets/avatar-happy-128.png',
-    worried: './assets/avatar-worried.svg',
+    worried: './assets/avatar-worried-128.png',
     angry: './assets/avatar-angry.svg'
 };
 const AVATAR_REACTION_MS = 2000;
