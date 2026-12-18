@@ -11,6 +11,7 @@ const MODAL_IDS = [
   'police-modal',
   'faction-modal',
   'faction-attack-modal',
+  'trap-house-modal',
   'gameover-modal',
 ];
 
@@ -432,6 +433,71 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await expect(page.locator('#trade-modal')).toBeHidden();
   await expect(page.locator('#market-list > div').filter({ hasText: 'WEED' })).toContainText('$550');
   await closeMarket(page);
+});
+
+test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await expect(page.locator('#trap-house-btn')).toBeVisible();
+  await expect(page.locator('#trap-house-level-badge')).toHaveText('LV 1');
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(page.locator('#trap-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  await expect(page.locator('#trap-status')).toHaveText('NEUTRAL');
+  await expect(page.locator('#trap-level')).toHaveText('LEVEL 1 • NOBODY');
+  await expect(page.locator('#trap-location')).toHaveText('MIAMI');
+  await expect(page.locator('#trap-cash')).toHaveText('$2,000');
+  await expect(page.locator('#trap-bank')).toHaveText('$0');
+  await expect(page.locator('#trap-debt')).toHaveText('$5,500');
+  await expect(page.locator('#trap-days-left')).toHaveText('30');
+  await expect(page.locator('#trap-weapon')).toHaveText('No Weapon');
+  await expect(page.locator('#trap-armor')).toHaveText('None');
+  await expect(page.locator('#trap-health')).toHaveText('100/100');
+  await expect(page.locator('#trap-coat')).toHaveText('0 / 100');
+  await expect(page.locator('#trap-day')).toHaveText('1 / 30');
+  await expect(page.locator('#trap-location-stat')).toHaveText('MIAMI');
+  await expect(page.locator('#trap-respect')).toHaveText('0 / 25');
+  await expect(page.locator('#trap-net-worth')).toHaveText('-$3,500');
+  await expect(page.locator('#trap-perk')).toContainText('No perk yet');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
+  await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
+  await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
+  await expect(page.locator('#trap-factions')).toContainText('NEUTRAL');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+
+  await page.evaluate(() => {
+    state.cash = 12000;
+    state.bank = 5000;
+    state.debt = 0;
+    state.inventory.weed = 3;
+    state.weapon = '9mm Pistol';
+    state.hasArmor = true;
+    state.maxHealth = 150;
+    state.health = 20;
+    state.day = 5;
+    state.respect = 25;
+    updateUI();
+  });
+  await expect(page.locator('#trap-house-level-badge')).toHaveText('LV 2');
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
+  await expect(page.locator('#trap-status')).toHaveText('WORRIED');
+  await expect(page.locator('#trap-level')).toHaveText('LEVEL 2 • SMALL TIME');
+  await expect(page.locator('#trap-respect')).toHaveText('25 / 75');
+  await expect(page.locator('#trap-perk')).toHaveText('+5% chance to win fights.');
+  await expect(page.locator('#trap-net-worth')).toHaveText('$17,000');
+  await expect(page.locator('#trap-cash')).toHaveText('$12,000');
+  await expect(page.locator('#trap-bank')).toHaveText('$5,000');
+  await expect(page.locator('#trap-debt')).toHaveText('$0');
+  await expect(page.locator('#trap-days-left')).toHaveText('26');
+  await expect(page.locator('#trap-weapon')).toHaveText('9mm Pistol');
+  await expect(page.locator('#trap-armor')).toHaveText('Kevlar Body Armor');
+  await expect(page.locator('#trap-health')).toHaveText('20/150');
+  await expect(page.locator('#trap-coat')).toHaveText('3 / 100');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x3');
+  await expect(page.locator('#trap-factions')).toContainText('Reputation: 0 / 100');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
 });
 
 test('factions: friendly status removes attacks, halves buy prices, boosts sales, and discounts the exclusive drug', async ({ page }) => {
