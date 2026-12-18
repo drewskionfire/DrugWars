@@ -64,12 +64,6 @@ html = replaceOnce(
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-neutral.png'",
-    `'${avatarNeutralDataUrl}'`,
-    'neutral avatar in game.js'
-);
-js = replaceOnce(
-    js,
     "'./assets/avatar-happy.svg'",
     `'${avatarHappyDataUrl}'`,
     'happy avatar in game.js'
