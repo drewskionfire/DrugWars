@@ -34,14 +34,21 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   const modal = page.locator('#howto-modal');
   await expect(modal).toBeVisible();
   await expect(page.locator('#howto-title')).toHaveText('HOW TO PLAY');
-  await expect(modal).toContainText('Survive 30 days');
-  await expect(modal).toContainText('cash + bank - debt');
+  await expect(modal).toContainText('Your score is cash + bank - debt');
   await expect(modal).toContainText('$5,500 in debt');
   await expect(modal).toContainText('Debt grows 10% each day');
-  await expect(modal).toContainText('SMALL TIME (25)');
-  await expect(modal).toContainText('KINGPIN (600)');
-  await expect(modal).toContainText('FLORIDA CARTEL');
+  await expect(modal).toContainText('SMALL TIME (25 respect)');
+  await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
+  await expect(modal).toContainText('KINGPIN (600 respect)');
   await expect(modal).toContainText('Pay $1,000 tribute (+20 rep) or defy them (-20 rep)');
+  await expect(modal).toContainText('At +30 rep they become Friendly');
+  await expect(modal).toContainText('At -30 rep they become Hostile');
+
+  // A reload before Start Playing does not save the run, so the panel returns.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(modal).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), HOW_TO_KEY)).toBeNull();
 
   await page.locator('#howto-start-btn').click();
   await expect(modal).toBeHidden();
@@ -59,14 +66,13 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toBeHidden();
 });
 
-test('the close button dismisses the panel, and a resumed save never shows it', async ({ page }) => {
+test('a resumed save never shows the panel, even without the seen flag', async ({ page }) => {
   await page.goto('/');
   const modal = page.locator('#howto-modal');
   await expect(modal).toBeVisible();
 
-  await page.locator('#howto-close-btn').click();
+  await page.locator('#howto-start-btn').click();
   await expect(modal).toBeHidden();
-  expect(await page.evaluate(key => localStorage.getItem(key), HOW_TO_KEY)).toBe('1');
 
   // Save a run, then clear the how-to flag. A resumed run is not a first run.
   await page.locator('#nav-travel').click();

@@ -380,32 +380,38 @@ function hasSeenHowToPlay() {
     }
 }
 
-function markHowToPlaySeen() {
-    try {
-        localStorage.setItem(HOW_TO_SEEN_STORAGE_KEY, '1');
-    } catch {}
-}
-
 function openHowToPlay() {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
+    const list = document.getElementById('howto-respect-list');
+    if (list) {
+        list.replaceChildren(...RESPECT_RANKS.slice(1).map(rank => {
+            const item = document.createElement('li');
+            const name = document.createElement('span');
+            name.className = 'font-bold text-slate-100';
+            name.textContent = `${rank.name} (${rank.threshold} respect):`;
+            item.append(name, ` ${rank.perk}`);
+            return item;
+        }));
+    }
+    for (const el of modal.parentElement.children) {
+        if (el !== modal) el.inert = true;
+    }
     modal.classList.remove('hidden');
-    const scrollArea = document.getElementById('howto-scroll');
-    if (scrollArea) scrollArea.scrollTop = 0;
-    const startButton = document.getElementById('howto-start-btn');
-    if (startButton) startButton.focus({ preventScroll: true });
+    document.getElementById('howto-start-btn')?.focus({ preventScroll: true });
 }
 
 function dismissHowToPlay() {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
     modal.classList.add('hidden');
-    markHowToPlaySeen();
-}
-
-function maybeShowFirstRunHowTo() {
-    if (hasSeenHowToPlay()) return;
-    openHowToPlay();
+    for (const el of modal.parentElement.children) {
+        if (el !== modal) el.inert = false;
+    }
+    try {
+        localStorage.setItem(HOW_TO_SEEN_STORAGE_KEY, '1');
+    } catch {}
+    saveGame();
 }
 
 function parseSavedGame(raw) {
@@ -559,8 +565,11 @@ function initGame() {
     generatePrices();
     updateUI();
     updateDeviceTime();
-    saveGame();
-    maybeShowFirstRunHowTo();
+    if (hasSeenHowToPlay()) {
+        saveGame();
+    } else {
+        openHowToPlay();
+    }
 }
 
 function generatePrices() {
