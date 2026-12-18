@@ -123,6 +123,7 @@ const state = {
     prices: {},
     locationPrices: {},
     reputation: {},
+    high: null,
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -130,16 +131,28 @@ const state = {
     maxTrade: 0
 };
 
+// Each drug high lasts a number of days (one day per travel) and has one bonus
+// and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️' },
-    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉' },
-    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈' },
-    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿' },
-    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊' },
-    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪' },
-    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪' },
-    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵' }
+    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-10 health each day', effects: { sellMult: 1.2, healthPerDay: -10 } } },
+    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-10 health each day', effects: { fineMult: 0.7, healthPerDay: -10 } } },
+    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
+    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+10% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.10 } } },
+    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-8 health each day', effects: { escapeBonus: 0.15, healthPerDay: -8 } } },
+    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
+    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.10 } } }
 ];
+const DEFAULT_HIGH_MODIFIERS = {
+    sellMult: 1,
+    buyMult: 1,
+    escapeBonus: 0,
+    fightBonus: 0,
+    raidDelta: 0,
+    fineMult: 1,
+    respectMult: 1,
+    healthPerDay: 0
+};
 
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
@@ -166,7 +179,7 @@ const FACTIONS = [
         id: 'fl-cartel',
         state: 'FL',
         name: 'FLORIDA CARTEL',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎' }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+20% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.20, fineMult: 1.2 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -195,6 +208,51 @@ function findDrug(drugId) {
 
 function isFactionExclusiveDrug(drugId) {
     return FACTIONS.some(faction => faction.exclusiveDrug.id === drugId);
+}
+
+function getDrugHigh(drugId) {
+    const drug = findDrug(drugId);
+    return drug && drug.high ? drug.high : null;
+}
+
+function getActiveHigh() {
+    if (!state.high) return null;
+    const drug = findDrug(state.high.drugId);
+    if (!drug || !drug.high || state.high.remaining <= 0) return null;
+    return { drug, high: drug.high, remaining: state.high.remaining };
+}
+
+function getHighModifiers() {
+    const active = getActiveHigh();
+    if (!active) return { ...DEFAULT_HIGH_MODIFIERS };
+    return { ...DEFAULT_HIGH_MODIFIERS, ...active.high.effects };
+}
+
+function startDrugHigh(drug) {
+    if (!drug || !drug.high) return;
+    state.high = { drugId: drug.id, remaining: drug.high.days };
+}
+
+// Called once per travel. Applies the per-day health change for the high that
+// was active on that day, then uses up one high day. Health never drops below 1.
+function advanceHighDay() {
+    const active = getActiveHigh();
+    if (!active) {
+        state.high = null;
+        return;
+    }
+    const healthPerDay = active.high.effects.healthPerDay || 0;
+    if (healthPerDay < 0) {
+        state.health = Math.max(1, state.health + healthPerDay);
+    } else if (healthPerDay > 0) {
+        state.health = Math.min(state.maxHealth, state.health + healthPerDay);
+    }
+    state.high.remaining -= 1;
+    if (state.high.remaining <= 0) state.high = null;
+}
+
+function formatHighEffects(high) {
+    return `Bonus: ${high.bonus}. Downside: ${high.downside}.`;
 }
 
 function getFactionReputation(faction) {
@@ -253,17 +311,20 @@ function addRespect(amount) {
 }
 
 function getFineMultiplier() {
-    return hasRespectPerk(5) ? 1 - RESPECT_PERKS.FINE_REDUCTION : 1;
+    const rankMult = hasRespectPerk(5) ? 1 - RESPECT_PERKS.FINE_REDUCTION : 1;
+    const highMult = getHighModifiers().fineMult;
+    return Math.round(rankMult * highMult * 1000) / 1000;
 }
 
 function getPoliceRaidChance(loc) {
-    return isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
+    const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
+    return clamp(base + getHighModifiers().raidDelta, 0, 1);
 }
 
 function getPoliceEscapeChance(loc) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
     const bonus = hasRespectPerk(3) ? RESPECT_PERKS.ESCAPE_CHANCE : 0;
-    return Math.min(0.95, base + bonus);
+    return clamp(base + bonus + getHighModifiers().escapeBonus, 0.05, 0.95);
 }
 
 function getPoliceBribeCost(loc) {
@@ -283,7 +344,7 @@ function getPoliceFightOdds() {
     const weapon = WEAPONS.find(item => item.name === state.weapon);
     const base = weapon ? weapon.odds : 0.15;
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
-    return Math.min(0.95, base + bonus);
+    return clamp(base + bonus + getHighModifiers().fightBonus, 0.05, 0.95);
 }
 
 function getFactionFightOdds() {
@@ -304,14 +365,19 @@ function getExclusiveDrugPrice(faction, loc) {
 }
 
 function getBuyPrice(basePrice, drugId, loc) {
+    let price;
     if (isFactionExclusiveDrug(drugId)) {
         const faction = getFactionForLocation(loc);
         if (!faction || faction.exclusiveDrug.id !== drugId) return null;
-        return getExclusiveDrugPrice(faction, loc);
+        price = getExclusiveDrugPrice(faction, loc);
+        if (price === null) return null;
+    } else {
+        price = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
+            ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
+            : basePrice;
     }
-    return getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
-        ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
-        : basePrice;
+    const buyMult = getHighModifiers().buyMult;
+    return buyMult === 1 ? price : Math.floor(price * buyMult);
 }
 
 function getSellPrice(price, loc) {
@@ -319,7 +385,8 @@ function getSellPrice(price, loc) {
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
         sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
     }
-    return sellPrice;
+    const sellMult = getHighModifiers().sellMult;
+    return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
 
 const EVENTS = [
@@ -380,6 +447,7 @@ function getSaveSnapshot() {
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
         reputation: { ...state.reputation },
+        high: state.high ? { ...state.high } : null,
         respect: state.respect,
         costBasis: { ...state.costBasis },
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
@@ -496,6 +564,14 @@ function parseSavedGame(raw) {
         if (typeof basis !== 'number' || !Number.isFinite(basis) || basis < 0) return null;
         costBasis[drug.id] = Math.floor(basis);
     }
+    let high = null;
+    if (!isLegacySave && data.high !== null && data.high !== undefined) {
+        if (typeof data.high !== 'object' || Array.isArray(data.high)) return null;
+        const highDrug = findDrug(data.high.drugId);
+        if (!highDrug || !highDrug.high) return null;
+        if (!Number.isInteger(data.high.remaining) || data.high.remaining < 1 || data.high.remaining > highDrug.high.days) return null;
+        high = { drugId: highDrug.id, remaining: data.high.remaining };
+    }
     let currentEvent = null;
     if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
@@ -519,6 +595,7 @@ function parseSavedGame(raw) {
         reputation,
         respect,
         costBasis,
+        high,
         currentEvent
     };
 }
@@ -552,6 +629,7 @@ function resumeSavedGame() {
     state.reputation = saved.reputation;
     state.respect = saved.respect;
     state.costBasis = saved.costBasis;
+    state.high = saved.high;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
     state.activeTradeDrug = null;
@@ -590,6 +668,7 @@ function initGame() {
     state.prices = {};
     state.locationPrices = {};
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
+    state.high = null;
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -665,6 +744,7 @@ function getBaseAvatarEmotion() {
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
     if (isLowHealth()) return 'worried';
+    if (getActiveHigh()) return 'stoned';
     return 'neutral';
 }
 
@@ -750,8 +830,26 @@ function updateUI() {
     renderWeaponShopState();
     renderFactionState();
     updatePlayerAvatar();
+    renderHighState();
     renderTrapHouse();
     renderRespectState();
+}
+
+function renderHighState() {
+    const row = document.getElementById('high-status-row');
+    if (!row) return;
+    const active = getActiveHigh();
+    if (!active) {
+        row.classList.add('hidden');
+        return;
+    }
+    row.classList.remove('hidden');
+    const drugEl = document.getElementById('stat-high-drug');
+    const daysEl = document.getElementById('stat-high-days');
+    const effectsEl = document.getElementById('stat-high-effects');
+    if (drugEl) drugEl.textContent = active.drug.name;
+    if (daysEl) daysEl.textContent = `${active.remaining} ${active.remaining === 1 ? 'DAY' : 'DAYS'} LEFT`;
+    if (effectsEl) effectsEl.textContent = formatHighEffects(active.high);
 }
 
 function renderRespectState() {
@@ -788,6 +886,10 @@ function renderMarketList() {
         const isEvent = state.currentEvent && state.currentEvent.drug === d.id && (!state.currentEvent.targetLoc || state.currentEvent.targetLoc === state.location);
         const isExclusive = isFactionExclusiveDrug(d.id);
         const buyLocked = buyPrice === null;
+        const activeHigh = getActiveHigh();
+        const highBadge = activeHigh && activeHigh.drug.id === d.id
+            ? `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">HIGH • ${activeHigh.remaining}D</span>`
+            : '';
 
         let trendBadge = '';
         if (isEvent) {
@@ -819,6 +921,7 @@ function renderMarketList() {
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
                         ${trendBadge}
                         ${factionBadge}
+                        ${highBadge}
                     </div>
                     <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
                         <span>${buyLocked ? 'Price: <span class="text-rose-400 font-bold">LOCKED</span>' : `Price: <span class="text-emerald-400 font-bold">${formatMoney(displayPrice)}</span>`}</span>
@@ -984,6 +1087,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
 
     document.getElementById('modal-price').textContent = formatMoney(price);
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
+    updateTradeHighInfo(drug);
 
     const qtyInput = document.getElementById('trade-qty');
     qtyInput.max = String(state.maxTrade);
@@ -1007,6 +1111,22 @@ function updateTradeModalUI(preserveQtyInput = false) {
     mathResult.textContent = formatMoney(isBuy ? state.cash - totalCost : state.cash + totalCost);
 
     actionBtn.disabled = state.tradeQty <= 0 || (isBuy && buyPrice === null);
+}
+
+function updateTradeHighInfo(drug) {
+    const title = document.getElementById('modal-high-title');
+    const bonus = document.getElementById('modal-high-bonus');
+    const downside = document.getElementById('modal-high-downside');
+    if (!title || !bonus || !downside) return;
+    if (!drug.high) {
+        title.textContent = 'NO HIGH';
+        bonus.textContent = '';
+        downside.textContent = '';
+        return;
+    }
+    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
+    bonus.textContent = `Bonus: ${drug.high.bonus}`;
+    downside.textContent = `Downside: ${drug.high.downside}`;
 }
 
 function adjustQuantity(delta) {
@@ -1085,13 +1205,16 @@ function executeTrade() {
         state.inventory[drug.id] -= qty;
         state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
         const profit = total - costRemoved;
-        if (profit > 0) addRespect(Math.floor(profit / RESPECT_PER_PROFIT));
+        if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
     }
 
     closeTradeModal();
+    if (!isSale) {
+        startDrugHigh(drug);
+        clearAvatarReaction();
+    }
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
-    if (!isSale) triggerAvatarReaction('stoned');
     saveGame();
 }
 
@@ -1142,6 +1265,7 @@ function travelTo(loc) {
     state.day += 1;
     state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
     state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+    advanceHighDay();
 
     closeTravelModal();
 
@@ -1732,6 +1856,9 @@ function renderTrapHouse() {
     setText('trap-status', emotion.toUpperCase());
     setText('trap-level', `LEVEL ${level} • ${rank.name}`);
     setText('trap-location', state.location);
+    const activeHigh = getActiveHigh();
+    setText('trap-high', activeHigh ? `${activeHigh.drug.name} — ${activeHigh.remaining} ${activeHigh.remaining === 1 ? 'day' : 'days'} left` : 'None');
+    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Buy a drug to get high. Each high gives a bonus and a downside.');
     setText('trap-cash', formatMoney(state.cash));
     setText('trap-bank', formatMoney(state.bank));
     setText('trap-debt', formatMoney(state.debt));
