@@ -52,19 +52,19 @@ html = replaceOnce(
     'main app background image in index.html'
 );
 
-const avatarNeutralDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-neutral.svg')}`;
+const avatarNeutralDataUrl = `data:image/png;base64,${readBase64('assets/avatar-neutral.png')}`;
 const avatarHappyDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-happy.svg')}`;
 const avatarWorriedDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-worried.svg')}`;
 const avatarAngryDataUrl = `data:image/svg+xml;base64,${readBase64('assets/avatar-angry.svg')}`;
 html = replaceOnce(
     html,
-    'src="./assets/avatar-neutral.svg"',
+    'src="./assets/avatar-neutral.png"',
     `src="${avatarNeutralDataUrl}"`,
     'neutral avatar in index.html'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-neutral.svg'",
+    "'./assets/avatar-neutral.png'",
     `'${avatarNeutralDataUrl}'`,
     'neutral avatar in game.js'
 );
@@ -115,7 +115,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral.svg"', './assets/avatar-happy.svg', './assets/avatar-worried.svg', './assets/avatar-angry.svg', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral.png"', './assets/avatar-neutral.png', './assets/avatar-happy.svg', './assets/avatar-worried.svg', './assets/avatar-angry.svg', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

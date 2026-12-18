@@ -46,7 +46,7 @@ const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 
 const AVATAR_EMOTIONS = {
-    neutral: './assets/avatar-neutral.svg',
+    neutral: './assets/avatar-neutral.png',
     happy: './assets/avatar-happy.svg',
     worried: './assets/avatar-worried.svg',
     angry: './assets/avatar-angry.svg'
