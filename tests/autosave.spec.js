@@ -162,6 +162,23 @@ test('an older version 3 save without the new states still loads with defaults f
   expect(extra.austin).toBeGreaterThanOrEqual(400);
 });
 
+test('a version 3 save with the old 9mm Pistol weapon name loads as 9mm Handgun', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(key => {
+    saveGame();
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.weapon = '9mm Pistol';
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, SAVE_KEY);
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
+  const restored = await readState(page);
+  expect(restored.weapon).toBe('9mm Handgun');
+  expect(await page.evaluate(() => Math.round(getPoliceFightOdds() * 100))).toBe(55);
+});
+
 test('a broken save falls back to a new run, and a finished run clears the save', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');

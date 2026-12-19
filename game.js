@@ -538,7 +538,7 @@ const EVENTS = [
 
 const WEAPONS = [
     { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38' },
-    { name: '9mm Pistol', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
+    { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
     { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun' }
 ];
 
@@ -818,7 +818,9 @@ function parseSavedGame(raw) {
     if (typeof data.maxHealth !== 'number' || !Number.isFinite(data.maxHealth) || data.maxHealth < BASE_MAX_HEALTH) return null;
     if (typeof data.health !== 'number' || !Number.isFinite(data.health) || data.health <= 0 || data.health > data.maxHealth) return null;
     if (typeof data.hasArmor !== 'boolean') return null;
-    if (!['No Weapon', ...WEAPONS.map(weapon => weapon.name)].includes(data.weapon)) return null;
+    // Version 3 saves used the old internal name for the 9mm weapon.
+    const savedWeapon = data.weapon === '9mm Pistol' ? '9mm Handgun' : data.weapon;
+    if (!['No Weapon', ...WEAPONS.map(weapon => weapon.name)].includes(savedWeapon)) return null;
     if (typeof data.coatMax !== 'number' || !Number.isFinite(data.coatMax) || data.coatMax < START_COAT_CAPACITY || data.coatMax > MAX_COAT_CAPACITY) return null;
     if (!data.inventory || typeof data.inventory !== 'object') return null;
     const inventory = {};
@@ -905,7 +907,7 @@ function parseSavedGame(raw) {
         health: data.health,
         maxHealth: data.maxHealth,
         hasArmor: data.hasArmor,
-        weapon: data.weapon,
+        weapon: savedWeapon,
         coatMax: data.coatMax,
         inventory,
         locationPrices,

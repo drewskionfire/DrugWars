@@ -584,7 +584,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
     state.bank = 5000;
     state.debt = 0;
     state.inventory.weed = 3;
-    state.weapon = '9mm Pistol';
+    state.weapon = '9mm Handgun';
     state.hasArmor = true;
     state.maxHealth = 150;
     state.health = 20;
@@ -604,7 +604,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-bank')).toHaveText('$5,000');
   await expect(page.locator('#trap-debt')).toHaveText('$0');
   await expect(page.locator('#trap-days-left')).toHaveText('26');
-  await expect(page.locator('#trap-weapon')).toHaveText('9mm Pistol');
+  await expect(page.locator('#trap-weapon')).toHaveText('9mm Handgun');
   await expect(page.locator('#trap-armor')).toHaveText('Kevlar Body Armor');
   await expect(page.locator('#trap-health')).toHaveText('20/150');
   await expect(page.locator('#trap-coat')).toHaveText('3 / 100');
@@ -1049,6 +1049,26 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   expect(await readTopBar(page)).toMatchObject({
     day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '41/100', cash: money(650 - fine), debt: '$6,655', coat: '0 / 100',
   });
+});
+
+test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and HUD', async ({ page }) => {
+  await page.evaluate(() => {
+    state.cash = 5000;
+    state.weapon = '.38 Special';
+    updateUI();
+    saveGame();
+  });
+  await page.locator('#nav-guns').click();
+  await expect(page.locator('#gun-modal')).toBeVisible();
+  const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
+  await expect(card).toContainText('9mm Handgun');
+  await expect(card).not.toContainText('9mm Pistol');
+  await page.locator('#weapon-btn-9mm').click();
+  await expectDialogs(page, ['Purchased 9mm Handgun! Fight odds: 40% → 55%.']);
+  await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
+  const s = await readState(page);
+  expect(s.weapon).toBe('9mm Handgun');
+  expect(s.cash).toBe(2800);
 });
 
 test('avatar: losing a fight shows the shot face, then returns to neutral', async ({ page }) => {
