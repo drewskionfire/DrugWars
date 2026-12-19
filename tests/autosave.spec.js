@@ -74,7 +74,7 @@ test('auto-saves a trade and travel, then resumes the run after reload', async (
   expect(before.location).toBe('FT. LAUDERDALE');
   expect(before.inventory.ludes).toBeGreaterThan(0);
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.version).toBe(2);
+  expect(saved.version).toBe(3);
   expect(saved.day).toBe(2);
   expect(saved.respect).toBe(0);
 

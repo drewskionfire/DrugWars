@@ -366,9 +366,10 @@ test('danger: dangerous cities have tougher police but pay 15% more when you sel
   await expectDialogs(page, ['You successfully evaded Officer Hardass on the backstreets!']);
   await expect(page.locator('#police-modal')).toBeHidden();
 
-  // Danger city: 45% escape, $2,500 bribe. The same 0.5 roll gets caught for 60% of cash.
+  // Day 3: the WEED high has ended, so the come-down cuts escape 10% to 35%.
+  // Danger city: 35% escape, $2,500 bribe. The same 0.5 roll gets caught for 60% of cash.
   await triggerRaid(page, 'WEST PALM BEACH');
-  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (45% Success)');
+  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (35% Success)');
   await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500)');
   await setRandom(page, 0.5);
   await clickPolice(page, 'TRY TO RUN');
