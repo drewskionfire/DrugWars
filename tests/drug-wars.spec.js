@@ -113,11 +113,11 @@ async function restartWithRandom(page, value) {
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 }
 
-// generatePrices uses 10 cities x 8 drugs price rolls plus 1 event roll (2 when
+// generatePrices uses one roll per city and drug, plus 1 event roll (2 when
 // an event is chosen). The next call is the raid check in travelTo.
 async function setTravelRandom(page, priceRoll, raidRoll = 0.99) {
   await page.evaluate(({ priceRoll: prices, raidRoll: raid }) => {
-    let remaining = prices < 0.4 ? 82 : 81;
+    let remaining = LOCATIONS.length * DRUG_DATA.length + (prices < 0.4 ? 2 : 1);
     Math.random = () => (remaining-- > 0 ? prices : raid);
   }, { priceRoll, raidRoll });
 }
@@ -284,10 +284,10 @@ async function expectFreshGame(page) {
   await expect(page.locator('#boot-screen')).toBeHidden();
 }
 
-test('locations: starts in Miami with 10 Florida travel cities and hidden danger flags', async ({ page }) => {
+test('locations: starts in Miami with 15 cities across three states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 10 Florida cities compared to MIAMI');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities compared to MIAMI');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([
@@ -301,15 +301,22 @@ test('locations: starts in Miami with 10 Florida travel cities and hidden danger
     { name: 'JACKSONVILLE', danger: true },
     { name: 'GAINESVILLE', danger: true },
     { name: 'PANAMA CITY', danger: false },
+    { name: 'ATLANTA', danger: true },
+    { name: 'SAVANNAH', danger: false },
+    { name: 'DALLAS', danger: true },
+    { name: 'HOUSTON', danger: true },
+    { name: 'AUSTIN', danger: false },
   ]);
 
   await openTravel(page);
   const rows = page.locator('#travel-list > div');
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(15);
   await expect(rows.locator('span.font-bold.text-sm')).toHaveText(locations.map(loc => loc.name));
   await expect(page.locator('#travel-list')).not.toContainText('*');
-  await expect(rows.nth(0)).toContainText('Current Location');
-  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(9);
+  await expect(rows.nth(0)).toContainText('FLORIDA • Current Location');
+  await expect(rows.nth(10)).toContainText('GEORGIA • Highway drive');
+  await expect(rows.nth(12)).toContainText('TEXAS • Highway drive');
+  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(14);
 });
 
 test('danger: dangerous cities raid more often and stay unmarked in the travel list', async ({ page }) => {
@@ -399,7 +406,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
     flakePrice: state.prices.flake,
     flakeOwned: state.inventory.flake,
   }));
-  expect(new Set(info.states)).toEqual(new Set(['FL']));
+  expect(new Set(info.states)).toEqual(new Set(['FL', 'GA', 'TX']));
   expect(info.factions).toEqual([
     {
       state: 'FL',
@@ -414,6 +421,38 @@ test('factions: each state has one faction that starts neutral with a custom exc
           bonus: '+25% fight odds',
           downside: '+10% police raid chance, fines 20% higher',
           effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 },
+        },
+      },
+    },
+    {
+      state: 'GA',
+      name: 'GEORGIA SYNDICATE',
+      drug: {
+        id: 'syrup',
+        name: 'SYRUP',
+        price: 9000,
+        icon: '🥤',
+        high: {
+          days: 3,
+          bonus: '+25% respect from sales',
+          downside: '-15% fight odds',
+          effects: { respectMult: 1.25, fightBonus: -0.15 },
+        },
+      },
+    },
+    {
+      state: 'TX',
+      name: 'TEXAS OUTLAWS',
+      drug: {
+        id: 'redrock',
+        name: 'RED ROCK',
+        price: 16000,
+        icon: '🪨',
+        high: {
+          days: 4,
+          bonus: 'Fines 40% lower',
+          downside: '+10% police raid chance',
+          effects: { fineMult: 0.6, raidDelta: 0.10 },
         },
       },
     },
@@ -452,6 +491,46 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await closeMarket(page);
 });
 
+test('factions: each state keeps its own faction, exclusive drug, and reputation', async ({ page }) => {
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'ATLANTA');
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+  await expect(page.locator('#faction-panel-name')).toHaveText('GEORGIA SYNDICATE');
+  await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-title')).toHaveText('GEORGIA SYNDICATE');
+  await expect(page.locator('#faction-modal-state')).toHaveText('GEORGIA STATE FACTION');
+  await expect(page.locator('#faction-exclusive-name')).toContainText('SYRUP');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$9,000 high retail');
+  await page.locator('#faction-tribute-btn').click();
+  expect(await page.evaluate(() => ({
+    ga: getFactionReputation(getFactionForLocation('ATLANTA')),
+    fl: getFactionReputation(getFactionForLocation('MIAMI')),
+    tx: getFactionReputation(getFactionForLocation('DALLAS')),
+  }))).toEqual({ ga: 20, fl: 0, tx: 0 });
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#market-list > div')).toHaveCount(9);
+  const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
+  await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
+  await expect(syrupCard).toContainText('$9,000');
+  await expect(page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' })).toHaveCount(0);
+  await closeMarket(page);
+
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'DALLAS');
+  await expect(page.locator('#current-location')).toHaveText('DALLAS');
+  await expect(page.locator('#faction-panel-name')).toHaveText('TEXAS OUTLAWS');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-state')).toHaveText('TEXAS STATE FACTION');
+  await expect(page.locator('#faction-exclusive-name')).toContainText('RED ROCK');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$16,000 high retail');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+});
+
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await expect(page.locator('#trap-house-btn')).toBeVisible();
@@ -478,6 +557,8 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
+  await expect(page.locator('#trap-factions')).toContainText('GEORGIA SYNDICATE');
+  await expect(page.locator('#trap-factions')).toContainText('TEXAS OUTLAWS');
   await expect(page.locator('#trap-factions')).toContainText('NEUTRAL');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
@@ -1198,7 +1279,7 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   const screen = await readGameOver(page);
   expect(screen).toMatchObject({
     title: '30 DAYS COMPLETED!',
-    subtitle: 'You survived 30 days on the streets of Florida!',
+    subtitle: 'You survived 30 days on the streets!',
     iconUse: '#i-trophy',
     cash: money(expectedCash),
     bank: '$0',
