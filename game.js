@@ -2127,9 +2127,12 @@ function buyWeapon(name) {
         return;
     }
 
+    const beforeOdds = getPoliceFightOdds();
     state.cash -= cost;
     state.weapon = weapon.name;
-    alert(`Purchased ${weapon.label}! Defensive combat capabilities increased.`);
+    const afterOdds = getPoliceFightOdds();
+    const pct = value => `${Math.round(value * 10000) / 100}%`;
+    alert(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`);
     closeGunShopModal();
     updateUI();
     saveGame();
