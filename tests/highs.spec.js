@@ -143,6 +143,9 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   await expect(page.locator('#stat-high-drug')).toHaveText('WEED');
   await expect(page.locator('#stat-high-days')).toHaveText('2 DAYS LEFT');
   await expect(page.locator('#stat-high-effects')).toHaveText('Bonus: +15% fight odds. Downside: +10% police raid chance.');
+  await expect(page.locator('#high-chip')).toBeVisible();
+  await expect(page.locator('#high-chip-drug')).toHaveText('WEED');
+  await expect(page.locator('#high-chip-days')).toHaveText('2 DAYS LEFT');
 
   await openMarket(page);
   await expect(page.locator('#market-list > div').filter({ hasText: 'WEED' })).toContainText('HIGH • 2D');
@@ -165,6 +168,7 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   s = await readState(page);
   expect(s.high).toEqual({ drugId: 'weed', remaining: 1 });
   await expect(page.locator('#stat-high-days')).toHaveText('1 DAY LEFT');
+  await expect(page.locator('#high-chip-days')).toHaveText('1 DAY LEFT');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
 
   await travelWithoutRaid(page, 'KEY LARGO');
@@ -172,6 +176,32 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   expect(s.high).toBeNull();
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
   await expect(page.locator('#high-status-row')).toBeHidden();
+  await expect(page.locator('#high-chip')).toBeHidden();
+});
+
+test('high chip stays inside the viewport on short phones and while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => { state.cash = 50000; updateUI(); });
+  await expect(page.locator('#high-chip')).toBeHidden();
+  await buyDrug(page, 'WEED', 1);
+
+  const inView = async () => page.evaluate(() => {
+    const chip = document.getElementById('high-chip');
+    const rect = chip.getBoundingClientRect();
+    return { visible: !chip.classList.contains('hidden'), top: Math.round(rect.top), bottom: Math.round(rect.bottom), vh: innerHeight, scrollW: document.documentElement.scrollWidth, vw: innerWidth };
+  });
+  let box = await inView();
+  expect(box.visible).toBe(true);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(box.vh);
+  expect(box.scrollW).toBeLessThanOrEqual(box.vw);
+
+  // Scroll the play area down: the sticky chip stays at the top of the screen.
+  await page.evaluate(() => { document.getElementById('main-play-space').scrollTop = 400; });
+  box = await inView();
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(box.vh);
+  await expect(page.locator('#high-chip')).toBeVisible();
 });
 
 test('trade sheet shows the high duration, bonus, and downside before you buy', async ({ page }) => {
@@ -529,6 +559,7 @@ test('health loss from a high never drops below 1, and worried overrides stoned 
   // Low health keeps the worried face even while high.
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
   await expect(page.locator('#high-status-row')).toBeVisible();
+  await expect(page.locator('#high-chip')).toBeVisible();
 
   await travelWithoutRaid(page, 'FT. LAUDERDALE');
   let s = await readState(page);
@@ -571,6 +602,7 @@ test('a new drug replaces the old high, the high survives a reload, and Play Aga
   expect(s.high).toBeNull();
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
   await expect(page.locator('#high-status-row')).toBeHidden();
+  await expect(page.locator('#high-chip')).toBeHidden();
 });
 
 test('a save with a broken high falls back to a new run', async ({ page }) => {
