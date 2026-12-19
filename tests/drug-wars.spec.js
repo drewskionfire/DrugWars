@@ -313,9 +313,10 @@ test('locations: starts in Miami with 15 cities across three states and hidden d
   await expect(rows).toHaveCount(15);
   await expect(rows.locator('span.font-bold.text-sm')).toHaveText(locations.map(loc => loc.name));
   await expect(page.locator('#travel-list')).not.toContainText('*');
-  await expect(rows.nth(0)).toContainText('FLORIDA • Current Location');
-  await expect(rows.nth(10)).toContainText('GEORGIA • Highway drive');
-  await expect(rows.nth(12)).toContainText('TEXAS • Highway drive');
+  await expect(rows.nth(0).locator('p')).toHaveText('FLORIDA • Current Location');
+  await expect(rows.nth(10).locator('p')).toHaveText('GEORGIA • Highway drive');
+  await expect(rows.nth(12).locator('p')).toHaveText('TEXAS • Highway drive');
+  await expect(page.locator('#travel-list')).not.toContainText('Advances 1 Day');
   await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(14);
 });
 
@@ -431,7 +432,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'syrup',
         name: 'SYRUP',
         price: 9000,
-        icon: '🥤',
+        icon: { symbol: 'i-cup-soda', className: 'text-amber-300' },
         high: {
           days: 3,
           bonus: '+25% respect from sales',
@@ -447,7 +448,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'redrock',
         name: 'RED ROCK',
         price: 16000,
-        icon: '🪨',
+        icon: { symbol: 'i-mountain', className: 'text-rose-400' },
         high: {
           days: 4,
           bonus: 'Fines 40% lower',
@@ -502,6 +503,7 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await expect(page.locator('#faction-modal-title')).toHaveText('GEORGIA SYNDICATE');
   await expect(page.locator('#faction-modal-state')).toHaveText('GEORGIA STATE FACTION');
   await expect(page.locator('#faction-exclusive-name')).toContainText('SYRUP');
+  await expect(page.locator('#faction-exclusive-name svg use')).toHaveAttribute('href', '#i-cup-soda');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$9,000 high retail');
   await page.locator('#faction-tribute-btn').click();
   expect(await page.evaluate(() => ({
@@ -516,7 +518,13 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
   await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
   await expect(syrupCard).toContainText('$9,000');
+  await expect(syrupCard.locator('svg use')).toHaveAttribute('href', '#i-cup-soda');
   await expect(page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' })).toHaveCount(0);
+  await syrupCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await expect(page.locator('#modal-drug-icon svg use')).toHaveAttribute('href', '#i-cup-soda');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
   await closeMarket(page);
 
   await setTravelRandom(page, 0.5, 0.99);
@@ -527,8 +535,14 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal-state')).toHaveText('TEXAS STATE FACTION');
   await expect(page.locator('#faction-exclusive-name')).toContainText('RED ROCK');
+  await expect(page.locator('#faction-exclusive-name svg use')).toHaveAttribute('href', '#i-mountain');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$16,000 high retail');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  await page.locator('#nav-market').click();
+  const redrockCard = page.locator('#market-list > div').filter({ hasText: 'RED ROCK' });
+  await expect(redrockCard.locator('svg use')).toHaveAttribute('href', '#i-mountain');
+  await closeMarket(page);
 });
 
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
@@ -555,6 +569,8 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-net-worth')).toHaveText('-$3,500');
   await expect(page.locator('#trap-perk')).toContainText('No perk yet');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('svg use')).toHaveAttribute('href', '#i-cup-soda');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('svg use')).toHaveAttribute('href', '#i-mountain');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
   await expect(page.locator('#trap-factions')).toContainText('GEORGIA SYNDICATE');

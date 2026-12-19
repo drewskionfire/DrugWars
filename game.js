@@ -204,13 +204,13 @@ const FACTIONS = [
         id: 'ga-syndicate',
         state: 'GA',
         name: 'GEORGIA SYNDICATE',
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: '🥤', high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: { symbol: 'i-cup-soda', className: 'text-amber-300' }, high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: '🪨', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: { symbol: 'i-mountain', className: 'text-rose-400' }, high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -232,6 +232,13 @@ function getFactionForLocation(loc) {
 function getLocationStateName(loc) {
     const entry = LOCATIONS.find(item => item.name === loc);
     return entry ? (STATE_NAMES[entry.state] || entry.state) : '';
+}
+
+function getDrugIconMarkup(drug, sizeClass = 'w-5 h-5') {
+    if (typeof drug.icon === 'string') return drug.icon;
+    if (!drug.icon || !drug.icon.symbol) return '';
+    const colorClass = drug.icon.className ? ` ${drug.icon.className}` : '';
+    return `<svg class="icon ${sizeClass}${colorClass}" aria-hidden="true"><use href="#${drug.icon.symbol}"></use></svg>`;
 }
 
 function getAllDrugs() {
@@ -1181,7 +1188,7 @@ function renderMarketList() {
         card.className = "card-3d rounded-xl p-2.5 flex justify-between items-center gap-2";
         card.innerHTML = `
             <div onclick="openTradeModal('${d.id}', 'BUY')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${d.icon}</span>
+                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${getDrugIconMarkup(d, 'w-5 h-5')}</span>
                 <div class="min-w-0">
                     <div class="flex items-center flex-wrap gap-x-1.5 gap-y-1">
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
@@ -1247,7 +1254,7 @@ function renderPriceComparison() {
         card.innerHTML = `
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${d.icon}</span>
+                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${getDrugIconMarkup(d, 'w-4 h-4')}</span>
                     <div class="min-w-0">
                         <div class="font-extrabold text-xs text-slate-100 tracking-wide">${d.name}</div>
                         <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="text-emerald-400 font-bold">${formatMoney(currentPrice)}</span></div>
@@ -1309,7 +1316,7 @@ function openTradeModal(drugId, mode = 'BUY') {
     modal.classList.remove('hidden');
     modal.scrollTop = 0;
 
-    document.getElementById('modal-drug-icon').textContent = drug.icon;
+    document.getElementById('modal-drug-icon').innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
     updateTradeModalUI();
 }
 
@@ -1618,7 +1625,7 @@ function renderTravelList() {
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
                     <span class="font-bold text-sm text-slate-100">${loc}</span>
-                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive • Advances 1 Day'}</p>
+                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
                 </div>
             </div>
             ${isCurrent
@@ -2213,7 +2220,9 @@ function renderFactionState() {
 
     const exclusivePrice = getExclusiveDrugPrice(faction, state.location);
     const exclusiveName = document.getElementById('faction-exclusive-name');
-    if (exclusiveName) exclusiveName.textContent = `${faction.exclusiveDrug.icon} ${faction.exclusiveDrug.name}`;
+    if (exclusiveName) {
+        exclusiveName.innerHTML = `<span class="inline-flex items-center gap-1.5">${getDrugIconMarkup(faction.exclusiveDrug, 'w-4 h-4')}<span>${faction.exclusiveDrug.name}</span></span>`;
+    }
     const exclusivePriceEl = document.getElementById('faction-exclusive-price');
     if (exclusivePriceEl) {
         if (exclusivePrice === null) {
@@ -2320,7 +2329,8 @@ function renderTrapHouse() {
             const name = document.createElement('span');
             name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
             const icon = document.createElement('span');
-            icon.textContent = drug.icon;
+            icon.className = 'inline-flex items-center';
+            icon.innerHTML = getDrugIconMarkup(drug, 'w-3.5 h-3.5');
             const label = document.createElement('span');
             label.className = 'truncate';
             label.textContent = drug.name;
