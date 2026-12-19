@@ -37,6 +37,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Your score is cash + bank - debt');
   await expect(modal).toContainText('$5,500 in debt');
   await expect(modal).toContainText('Debt grows 10% each day');
+  await expect(modal).toContainText("Moe's loan limit starts at $25,000");
+  await expect(modal).toContainText('It rises 4x when cash + bank passes $100,000');
+  await expect(modal).toContainText('It rises 4x again at $1,000,000, then 4x for each extra $2,000,000');
+  await expect(modal).toContainText('The limit never drops');
+  await expect(modal).toContainText('You can borrow up to the limit minus your debt');
   await expect(modal).toContainText('Tap HP to visit the Street Clinic');
   await expect(modal).toContainText('$1,500 and 1 day');
   await expect(modal).toContainText('SMALL TIME (25 respect)');

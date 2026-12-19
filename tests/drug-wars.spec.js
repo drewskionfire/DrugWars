@@ -829,6 +829,7 @@ test('loan shark: Moe caps loans at $25,000, raises the cap 4x with assets, and 
   await expect(page.locator('#shark-limit-display')).toHaveText('$25,000');
   await expect(page.locator('#shark-available-display')).toHaveText('$19,500');
   await expect(page.locator('#borrow-shark-label')).toHaveText('BORROW $2,000');
+  await expect(page.locator('#shark-limit-note')).toHaveText("Moe's loan limit starts at $25,000. It rises 4x when cash + bank passes $100,000. It rises 4x again at $1,000,000, then 4x for each extra $2,000,000. The limit never drops. You can borrow up to the limit minus your debt.");
 
   // Debt starts at $5,500, so $19,500 is left under the $25,000 cap.
   for (let i = 0; i < 9; i += 1) {
