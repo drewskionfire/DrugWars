@@ -690,7 +690,7 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
 test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {
   await page.locator('#nav-guns').click();
   await page.locator('#weapon-btn-38').click();
-  await expectDialogs(page, ['Purchased .38 Special Revolver! Defensive combat capabilities increased.']);
+  await expectDialogs(page, ['Purchased .38 Special Revolver! Fight odds: 15% → 40%.']);
   await expect(page.locator('#gun-modal')).toBeHidden();
 
   // -20 reputation is still Neutral. Defying the faction pushes it to -40 (Hostile) and triggers an attack.
@@ -1005,7 +1005,7 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#weapon-btn-38').click();
-  await expectDialogs(page, ['Purchased .38 Special Revolver! Defensive combat capabilities increased.']);
+  await expectDialogs(page, ['Purchased .38 Special Revolver! Fight odds: 15% → 40%.']);
   await expect(page.locator('#gun-modal')).toBeHidden();
 
   // Buy one WEED at the deterministic $550 price so inventory loss is observable.
