@@ -22,7 +22,7 @@ const DAILY_BANK_RATE = 0.05;
 const BRIBE_COST = 1500;
 const DANGER_BRIBE_COST = 2500;
 const POLICE_RAID_CHANCE = 0.25;
-const DANGER_POLICE_RAID_CHANCE = 0.50;
+const DANGER_POLICE_RAID_CHANCE = 0.40;
 const POLICE_ESCAPE_CHANCE = 0.60;
 const DANGER_POLICE_ESCAPE_CHANCE = 0.45;
 const POLICE_RUN_FINE_RATE = 0.5;
@@ -135,14 +135,14 @@ const state = {
 // Each drug high lasts a number of days (one day per travel) and has one bonus
 // and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-10 health each day', effects: { sellMult: 1.2, healthPerDay: -10 } } },
-    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-10 health each day', effects: { fineMult: 0.7, healthPerDay: -10 } } },
+    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
+    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
     { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+10% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.10 } } },
-    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-8 health each day', effects: { escapeBonus: 0.15, healthPerDay: -8 } } },
+    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
     { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
     { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.10 } } }
+    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -185,7 +185,7 @@ const FACTIONS = [
         id: 'fl-cartel',
         state: 'FL',
         name: 'FLORIDA CARTEL',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+20% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.20, fineMult: 1.2 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -432,14 +432,14 @@ function getSellPrice(price, loc, mods = getHighModifiers()) {
 }
 
 const EVENTS = [
-    { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.35, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
-    { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.2, msg: "COKE PRICES SURGE!", targetLoc: null },
+    { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.5, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
+    { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.0, msg: "COKE PRICES SURGE!", targetLoc: null },
     { text: "A tanker bust lowers supply of Heroin across Florida!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
-    { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.4, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
-    { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 3.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
+    { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.5, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
+    { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 2.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote arrived in Florida!", drug: 'peyote', factor: 0.3, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+    { text: "A massive shipment of Peyote arrived in Florida!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
 ];
 
 const WEAPONS = [
