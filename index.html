@@ -150,11 +150,11 @@
                     <span class="text-slate-400 font-medium">Coat:</span>
                     <span id="stat-coat" class="font-bold text-amber-400">0 / 100</span>
                 </div>
-                <div class="flex items-center gap-1 justify-center">
+                <button id="clinic-stat-btn" type="button" onclick="openClinicModal()" aria-label="Open Street Clinic" title="Open Street Clinic" class="flex items-center gap-1 justify-center min-w-0 -mx-1 px-1 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 cursor-pointer">
                     <svg class="icon w-3.5 h-3.5 text-rose-500 fill-rose-500/30" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <span class="text-slate-400 font-medium">HP:</span>
-                    <span id="stat-health" class="font-bold text-rose-400">100/100</span>
-                </div>
+                    <span id="stat-health" class="font-bold text-rose-400 whitespace-nowrap">100/100</span>
+                </button>
                 <div class="flex items-center gap-1 justify-end">
                     <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-shield"></use></svg>
                     <span id="stat-weapon" class="font-bold text-slate-300 truncate">No Weapon</span>
@@ -475,6 +475,58 @@
                     <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-plus"></use></svg> <span id="borrow-shark-label">BORROW $2,000</span>
                 </button>
             </div>
+        </div>
+
+        <!-- Street Clinic Modal -->
+        <div id="clinic-modal" class="hidden absolute inset-x-0 bottom-0 max-h-full overflow-y-auto custom-scroll bg-[#0d1424] border-t-2 border-slate-600/80 rounded-t-3xl shadow-2xl z-50 p-4 space-y-4" role="dialog" aria-modal="true" aria-labelledby="clinic-title">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <svg class="icon text-rose-400 w-5 h-5" aria-hidden="true"><use href="#i-heart"></use></svg>
+                    <div>
+                        <h3 id="clinic-title" class="text-base font-bold text-slate-100">STREET CLINIC</h3>
+                        <p class="text-[10px] text-slate-400">Full checkup • Cash fee and 1 day</p>
+                    </div>
+                </div>
+                <button onclick="closeClinicModal()" aria-label="Close Clinic" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 card-3d p-3 rounded-xl">
+                <div class="text-center">
+                    <p class="text-[10px] text-slate-400">CURRENT HEALTH</p>
+                    <p id="clinic-hp-current" class="text-lg font-extrabold text-rose-400">100/100</p>
+                </div>
+                <div class="text-center border-l border-slate-800">
+                    <p class="text-[10px] text-slate-400">AFTER CHECKUP</p>
+                    <p id="clinic-hp-after" class="text-lg font-extrabold text-emerald-400">100/100</p>
+                </div>
+            </div>
+
+            <div class="card-3d rounded-xl p-3.5 space-y-2.5 text-xs">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">Checkup fee:</span>
+                    <span id="clinic-cost" class="font-bold text-rose-300 text-sm">$1,500</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">Time cost:</span>
+                    <span class="font-bold text-amber-300 text-sm">1 day</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-slate-800 pt-2">
+                    <span class="text-slate-400">Cash after visit:</span>
+                    <span id="clinic-cash-after" class="font-bold text-emerald-300">$500</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">Debt after 1 day:</span>
+                    <span id="clinic-debt-after" class="font-bold text-rose-300">$6,050</span>
+                </div>
+            </div>
+
+            <p id="clinic-note" class="text-[10px] text-slate-400 leading-snug">One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.</p>
+
+            <button id="clinic-heal-btn" onclick="useClinic()" class="btn-3d btn-3d-emerald w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider">
+                <span id="clinic-heal-label">FULL CHECKUP — $1,500 + 1 DAY</span>
+            </button>
         </div>
 
         <!-- Gun Shop Modal -->
@@ -858,6 +910,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Debt</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt to the loan shark. Debt grows 10% each day. Pay it down from the DEBT tile or the SHARK tab.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest and advances your high.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
