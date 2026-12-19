@@ -332,6 +332,73 @@ test('trade sheet warns which active high a new purchase will replace', async ({
   await closeMarket(page);
 });
 
+test('highs: high details and trade sheet fit a 320px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+  await openMarket(page);
+
+  const marketLayout = await page.evaluate(() => {
+    const list = document.getElementById('market-list');
+    return {
+      listOverflow: list.scrollWidth > list.clientWidth,
+      cards: [...list.children].map(card => ({
+        name: card.querySelector('.font-bold.text-xs')?.textContent,
+        overflowX: card.scrollWidth > card.clientWidth,
+      })),
+    };
+  });
+  expect(marketLayout.listOverflow).toBe(false);
+  expect(marketLayout.cards).toHaveLength(9);
+  for (const card of marketLayout.cards) {
+    expect(card.overflowX, `${card.name} market card overflow`).toBe(false);
+  }
+
+  for (const name of marketLayout.cards.map(card => card.name)) {
+    const card = page.locator('#market-list > div').filter({ hasText: name }).first();
+    await card.getByRole('button', { name: 'BUY', exact: true }).click();
+    await expect(page.locator('#trade-modal')).toBeVisible();
+    await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
+
+    const layout = await page.evaluate(() => {
+      const modal = document.getElementById('trade-modal');
+      const info = document.getElementById('modal-high-info');
+      return {
+        modalOverflowX: modal.scrollWidth > modal.clientWidth,
+        infoOverflowX: info.scrollWidth > info.clientWidth,
+        clippedLines: [...info.children]
+          .filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1)
+          .map(el => el.id || el.textContent.trim()),
+      };
+    });
+    expect(layout.modalOverflowX, `${name} trade sheet overflow`).toBe(false);
+    expect(layout.infoOverflowX, `${name} high info overflow`).toBe(false);
+    expect(layout.clippedLines, `${name} high info clipped lines`).toEqual([]);
+
+    await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+    await expect(page.locator('#trade-modal')).toBeHidden();
+  }
+
+  // Start a high, then check the replacement warning and the home high row.
+  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' }).first();
+  await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-high-replace-warning')).toBeVisible();
+  await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('#modal-high-replace-warning').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false);
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+
+  await expect(page.locator('#high-status-row')).toBeVisible();
+  const row = await page.evaluate(() => {
+    const el = document.getElementById('high-status-row');
+    el.scrollIntoView({ block: 'center' });
+    return { overflowX: el.scrollWidth > el.clientWidth, text: el.innerText.replace(/\s+/g, ' ') };
+  });
+  expect(row.overflowX).toBe(false);
+  expect(row.text).toContain('HIGH: WEED');
+  expect(row.text).toContain('2 DAYS LEFT');
+});
+
 test('cocaine high raises sale prices 20% and costs 6 health each day', async ({ page }) => {
   await page.evaluate(() => { state.cash = 60000; updateUI(); });
   await buyDrug(page, 'COCAINE', 1);
