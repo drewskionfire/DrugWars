@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const SAVE_KEY = 'drugWarsSave';
+const HISTORY_KEY = 'drugWarsRunHistory';
 
 test.beforeEach(async ({ page }) => {
   page._dialogs = [];
@@ -138,4 +139,135 @@ test('a broken save falls back to a new run, and a finished run clears the save'
   await page.reload();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#gameover-modal')).toBeHidden();
+});
+
+test('run history saves each finished run, shows recent runs, and keeps the personal best', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  // First run: a police death sets the first personal best.
+  await page.evaluate(() => {
+    state.day = 3;
+    state.location = 'FT. LAUDERDALE';
+    state.cash = 500;
+    state.bank = 2000;
+    state.debt = 6000;
+    state.respect = 12;
+    endGame(true);
+  });
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#end-total')).toHaveText('-$3,500');
+  await expect(page.locator('#end-best')).toHaveText('-$3,500');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  await expect(page.locator('#run-history-count')).toHaveText('1 RUN');
+  let rows = page.locator('#run-history-list > div');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('-$3,500');
+  await expect(rows.nth(0)).toContainText('IN DEBT TO THE MOB');
+  await expect(rows.nth(0)).toContainText('Day 3');
+  await expect(rows.nth(0)).toContainText('Killed by police');
+  await expect(rows.nth(0)).toContainText('THIS RUN');
+  const first = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(first).toMatchObject({ version: 1, bestScore: -3500 });
+  expect(first.runs).toHaveLength(1);
+  expect(first.runs[0]).toMatchObject({ score: -3500, day: 3, respect: 12, result: 'police', location: 'FT. LAUDERDALE' });
+
+  // Play Again keeps history. A higher victory becomes the new best.
+  await page.locator('#gameover-modal button').click();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await page.evaluate(() => {
+    state.day = 31;
+    state.cash = 1020032;
+    state.bank = 0;
+    state.debt = 200000;
+    state.respect = 500;
+    endGame(false);
+  });
+  await expect(page.locator('#end-total')).toHaveText('$820,032');
+  await expect(page.locator('#end-best')).toHaveText('$820,032');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  await expect(page.locator('#run-history-count')).toHaveText('2 RUNS');
+  rows = page.locator('#run-history-list > div');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('$820,032');
+  await expect(rows.nth(0)).toContainText('MAJOR DISTRIBUTOR');
+  await expect(rows.nth(0)).toContainText('Day 30');
+  await expect(rows.nth(0)).toContainText('Survived 30 days');
+  await expect(rows.nth(0)).toContainText('THIS RUN');
+  await expect(rows.nth(1)).toContainText('-$3,500');
+  await expect(rows.nth(1)).not.toContainText('THIS RUN');
+
+  // A lower faction death keeps the personal best and goes to the top of history.
+  await page.locator('#gameover-modal button').click();
+  await page.evaluate(() => {
+    state.day = 4;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true, 'faction');
+  });
+  await expect(page.locator('#end-total')).toHaveText('$100');
+  await expect(page.locator('#end-best')).toHaveText('$820,032');
+  await expect(page.locator('#end-new-best')).toBeHidden();
+  rows = page.locator('#run-history-list > div');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('$100');
+  await expect(rows.nth(0)).toContainText('Day 4');
+  await expect(rows.nth(0)).toContainText('Killed by faction');
+  await expect(rows.nth(0)).toContainText('THIS RUN');
+
+  // History survives a reload; one more finished run loads and extends it.
+  await page.reload();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await page.evaluate(() => {
+    state.day = 2;
+    state.cash = 300;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#end-best')).toHaveText('$820,032');
+  await expect(page.locator('#end-new-best')).toBeHidden();
+  await expect(page.locator('#run-history-count')).toHaveText('4 RUNS');
+  rows = page.locator('#run-history-list > div');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText('$300');
+  await expect(rows.nth(3)).toContainText('-$3,500');
+});
+
+test('run history keeps the five latest runs and starts clean after bad data', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(key => localStorage.getItem(key), HISTORY_KEY)).toBeNull();
+
+  await page.evaluate(key => localStorage.setItem(key, '{bad json'), HISTORY_KEY);
+  await page.evaluate(() => {
+    for (let i = 1; i <= 6; i += 1) {
+      initGame();
+      state.day = i === 6 ? 31 : i;
+      state.cash = i * 1000;
+      state.bank = 0;
+      state.debt = 0;
+      endGame(i < 6);
+    }
+  });
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#end-best')).toHaveText('$6,000');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  await expect(page.locator('#run-history-count')).toHaveText('5 RUNS');
+  const rows = page.locator('#run-history-list > div');
+  await expect(rows).toHaveCount(5);
+  const scores = ['$6,000', '$5,000', '$4,000', '$3,000', '$2,000'];
+  for (let index = 0; index < scores.length; index += 1) {
+    await expect(rows.nth(index)).toContainText(scores[index]);
+  }
+  await expect(rows.nth(0)).toContainText('Day 30');
+  await expect(rows.nth(0)).toContainText('Survived 30 days');
+  await expect(rows.nth(4)).toContainText('Day 2');
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(stored.version).toBe(1);
+  expect(stored.bestScore).toBe(6000);
+  expect(stored.runs.map(run => run.score)).toEqual([6000, 5000, 4000, 3000, 2000]);
+  expect(stored.runs[0].day).toBe(30);
 });

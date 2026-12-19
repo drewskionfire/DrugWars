@@ -51,6 +51,9 @@ const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
+const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
+const RUN_HISTORY_VERSION = 1;
+const RUN_HISTORY_LIMIT = 5;
 const SAVE_VERSION = 3;
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
@@ -88,6 +91,7 @@ const LOW_HEALTH_RATIO = 0.3;
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let isPlayerDead = false;
+let currentRunSummary = null;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -509,6 +513,124 @@ function clearSavedGame() {
     } catch {}
 }
 
+function getScoreRank(totalScore) {
+    if (totalScore < 0) return "IN DEBT TO THE MOB";
+    if (totalScore > 1000000) return "FLORIDA KINGPIN 👑";
+    if (totalScore > 250000) return "MAJOR DISTRIBUTOR 💰";
+    if (totalScore > 50000) return "SYNDICATE BOSS";
+    if (totalScore > 10000) return "CORNER BOSS";
+    return "STREET HUSTLER";
+}
+
+function getRunResultLabel(result) {
+    if (result === 'survived') return 'Survived 30 days';
+    if (result === 'faction') return 'Killed by faction';
+    return 'Killed by police';
+}
+
+function isValidRunRecord(run) {
+    if (!run || typeof run !== 'object' || Array.isArray(run)) return false;
+    if (!Number.isInteger(run.score)) return false;
+    if (!Number.isInteger(run.day) || run.day < 1 || run.day > MAX_DAYS) return false;
+    if (!Number.isInteger(run.respect) || run.respect < 0) return false;
+    if (!['survived', 'police', 'faction'].includes(run.result)) return false;
+    if (!LOCATION_NAMES.includes(run.location)) return false;
+    if (typeof run.playedAt !== 'number' || !Number.isFinite(run.playedAt) || run.playedAt <= 0) return false;
+    return true;
+}
+
+function loadRunHistory() {
+    const empty = { bestScore: null, runs: [] };
+    let raw = null;
+    try {
+        raw = localStorage.getItem(RUN_HISTORY_STORAGE_KEY);
+    } catch {
+        return empty;
+    }
+    if (!raw) return empty;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return empty;
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.version !== RUN_HISTORY_VERSION) return empty;
+    const runs = Array.isArray(data.runs)
+        ? data.runs.filter(isValidRunRecord).slice(0, RUN_HISTORY_LIMIT).map(run => ({ ...run }))
+        : [];
+    let bestScore = Number.isInteger(data.bestScore) ? data.bestScore : null;
+    for (const run of runs) {
+        if (bestScore === null || run.score > bestScore) bestScore = run.score;
+    }
+    return { bestScore, runs };
+}
+
+function saveRunHistory(history) {
+    try {
+        localStorage.setItem(RUN_HISTORY_STORAGE_KEY, JSON.stringify({
+            version: RUN_HISTORY_VERSION,
+            bestScore: history.bestScore,
+            runs: history.runs
+        }));
+    } catch {}
+}
+
+function recordRun(score, result) {
+    const history = loadRunHistory();
+    const isNewBest = history.bestScore === null || score > history.bestScore;
+    const run = {
+        score,
+        day: Math.min(state.day, state.maxDays),
+        respect: state.respect,
+        result,
+        location: state.location,
+        playedAt: Date.now()
+    };
+    const next = {
+        bestScore: isNewBest ? score : history.bestScore,
+        runs: [run, ...history.runs].slice(0, RUN_HISTORY_LIMIT)
+    };
+    saveRunHistory(next);
+    return { ...next, isNewBest };
+}
+
+function renderRunHistory(history) {
+    const bestEl = document.getElementById('end-best');
+    if (bestEl) bestEl.textContent = formatMoney(history.bestScore ?? 0);
+    const newBestEl = document.getElementById('end-new-best');
+    if (newBestEl) newBestEl.classList.toggle('hidden', !history.isNewBest);
+
+    const list = document.getElementById('run-history-list');
+    if (list) {
+        list.replaceChildren(...history.runs.map((run, index) => {
+            const row = document.createElement('div');
+            const isCurrent = index === 0;
+            row.className = `flex justify-between items-center gap-2 rounded-lg border px-2.5 py-2 bg-slate-950/50 ${isCurrent ? 'border-accentCyan/30' : 'border-slate-800'}`;
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const scoreEl = document.createElement('p');
+            scoreEl.className = 'font-black text-sm text-slate-100';
+            scoreEl.textContent = formatMoney(run.score);
+            const metaEl = document.createElement('p');
+            metaEl.className = 'text-[10px] text-slate-400 leading-snug';
+            metaEl.textContent = `${getScoreRank(run.score)} • Day ${run.day} • ${getRunResultLabel(run.result)}`;
+            info.append(scoreEl, metaEl);
+            row.append(info);
+
+            if (isCurrent) {
+                const badge = document.createElement('span');
+                badge.className = 'text-[9px] font-black text-accentCyan bg-accentCyan/10 border border-accentCyan/30 px-1.5 py-0.5 rounded shrink-0';
+                badge.textContent = 'THIS RUN';
+                row.append(badge);
+            }
+            return row;
+        }));
+    }
+    const countEl = document.getElementById('run-history-count');
+    if (countEl) countEl.textContent = `${history.runs.length} ${history.runs.length === 1 ? 'RUN' : 'RUNS'}`;
+}
+
 function hasSeenHowToPlay() {
     try {
         return localStorage.getItem(HOW_TO_SEEN_STORAGE_KEY) === '1';
@@ -688,6 +810,7 @@ function resumeSavedGame() {
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
     state.maxTrade = 0;
+    currentRunSummary = null;
 
     updateUI();
     updateTicker(`Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`);
@@ -727,6 +850,7 @@ function initGame() {
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
     state.maxTrade = 0;
+    currentRunSummary = null;
 
     generatePrices();
     updateUI();
@@ -2202,21 +2326,21 @@ function endGame(died = false, deathCause = 'police') {
         subtitle.textContent = "You survived 30 days on the streets of Florida!";
     }
 
+    const rankText = getScoreRank(totalScore);
+
     document.getElementById('end-cash').textContent = formatMoney(finalCash);
     document.getElementById('end-bank').textContent = formatMoney(finalBank);
     document.getElementById('end-debt').textContent = formatMoney(finalDebt);
     document.getElementById('end-total').textContent = formatMoney(totalScore);
-
-    let rankText = "STREET HUSTLER";
-    if (totalScore < 0) rankText = "IN DEBT TO THE MOB";
-    else if (totalScore > 1000000) rankText = "FLORIDA KINGPIN 👑";
-    else if (totalScore > 250000) rankText = "MAJOR DISTRIBUTOR 💰";
-    else if (totalScore > 50000) rankText = "SYNDICATE BOSS";
-    else if (totalScore > 10000) rankText = "CORNER BOSS";
-
     document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
     const respectRank = getRespectRank();
     document.getElementById('end-respect').textContent = `${respectRank.name} • ${state.respect} respect`;
+
+    if (!currentRunSummary) {
+        const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : 'survived';
+        currentRunSummary = recordRun(totalScore, runResult);
+    }
+    renderRunHistory(currentRunSummary);
 }
 
 const BOOT_LOAD_MS = 5000;
