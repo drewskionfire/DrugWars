@@ -84,7 +84,7 @@ async function travelWithoutRaid(page, destination) {
 
 async function setTravelRandom(page, priceRoll, raidRoll = 0.99) {
   await page.evaluate(({ priceRoll: prices, raidRoll: raid }) => {
-    let remaining = prices < 0.4 ? 82 : 81;
+    let remaining = LOCATIONS.length * DRUG_DATA.length + (prices < 0.4 ? 2 : 1);
     Math.random = () => (remaining-- > 0 ? prices : raid);
   }, { priceRoll, raidRoll });
 }
@@ -111,7 +111,7 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   })));
 
   expect(drugs.map(drug => drug.id)).toEqual([
-    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote', 'flake',
+    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote', 'flake', 'syrup', 'redrock',
   ]);
 
   for (const drug of drugs) {

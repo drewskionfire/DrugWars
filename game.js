@@ -169,7 +169,7 @@ const COME_DOWN_PENALTY = 0.10;
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
 // The flag stays hidden from city names and the travel list.
-// Each state has one faction. Every Florida city belongs to the Florida faction.
+// Each state has one faction. Every city in a state belongs to that state's faction.
 const LOCATIONS = [
     { name: 'MIAMI', danger: true, state: 'FL' },
     { name: 'FT. LAUDERDALE', danger: false, state: 'FL' },
@@ -180,11 +180,18 @@ const LOCATIONS = [
     { name: 'TALLAHASSEE', danger: false, state: 'FL' },
     { name: 'JACKSONVILLE', danger: true, state: 'FL' },
     { name: 'GAINESVILLE', danger: true, state: 'FL' },
-    { name: 'PANAMA CITY', danger: false, state: 'FL' }
+    { name: 'PANAMA CITY', danger: false, state: 'FL' },
+    { name: 'ATLANTA', danger: true, state: 'GA' },
+    { name: 'SAVANNAH', danger: false, state: 'GA' },
+    { name: 'DALLAS', danger: true, state: 'TX' },
+    { name: 'HOUSTON', danger: true, state: 'TX' },
+    { name: 'AUSTIN', danger: false, state: 'TX' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
 const STATE_NAMES = {
-    FL: 'FLORIDA'
+    FL: 'FLORIDA',
+    GA: 'GEORGIA',
+    TX: 'TEXAS'
 };
 const FACTIONS = [
     {
@@ -192,6 +199,18 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
+    },
+    {
+        id: 'ga-syndicate',
+        state: 'GA',
+        name: 'GEORGIA SYNDICATE',
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: '🥤', high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
+    },
+    {
+        id: 'tx-outlaws',
+        state: 'TX',
+        name: 'TEXAS OUTLAWS',
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: '🪨', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -208,6 +227,11 @@ function getFactionForState(stateCode) {
 function getFactionForLocation(loc) {
     const entry = LOCATIONS.find(item => item.name === loc);
     return entry ? getFactionForState(entry.state) : null;
+}
+
+function getLocationStateName(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return entry ? (STATE_NAMES[entry.state] || entry.state) : '';
 }
 
 function getAllDrugs() {
@@ -449,12 +473,12 @@ function getSellPrice(price, loc, mods = getHighModifiers()) {
 const EVENTS = [
     { text: "Cops raid Jacksonville! Acid prices plummeting in Gainesville!", drug: 'acid', factor: 0.5, msg: "CHEAP ACID IN GAINESVILLE!", targetLoc: 'GAINESVILLE' },
     { text: "Addicts buy wild! Cocaine prices are through the roof!", drug: 'cocaine', factor: 2.0, msg: "COKE PRICES SURGE!", targetLoc: null },
-    { text: "A tanker bust lowers supply of Heroin across Florida!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
+    { text: "A tanker bust lowers supply of Heroin across the states!", drug: 'heroin', factor: 1.8, msg: "HEROIN PRICE SPIKE!", targetLoc: null },
     { text: "Local dispensaries flooded: Weed prices bottom out!", drug: 'weed', factor: 0.5, msg: "WEED IS DIRT CHEAP!", targetLoc: null },
     { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 2.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote arrived in Florida!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
 ];
 
 const WEAPONS = [
@@ -706,6 +730,11 @@ function parseSavedGame(raw) {
     const inventory = {};
     for (const drug of getAllDrugs()) {
         const amount = data.inventory[drug.id];
+        // Older saves have no counts for drugs added later.
+        if (amount === undefined) {
+            inventory[drug.id] = 0;
+            continue;
+        }
         if (!Number.isInteger(amount) || amount < 0) return null;
         inventory[drug.id] = amount;
     }
@@ -713,6 +742,11 @@ function parseSavedGame(raw) {
     const locationPrices = {};
     for (const loc of LOCATION_NAMES) {
         const prices = data.locationPrices[loc];
+        // Older saves have no prices for cities added later.
+        if (prices === undefined) {
+            locationPrices[loc] = generateBaseLocationPrices();
+            continue;
+        }
         if (!prices || typeof prices !== 'object') return null;
         locationPrices[loc] = {};
         for (const drug of DRUG_DATA) {
@@ -725,6 +759,11 @@ function parseSavedGame(raw) {
     const reputation = {};
     for (const faction of FACTIONS) {
         const rep = data.reputation[faction.state];
+        // Older saves have no reputation for factions added later.
+        if (rep === undefined) {
+            reputation[faction.state] = 0;
+            continue;
+        }
         if (typeof rep !== 'number' || !Number.isFinite(rep) || rep < FACTION_MIN_REPUTATION || rep > FACTION_MAX_REPUTATION) return null;
         reputation[faction.state] = Math.round(rep);
     }
@@ -873,6 +912,14 @@ function initGame() {
     }
 }
 
+function generateBaseLocationPrices() {
+    const prices = {};
+    DRUG_DATA.forEach(d => {
+        prices[d.id] = Math.floor(Math.random() * (d.max - d.min) + d.min);
+    });
+    return prices;
+}
+
 function generatePrices() {
     state.currentEvent = null;
     state.locationPrices = {};
@@ -1009,7 +1056,7 @@ function updateUI() {
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
-    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} Florida cities compared to ${state.location}`;
+    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} cities compared to ${state.location}`;
 
     renderMarketList();
     renderPriceComparison();
@@ -1571,7 +1618,7 @@ function renderTravelList() {
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
                     <span class="font-bold text-sm text-slate-100">${loc}</span>
-                    <p class="text-[10px] text-slate-400">${isCurrent ? 'Current Location' : 'Highway drive • Advances 1 Day'}</p>
+                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive • Advances 1 Day'}</p>
                 </div>
             </div>
             ${isCurrent
@@ -2394,7 +2441,7 @@ function endGame(died = false, deathCause = 'police') {
         iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
         title.textContent = "30 DAYS COMPLETED!";
         title.className = "text-2xl font-black text-slate-100 tracking-wider";
-        subtitle.textContent = "You survived 30 days on the streets of Florida!";
+        subtitle.textContent = "You survived 30 days on the streets!";
     }
 
     const rankText = getScoreRank(totalScore);

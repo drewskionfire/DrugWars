@@ -125,6 +125,43 @@ test('a version 1 save still loads, with respect starting at zero', async ({ pag
   expect(restored.inventory.ludes).toBe(legacy.inventory.ludes);
 });
 
+test('an older version 3 save without the new states still loads with defaults for them', async ({ page }) => {
+  await page.goto('/');
+  await buyLudes(page);
+  await travelTo(page, 'FT. LAUDERDALE');
+  const stripped = await page.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    delete saved.reputation.GA;
+    delete saved.reputation.TX;
+    delete saved.inventory.syrup;
+    delete saved.inventory.redrock;
+    delete saved.costBasis.syrup;
+    delete saved.costBasis.redrock;
+    for (const loc of ['ATLANTA', 'SAVANNAH', 'DALLAS', 'HOUSTON', 'AUSTIN']) delete saved.locationPrices[loc];
+    localStorage.setItem(key, JSON.stringify(saved));
+    return saved;
+  }, SAVE_KEY);
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  const restored = await readState(page);
+  expect(restored.inventory.ludes).toBe(stripped.inventory.ludes);
+  const extra = await page.evaluate(() => ({
+    reputation: { ...state.reputation },
+    syrup: state.inventory.syrup,
+    redrock: state.inventory.redrock,
+    atlanta: state.locationPrices.ATLANTA?.weed,
+    austin: state.locationPrices.AUSTIN?.peyote,
+  }));
+  expect(extra.reputation).toEqual({ FL: 0, GA: 0, TX: 0 });
+  expect(extra.syrup).toBe(0);
+  expect(extra.redrock).toBe(0);
+  expect(extra.atlanta).toBeGreaterThanOrEqual(200);
+  expect(extra.austin).toBeGreaterThanOrEqual(400);
+});
+
 test('a broken save falls back to a new run, and a finished run clears the save', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
