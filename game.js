@@ -1088,6 +1088,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     document.getElementById('modal-price').textContent = formatMoney(price);
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
+    updateTradeHighReplaceWarning(drug, isBuy);
 
     const qtyInput = document.getElementById('trade-qty');
     qtyInput.max = String(state.maxTrade);
@@ -1127,6 +1128,23 @@ function updateTradeHighInfo(drug) {
     title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
     bonus.textContent = `Bonus: ${drug.high.bonus}`;
     downside.textContent = `Downside: ${drug.high.downside}`;
+}
+
+function updateTradeHighReplaceWarning(drug, isBuy) {
+    const box = document.getElementById('modal-high-replace-warning');
+    const text = document.getElementById('modal-high-replace-text');
+    if (!box || !text) return;
+    const active = getActiveHigh();
+    if (!isBuy || !drug.high || !active) {
+        box.classList.add('hidden');
+        text.textContent = '';
+        return;
+    }
+    const daysLeft = `${active.remaining} ${active.remaining === 1 ? 'day' : 'days'} left`;
+    text.textContent = active.drug.id === drug.id
+        ? `Your active ${active.drug.name} high will end, and a new one will start. ${daysLeft}.`
+        : `Your active ${active.drug.name} high will end if you buy ${drug.name}. ${daysLeft}.`;
+    box.classList.remove('hidden');
 }
 
 function adjustQuantity(delta) {

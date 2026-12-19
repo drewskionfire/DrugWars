@@ -194,6 +194,41 @@ test('trade sheet shows the high duration, bonus, and downside before you buy', 
   await closeMarket(page);
 });
 
+test('trade sheet warns which active high a new purchase will replace', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 60000; updateUI(); });
+
+  // With no active high, the warning stays hidden.
+  await openMarket(page);
+  const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await expect(page.locator('#modal-high-replace-warning')).toBeHidden();
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+
+  await buyDrug(page, 'WEED', 1);
+
+  // A different drug names the active high that will end.
+  await openMarket(page);
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-high-replace-warning')).toBeVisible();
+  await expect(page.locator('#modal-high-replace-text')).toHaveText('Your active WEED high will end if you buy COCAINE. 2 days left.');
+  await page.locator('#tab-sell').click();
+  await expect(page.locator('#modal-high-replace-warning')).toBeHidden();
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+
+  // The same drug warns about the remaining days and the new high.
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await openMarket(page);
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
+  await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-high-replace-warning')).toBeVisible();
+  await expect(page.locator('#modal-high-replace-text')).toHaveText('Your active WEED high will end, and a new one will start. 1 day left.');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+});
+
 test('cocaine high raises sale prices 20% and costs 10 health each day', async ({ page }) => {
   await page.evaluate(() => { state.cash = 60000; updateUI(); });
   await buyDrug(page, 'COCAINE', 1);
