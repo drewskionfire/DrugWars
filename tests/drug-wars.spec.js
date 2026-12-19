@@ -232,7 +232,7 @@ async function readGameOver(page) {
   return page.evaluate(() => {
     const iconBox = document.getElementById('gameover-icon-box');
     const title = document.getElementById('gameover-title');
-    const playAgain = document.querySelector('#gameover-modal button');
+    const playAgain = document.getElementById('play-again-btn');
     return {
       title: title.textContent,
       subtitle: document.getElementById('gameover-subtitle').textContent,
@@ -1168,7 +1168,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
   expect(screen.iconBoxClass).toContain('border-rose-500');
   expect(screen.titleClass).toContain('text-rose-500');
 
-  await page.locator('#gameover-modal button').click();
+  await page.locator('#play-again-btn').click();
   await expectFreshGame(page);
 });
 
@@ -1309,7 +1309,7 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   expect(screen.iconSvgClass).toContain('text-amber-500');
   expect(screen.iconBoxClass).toContain('border-amber-500');
 
-  await page.locator('#gameover-modal button').click();
+  await page.locator('#play-again-btn').click();
   await expectFreshGame(page);
 });
 
