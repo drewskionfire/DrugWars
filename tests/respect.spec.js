@@ -123,7 +123,7 @@ test('selling at a profit adds respect, and selling at a loss adds none', async 
   await expect(page.locator('#stat-respect')).toHaveText('1 / 25');
   await expect(page.locator('#stat-rank')).toHaveText('NOBODY');
   let saved = await readSaved(page);
-  expect(saved.version).toBe(2);
+  expect(saved.version).toBe(3);
   expect(saved.respect).toBe(1);
   expect(saved.costBasis.weed).toBe(0);
   await closeMarket(page);
@@ -313,7 +313,7 @@ test('respect, rank, cost basis, and perks survive the auto-save restore', async
   await closeMarket(page);
 
   const saved = await readSaved(page);
-  expect(saved.version).toBe(2);
+  expect(saved.version).toBe(3);
   expect(saved.respect).toBe(85);
   expect(saved.costBasis.weed).toBe(5500);
 

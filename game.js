@@ -51,7 +51,7 @@ const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -124,6 +124,7 @@ const state = {
     locationPrices: {},
     reputation: {},
     high: null,
+    comeDown: 0,
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -153,6 +154,11 @@ const DEFAULT_HIGH_MODIFIERS = {
     respectMult: 1,
     healthPerDay: 0
 };
+// Tolerance: a repeat dose of the same drug while its high is active is weaker.
+const HIGH_MAX_DOSE = 3;
+// Come-down: one day of lower fight and run odds after a high wears off.
+const COME_DOWN_DAYS = 1;
+const COME_DOWN_PENALTY = 0.10;
 
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
@@ -219,36 +225,72 @@ function getActiveHigh() {
     if (!state.high) return null;
     const drug = findDrug(state.high.drugId);
     if (!drug || !drug.high || state.high.remaining <= 0) return null;
-    return { drug, high: drug.high, remaining: state.high.remaining };
+    const dose = clamp(state.high.dose || 1, 1, HIGH_MAX_DOSE);
+    return { drug, high: drug.high, remaining: state.high.remaining, dose };
+}
+
+function getToleranceMultiplier(dose) {
+    if (dose >= HIGH_MAX_DOSE) return 0.25;
+    if (dose === 2) return 0.5;
+    return 1;
+}
+
+function getToleranceEffects(drug, dose) {
+    const mult = getToleranceMultiplier(dose);
+    if (mult === 1) return drug.high.effects;
+    const scaled = {};
+    Object.entries(drug.high.effects).forEach(([key, value]) => {
+        if (key.endsWith('Mult')) {
+            scaled[key] = Math.round((1 + (value - 1) * mult) * 1000) / 1000;
+        } else if (key === 'healthPerDay') {
+            scaled[key] = Math.round(value * mult);
+        } else {
+            scaled[key] = Math.round(value * mult * 10000) / 10000;
+        }
+    });
+    return scaled;
 }
 
 function getHighModifiers() {
     const active = getActiveHigh();
-    if (!active) return { ...DEFAULT_HIGH_MODIFIERS };
-    return { ...DEFAULT_HIGH_MODIFIERS, ...active.high.effects };
+    if (!active) {
+        if (state.comeDown > 0) {
+            return { ...DEFAULT_HIGH_MODIFIERS, fightBonus: -COME_DOWN_PENALTY, escapeBonus: -COME_DOWN_PENALTY };
+        }
+        return { ...DEFAULT_HIGH_MODIFIERS };
+    }
+    return { ...DEFAULT_HIGH_MODIFIERS, ...getToleranceEffects(active.drug, active.dose) };
 }
 
 function startDrugHigh(drug) {
     if (!drug || !drug.high) return;
-    state.high = { drugId: drug.id, remaining: drug.high.days };
+    const active = getActiveHigh();
+    const isRepeat = active && active.drug.id === drug.id;
+    const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
+    state.high = { drugId: drug.id, remaining: drug.high.days, dose };
+    state.comeDown = 0;
 }
 
 // Called once per travel. Applies the per-day health change for the high that
 // was active on that day, then uses up one high day. Health never drops below 1.
 function advanceHighDay() {
     const active = getActiveHigh();
+    if (state.comeDown > 0) state.comeDown -= 1;
     if (!active) {
         state.high = null;
         return;
     }
-    const healthPerDay = active.high.effects.healthPerDay || 0;
+    const healthPerDay = getToleranceEffects(active.drug, active.dose).healthPerDay || 0;
     if (healthPerDay < 0) {
         state.health = Math.max(1, state.health + healthPerDay);
     } else if (healthPerDay > 0) {
         state.health = Math.min(state.maxHealth, state.health + healthPerDay);
     }
     state.high.remaining -= 1;
-    if (state.high.remaining <= 0) state.high = null;
+    if (state.high.remaining <= 0) {
+        state.high = null;
+        state.comeDown = COME_DOWN_DAYS;
+    }
 }
 
 function formatHighEffects(high) {
@@ -448,6 +490,7 @@ function getSaveSnapshot() {
         locationPrices: state.locationPrices,
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
+        comeDown: state.comeDown,
         respect: state.respect,
         costBasis: { ...state.costBasis },
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
@@ -516,7 +559,7 @@ function parseSavedGame(raw) {
     } catch {
         return null;
     }
-    if (!data || typeof data !== 'object' || ![1, SAVE_VERSION].includes(data.version)) return null;
+    if (!data || typeof data !== 'object' || ![1, 2, SAVE_VERSION].includes(data.version)) return null;
     const isLegacySave = data.version === 1;
     if (!Number.isInteger(data.day) || data.day < 1 || data.day > MAX_DAYS) return null;
     if (!LOCATION_NAMES.includes(data.location)) return null;
@@ -570,7 +613,14 @@ function parseSavedGame(raw) {
         const highDrug = findDrug(data.high.drugId);
         if (!highDrug || !highDrug.high) return null;
         if (!Number.isInteger(data.high.remaining) || data.high.remaining < 1 || data.high.remaining > highDrug.high.days) return null;
-        high = { drugId: highDrug.id, remaining: data.high.remaining };
+        const dose = data.version < 3 ? 1 : data.high.dose;
+        if (!Number.isInteger(dose) || dose < 1 || dose > HIGH_MAX_DOSE) return null;
+        high = { drugId: highDrug.id, remaining: data.high.remaining, dose };
+    }
+    let comeDown = 0;
+    if (data.version >= 3) {
+        if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > COME_DOWN_DAYS) return null;
+        comeDown = data.comeDown;
     }
     let currentEvent = null;
     if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
@@ -596,6 +646,7 @@ function parseSavedGame(raw) {
         respect,
         costBasis,
         high,
+        comeDown,
         currentEvent
     };
 }
@@ -630,6 +681,7 @@ function resumeSavedGame() {
     state.respect = saved.respect;
     state.costBasis = saved.costBasis;
     state.high = saved.high;
+    state.comeDown = saved.comeDown;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
     state.activeTradeDrug = null;
@@ -669,6 +721,7 @@ function initGame() {
     state.locationPrices = {};
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.high = null;
+    state.comeDown = 0;
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -838,13 +891,30 @@ function updateUI() {
 function renderHighState() {
     const row = document.getElementById('high-status-row');
     const chip = document.getElementById('high-chip');
+    const comeDownRow = document.getElementById('come-down-row');
     const active = getActiveHigh();
+    const chipPrefix = document.getElementById('high-chip-prefix');
+    const chipDrug = document.getElementById('high-chip-drug');
+    const chipDays = document.getElementById('high-chip-days');
+    const daysLeftText = days => `${days} ${days === 1 ? 'DAY' : 'DAYS'} LEFT`;
     if (!active) {
         if (row) row.classList.add('hidden');
-        if (chip) chip.classList.add('hidden');
+        const inComeDown = state.comeDown > 0;
+        if (comeDownRow) comeDownRow.classList.toggle('hidden', !inComeDown);
+        const comeDownDays = document.getElementById('stat-come-down-days');
+        if (comeDownDays) comeDownDays.textContent = daysLeftText(state.comeDown);
+        if (chip) {
+            chip.classList.toggle('hidden', !inComeDown);
+            if (inComeDown) {
+                if (chipPrefix) chipPrefix.textContent = '';
+                if (chipDrug) chipDrug.textContent = 'COME-DOWN';
+                if (chipDays) chipDays.textContent = daysLeftText(state.comeDown);
+            }
+        }
         return;
     }
-    const daysText = `${active.remaining} ${active.remaining === 1 ? 'DAY' : 'DAYS'} LEFT`;
+    if (comeDownRow) comeDownRow.classList.add('hidden');
+    const daysText = daysLeftText(active.remaining);
     if (row) {
         row.classList.remove('hidden');
         const drugEl = document.getElementById('stat-high-drug');
@@ -852,12 +922,14 @@ function renderHighState() {
         const effectsEl = document.getElementById('stat-high-effects');
         if (drugEl) drugEl.textContent = active.drug.name;
         if (daysEl) daysEl.textContent = daysText;
-        if (effectsEl) effectsEl.textContent = formatHighEffects(active.high);
+        if (effectsEl) {
+            const tolerance = active.dose > 1 ? `Tolerance: ${Math.round(getToleranceMultiplier(active.dose) * 100)}% effect. ` : '';
+            effectsEl.textContent = `${tolerance}${formatHighEffects(active.high)}`;
+        }
     }
     if (chip) {
         chip.classList.remove('hidden');
-        const chipDrug = document.getElementById('high-chip-drug');
-        const chipDays = document.getElementById('high-chip-days');
+        if (chipPrefix) chipPrefix.textContent = 'HIGH: ';
         if (chipDrug) chipDrug.textContent = active.drug.name;
         if (chipDays) chipDays.textContent = daysText;
     }
@@ -1139,9 +1211,11 @@ function getHighDayRangeText(days) {
 function getHighNumberRows(drug) {
     const effects = drug.high.effects;
     const now = getHighModifiers();
-    const high = { ...DEFAULT_HIGH_MODIFIERS, ...effects };
+    const active = getActiveHigh();
+    const nextDose = active && active.drug.id === drug.id ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
+    const high = { ...DEFAULT_HIGH_MODIFIERS, ...getToleranceEffects(drug, nextDose) };
     const changed = key => effects[key] !== undefined && effects[key] !== DEFAULT_HIGH_MODIFIERS[key];
-    const percent = value => `${Math.round(value * 100)}%`;
+    const percent = value => `${Math.round(value * 10000) / 100}%`;
     const signed = value => (value > 0 ? `+${value}` : String(value));
     const rows = [];
 
@@ -1181,6 +1255,7 @@ function getHighNumberRows(drug) {
 function updateTradeHighInfo(drug) {
     const title = document.getElementById('modal-high-title');
     const range = document.getElementById('modal-high-range');
+    const toleranceEl = document.getElementById('modal-high-tolerance');
     const bonus = document.getElementById('modal-high-bonus');
     const downside = document.getElementById('modal-high-downside');
     const numbersTitle = document.getElementById('modal-high-numbers-title');
@@ -1190,6 +1265,7 @@ function updateTradeHighInfo(drug) {
     if (!drug.high) {
         title.textContent = 'NO HIGH';
         if (range) range.textContent = '';
+        if (toleranceEl) toleranceEl.classList.add('hidden');
         bonus.textContent = '';
         downside.textContent = '';
         if (numbersTitle) numbersTitle.classList.add('hidden');
@@ -1198,6 +1274,17 @@ function updateTradeHighInfo(drug) {
     }
     title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
     if (range) range.textContent = getHighDayRangeText(drug.high.days);
+    const active = getActiveHigh();
+    if (toleranceEl) {
+        if (active && active.drug.id === drug.id) {
+            const nextDose = Math.min(HIGH_MAX_DOSE, active.dose + 1);
+            toleranceEl.textContent = `TOLERANCE — REPEAT DOSE GIVES ${Math.round(getToleranceMultiplier(nextDose) * 100)}% EFFECT`;
+            toleranceEl.classList.remove('hidden');
+        } else {
+            toleranceEl.classList.add('hidden');
+            toleranceEl.textContent = '';
+        }
+    }
     bonus.textContent = `Bonus: ${drug.high.bonus}`;
     downside.textContent = `Downside: ${drug.high.downside}`;
     const rows = getHighNumberRows(drug);

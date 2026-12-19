@@ -68,7 +68,7 @@
 
         <!-- Active High Chip (stays visible on short phones) -->
         <div id="high-chip" class="hidden sticky top-0 z-30 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-950/90 backdrop-blur-sm border border-amber-500/60 shadow-lg flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wide text-amber-200">
-            <span>HIGH: <span id="high-chip-drug">COCAINE</span></span>
+            <span><span id="high-chip-prefix">HIGH: </span><span id="high-chip-drug">COCAINE</span></span>
             <span id="high-chip-days" class="text-amber-100">3 DAYS LEFT</span>
         </div>
 
@@ -183,6 +183,15 @@
                     <span id="stat-high-days" class="text-amber-200">3 DAYS LEFT</span>
                 </div>
                 <p id="stat-high-effects" class="text-[9px] text-slate-400 mt-1">Bonus: +20% sale prices. Downside: -10 health each day.</p>
+            </div>
+
+            <!-- Come-Down Row -->
+            <div id="come-down-row" class="hidden card-3d p-2 rounded-xl border-rose-700/50">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-rose-300">COME-DOWN</span>
+                    <span id="stat-come-down-days" class="text-rose-200">1 DAY LEFT</span>
+                </div>
+                <p class="text-[9px] text-slate-400 mt-1">-10% fight odds. -10% chance to run from police.</p>
             </div>
         </div>
 
@@ -309,6 +318,7 @@
                 <div id="modal-high-info" class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 text-[10px] leading-snug">
                     <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (STARTS WHEN YOU BUY)</p>
                     <p id="modal-high-range" class="font-bold text-amber-100 mt-0.5">ACTIVE DAY 1–2 • ENDS ON DAY 3</p>
+                    <p id="modal-high-tolerance" class="hidden font-bold text-amber-300 mt-0.5">TOLERANCE — REPEAT DOSE GIVES 50% EFFECT</p>
                     <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +20% sale prices</p>
                     <p id="modal-high-downside" class="text-rose-300">Downside: -10 health each day</p>
                     <p id="modal-high-numbers-title" class="font-bold text-slate-400 uppercase tracking-wide mt-1.5">Now → while high</p>
