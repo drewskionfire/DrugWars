@@ -888,27 +888,27 @@ function renderMarketList() {
         const buyLocked = buyPrice === null;
         const activeHigh = getActiveHigh();
         const highBadge = activeHigh && activeHigh.drug.id === d.id
-            ? `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">HIGH • ${activeHigh.remaining}D</span>`
+            ? `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded">HIGH • ${activeHigh.remaining}D</span>`
             : '';
 
         let trendBadge = '';
         if (isEvent) {
             trendBadge = state.currentEvent.factor < 1
-                ? `<span class="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▼ CHEAP!</span>`
-                : `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">▲ HIGH!</span>`;
+                ? `<span class="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded">▼ CHEAP!</span>`
+                : `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded">▲ HIGH!</span>`;
         }
 
         let factionBadge = '';
         if (isExclusive) {
             if (buyLocked) {
-                factionBadge = `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • HOSTILE</span>`;
+                factionBadge = `<span class="text-[9px] bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold px-1.5 py-0.5 rounded">FACTION • HOSTILE</span>`;
             } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
-                factionBadge = `<span class="text-[9px] bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION • 25% OFF</span>`;
+                factionBadge = `<span class="text-[9px] bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold px-1.5 py-0.5 rounded">FACTION • 25% OFF</span>`;
             } else {
-                factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FACTION EXCLUSIVE</span>`;
+                factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded">FACTION EXCLUSIVE</span>`;
             }
         } else if (factionStatus === FACTION_STATUS.FRIENDLY) {
-            factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded ml-1.5">FRIENDLY • 50% OFF</span>`;
+            factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded">FRIENDLY • 50% OFF</span>`;
         }
 
         const card = document.createElement('div');
@@ -917,7 +917,7 @@ function renderMarketList() {
             <div onclick="openTradeModal('${d.id}', 'BUY')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
                 <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${d.icon}</span>
                 <div class="min-w-0">
-                    <div class="flex items-center flex-wrap gap-y-1">
+                    <div class="flex items-center flex-wrap gap-x-1.5 gap-y-1">
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
                         ${trendBadge}
                         ${factionBadge}
