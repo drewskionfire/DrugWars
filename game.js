@@ -310,21 +310,21 @@ function addRespect(amount) {
     return gained;
 }
 
-function getFineMultiplier() {
+function getFineMultiplier(mods = getHighModifiers()) {
     const rankMult = hasRespectPerk(5) ? 1 - RESPECT_PERKS.FINE_REDUCTION : 1;
-    const highMult = getHighModifiers().fineMult;
+    const highMult = mods.fineMult;
     return Math.round(rankMult * highMult * 1000) / 1000;
 }
 
-function getPoliceRaidChance(loc) {
+function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
-    return clamp(base + getHighModifiers().raidDelta, 0, 1);
+    return clamp(base + mods.raidDelta, 0, 1);
 }
 
-function getPoliceEscapeChance(loc) {
+function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_ESCAPE_CHANCE : POLICE_ESCAPE_CHANCE;
     const bonus = hasRespectPerk(3) ? RESPECT_PERKS.ESCAPE_CHANCE : 0;
-    return clamp(base + bonus + getHighModifiers().escapeBonus, 0.05, 0.95);
+    return clamp(base + bonus + mods.escapeBonus, 0.05, 0.95);
 }
 
 function getPoliceBribeCost(loc) {
@@ -340,11 +340,11 @@ function getPoliceFightFineRate(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
 }
 
-function getPoliceFightOdds() {
+function getPoliceFightOdds(mods = getHighModifiers()) {
     const weapon = WEAPONS.find(item => item.name === state.weapon);
     const base = weapon ? weapon.odds : 0.15;
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
-    return clamp(base + bonus + getHighModifiers().fightBonus, 0.05, 0.95);
+    return clamp(base + bonus + mods.fightBonus, 0.05, 0.95);
 }
 
 function getFactionFightOdds() {
@@ -364,7 +364,7 @@ function getExclusiveDrugPrice(faction, loc) {
     return faction.exclusiveDrug.price;
 }
 
-function getBuyPrice(basePrice, drugId, loc) {
+function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
     let price;
     if (isFactionExclusiveDrug(drugId)) {
         const faction = getFactionForLocation(loc);
@@ -376,16 +376,16 @@ function getBuyPrice(basePrice, drugId, loc) {
             ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
             : basePrice;
     }
-    const buyMult = getHighModifiers().buyMult;
+    const buyMult = mods.buyMult;
     return buyMult === 1 ? price : Math.floor(price * buyMult);
 }
 
-function getSellPrice(price, loc) {
+function getSellPrice(price, loc, mods = getHighModifiers()) {
     let sellPrice = isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
         sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
     }
-    const sellMult = getHighModifiers().sellMult;
+    const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
 
@@ -1114,20 +1114,98 @@ function updateTradeModalUI(preserveQtyInput = false) {
     actionBtn.disabled = state.tradeQty <= 0 || (isBuy && buyPrice === null);
 }
 
+function getHighDayRangeText(days) {
+    const start = state.day;
+    const lastActive = start + days - 1;
+    if (lastActive > state.maxDays) {
+        const active = start === state.maxDays ? `DAY ${start}` : `DAYS ${start}–${state.maxDays}`;
+        return `ACTIVE ${active} • RUN ENDS FIRST`;
+    }
+    const active = start === lastActive ? `DAY ${start}` : `DAYS ${start}–${lastActive}`;
+    return `ACTIVE ${active} • ENDS ON DAY ${lastActive + 1}`;
+}
+
+function getHighNumberRows(drug) {
+    const effects = drug.high.effects;
+    const now = getHighModifiers();
+    const high = { ...DEFAULT_HIGH_MODIFIERS, ...effects };
+    const changed = key => effects[key] !== undefined && effects[key] !== DEFAULT_HIGH_MODIFIERS[key];
+    const percent = value => `${Math.round(value * 100)}%`;
+    const signed = value => (value > 0 ? `+${value}` : String(value));
+    const rows = [];
+
+    if (changed('sellMult')) {
+        const basePrice = state.prices[drug.id] ?? 0;
+        rows.push(['Sale price here', `${formatMoney(getSellPrice(basePrice, state.location, now))} → ${formatMoney(getSellPrice(basePrice, state.location, high))}`]);
+    }
+    if (changed('buyMult')) {
+        const basePrice = state.prices[drug.id] ?? 0;
+        const before = getBuyPrice(basePrice, drug.id, state.location, now);
+        const after = getBuyPrice(basePrice, drug.id, state.location, high);
+        if (before !== null && after !== null) {
+            rows.push(['Buy price here', `${formatMoney(before)} → ${formatMoney(after)}`]);
+        }
+    }
+    if (changed('fineMult')) {
+        rows.push(['Fines', `${percent(getFineMultiplier(now))} → ${percent(getFineMultiplier(high))}`]);
+    }
+    if (changed('fightBonus')) {
+        rows.push(['Police fight odds', `${percent(getPoliceFightOdds(now))} → ${percent(getPoliceFightOdds(high))}`]);
+    }
+    if (changed('escapeBonus')) {
+        rows.push([`Run odds (${state.location})`, `${percent(getPoliceEscapeChance(state.location, now))} → ${percent(getPoliceEscapeChance(state.location, high))}`]);
+    }
+    if (changed('raidDelta')) {
+        rows.push([`Raid chance (${state.location})`, `${percent(getPoliceRaidChance(state.location, now))} → ${percent(getPoliceRaidChance(state.location, high))}`]);
+    }
+    if (changed('respectMult')) {
+        rows.push(['Respect from sales', `×${now.respectMult} → ×${high.respectMult}`]);
+    }
+    if (changed('healthPerDay')) {
+        rows.push(['Health each day', `${signed(now.healthPerDay)} → ${signed(high.healthPerDay)}`]);
+    }
+    return rows;
+}
+
 function updateTradeHighInfo(drug) {
     const title = document.getElementById('modal-high-title');
+    const range = document.getElementById('modal-high-range');
     const bonus = document.getElementById('modal-high-bonus');
     const downside = document.getElementById('modal-high-downside');
+    const numbersTitle = document.getElementById('modal-high-numbers-title');
+    const numbers = document.getElementById('modal-high-numbers');
     if (!title || !bonus || !downside) return;
+    if (numbers) numbers.replaceChildren();
     if (!drug.high) {
         title.textContent = 'NO HIGH';
+        if (range) range.textContent = '';
         bonus.textContent = '';
         downside.textContent = '';
+        if (numbersTitle) numbersTitle.classList.add('hidden');
+        if (numbers) numbers.classList.add('hidden');
         return;
     }
     title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
+    if (range) range.textContent = getHighDayRangeText(drug.high.days);
     bonus.textContent = `Bonus: ${drug.high.bonus}`;
     downside.textContent = `Downside: ${drug.high.downside}`;
+    const rows = getHighNumberRows(drug);
+    if (numbersTitle) numbersTitle.classList.toggle('hidden', rows.length === 0);
+    if (numbers) {
+        numbers.classList.toggle('hidden', rows.length === 0);
+        rows.forEach(([label, value]) => {
+            const row = document.createElement('p');
+            row.className = 'flex justify-between gap-2';
+            const labelEl = document.createElement('span');
+            labelEl.className = 'text-slate-400';
+            labelEl.textContent = label;
+            const valueEl = document.createElement('span');
+            valueEl.className = 'text-slate-100 font-bold';
+            valueEl.textContent = value;
+            row.append(labelEl, valueEl);
+            numbers.appendChild(row);
+        });
+    }
 }
 
 function updateTradeHighReplaceWarning(drug, isBuy) {
