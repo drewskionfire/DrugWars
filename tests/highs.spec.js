@@ -180,16 +180,73 @@ test('trade sheet shows the high duration, bonus, and downside before you buy', 
   await card.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
   await expect(page.locator('#modal-high-title')).toHaveText('HIGH — 3 DAYS (STARTS WHEN YOU BUY)');
+  await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 1–3 • ENDS ON DAY 4');
   await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +20% sale prices');
   await expect(page.locator('#modal-high-downside')).toHaveText('Downside: -10 health each day');
+  // MIAMI sale price: floor(20000 * 1.15) = 23000; cocaine high adds 20%: 27600.
+  const cocaineRows = page.locator('#modal-high-numbers p');
+  await expect(cocaineRows).toHaveCount(2);
+  await expect(cocaineRows.nth(0)).toContainText('Sale price here');
+  await expect(cocaineRows.nth(0)).toContainText('$23,000 → $27,600');
+  await expect(cocaineRows.nth(1)).toContainText('Health each day');
+  await expect(cocaineRows.nth(1)).toContainText('0 → -10');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
 
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-high-title')).toHaveText('HIGH — 2 DAYS (STARTS WHEN YOU BUY)');
+  await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 1–2 • ENDS ON DAY 3');
   await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +15% fight odds');
   await expect(page.locator('#modal-high-downside')).toHaveText('Downside: +10% police raid chance');
+  // MIAMI: fight odds 15% + 15% = 30%; raid chance 50% + 10% = 60%.
+  const weedRows = page.locator('#modal-high-numbers p');
+  await expect(weedRows).toHaveCount(2);
+  await expect(weedRows.nth(0)).toContainText('Police fight odds');
+  await expect(weedRows.nth(0)).toContainText('15% → 30%');
+  await expect(weedRows.nth(1)).toContainText('Raid chance (MIAMI)');
+  await expect(weedRows.nth(1)).toContainText('50% → 60%');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+});
+
+test('trade sheet high numbers show the day range and update while an active high is replaced', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 60000; updateUI(); });
+  await buyDrug(page, 'WEED', 1);
+
+  // Day 2 with WEED active: now values include WEED, and the new high shows its own range.
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await openMarket(page);
+  const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 2–4 • ENDS ON DAY 5');
+  // WEED has no sale bonus. FT. LAUDERDALE is safe: price, then +20% from the cocaine high.
+  const saleExpected = await page.evaluate(() => {
+    const price = state.prices.cocaine;
+    return `${formatMoney(price)} → ${formatMoney(Math.floor(price * 1.2))}`;
+  });
+  const cocaineRows = page.locator('#modal-high-numbers p');
+  await expect(cocaineRows).toHaveCount(2);
+  await expect(cocaineRows.nth(0)).toContainText(saleExpected);
+  await expect(cocaineRows.nth(1)).toContainText('0 → -10');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
+  await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  // Safe city: fight odds 15% -> 30%; raid chance 25% -> 35%. Now already has WEED.
+  const weedRows = page.locator('#modal-high-numbers p');
+  await expect(weedRows).toHaveCount(2);
+  await expect(weedRows.nth(0)).toContainText('30% → 30%');
+  await expect(weedRows.nth(1)).toContainText('Raid chance (FT. LAUDERDALE)');
+  await expect(weedRows.nth(1)).toContainText('35% → 35%');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+  await closeMarket(page);
+
+  // A high that outlasts the run says the run ends first.
+  await page.evaluate(() => { state.day = 30; updateUI(); });
+  await openMarket(page);
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAY 30 • RUN ENDS FIRST');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await closeMarket(page);
 });
