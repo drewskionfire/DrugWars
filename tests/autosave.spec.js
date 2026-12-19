@@ -210,7 +210,7 @@ test('run history saves each finished run, shows recent runs, and keeps the pers
   expect(first.runs[0]).toMatchObject({ score: -3500, day: 3, respect: 12, result: 'police', location: 'FT. LAUDERDALE' });
 
   // Play Again keeps history. A higher victory becomes the new best.
-  await page.locator('#gameover-modal button').click();
+  await page.locator('#play-again-btn').click();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await page.evaluate(() => {
     state.day = 31;
@@ -235,7 +235,7 @@ test('run history saves each finished run, shows recent runs, and keeps the pers
   await expect(rows.nth(1)).not.toContainText('THIS RUN');
 
   // A lower faction death keeps the personal best and goes to the top of history.
-  await page.locator('#gameover-modal button').click();
+  await page.locator('#play-again-btn').click();
   await page.evaluate(() => {
     state.day = 4;
     state.cash = 100;

@@ -50,6 +50,40 @@ const FACTION_TOUGHNESS = 2;
 const FRIENDLY_BUY_DISCOUNT = 0.5;
 const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
+const DEFAULT_RUN_MODE = 'classic';
+const NEW_RUN_MODES = ['classic', 'hard'];
+const RUN_MODES = {
+    classic: {
+        id: 'classic',
+        name: 'CLASSIC',
+        badge: 'CLASSIC MODE',
+        startCash: START_CASH,
+        startDebt: START_DEBT,
+        dayLimit: MAX_DAYS,
+        raidBonus: 0,
+        description: 'The standard 30-day run. Start with $2,000 cash and $5,500 debt.'
+    },
+    hard: {
+        id: 'hard',
+        name: 'HARD',
+        badge: 'HARD MODE — +10% RAID',
+        startCash: 1000,
+        startDebt: 7500,
+        dayLimit: MAX_DAYS,
+        raidBonus: 0.10,
+        description: 'A harder start: $1,000 cash and $7,500 debt. Cops raid 10% more often.'
+    },
+    freeplay: {
+        id: 'freeplay',
+        name: 'FREE PLAY',
+        badge: 'FREE PLAY — NO DAY LIMIT',
+        startCash: START_CASH,
+        startDebt: START_DEBT,
+        dayLimit: null,
+        raidBonus: 0,
+        description: 'No day limit. Continue your run after day 30 until you get wasted.'
+    }
+};
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
@@ -93,6 +127,7 @@ let avatarReaction = null;
 let avatarReactionTimer = null;
 let isPlayerDead = false;
 let currentRunSummary = null;
+let selectedRunMode = DEFAULT_RUN_MODE;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -111,6 +146,7 @@ const MODAL_IDS = [
 ];
 
 const state = {
+    mode: DEFAULT_RUN_MODE,
     day: 1,
     maxDays: MAX_DAYS,
     location: START_LOCATION,
@@ -214,6 +250,18 @@ const FACTIONS = [
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
+
+function getRunMode(modeId = state.mode) {
+    return RUN_MODES[modeId] || RUN_MODES[DEFAULT_RUN_MODE];
+}
+
+function hasDayLimit() {
+    return state.maxDays !== null && state.maxDays !== undefined;
+}
+
+function getRunModeRaidBonus() {
+    return getRunMode().raidBonus || 0;
+}
 
 function isDangerousLocation(loc) {
     const entry = LOCATIONS.find(item => item.name === loc);
@@ -406,7 +454,7 @@ function getFineMultiplier(mods = getHighModifiers()) {
 
 function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
-    return clamp(base + mods.raidDelta, 0, 1);
+    return clamp(base + getRunModeRaidBonus() + mods.raidDelta, 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -520,6 +568,7 @@ function getSaveSnapshot() {
     return {
         version: SAVE_VERSION,
         savedAt: Date.now(),
+        mode: state.mode,
         day: state.day,
         maxDays: state.maxDays,
         location: state.location,
@@ -573,7 +622,8 @@ function getRunResultLabel(result) {
 function isValidRunRecord(run) {
     if (!run || typeof run !== 'object' || Array.isArray(run)) return false;
     if (!Number.isInteger(run.score)) return false;
-    if (!Number.isInteger(run.day) || run.day < 1 || run.day > MAX_DAYS) return false;
+    if (!Number.isInteger(run.day) || run.day < 1) return false;
+    if (run.mode !== undefined && !RUN_MODES[run.mode]) return false;
     if (!Number.isInteger(run.respect) || run.respect < 0) return false;
     if (!['survived', 'police', 'faction'].includes(run.result)) return false;
     if (!LOCATION_NAMES.includes(run.location)) return false;
@@ -598,7 +648,7 @@ function loadRunHistory() {
     }
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.version !== RUN_HISTORY_VERSION) return empty;
     const runs = Array.isArray(data.runs)
-        ? data.runs.filter(isValidRunRecord).slice(0, RUN_HISTORY_LIMIT).map(run => ({ ...run }))
+        ? data.runs.filter(isValidRunRecord).slice(0, RUN_HISTORY_LIMIT).map(run => ({ ...run, mode: run.mode || DEFAULT_RUN_MODE }))
         : [];
     let bestScore = Number.isInteger(data.bestScore) ? data.bestScore : null;
     for (const run of runs) {
@@ -622,7 +672,8 @@ function recordRun(score, result) {
     const isNewBest = history.bestScore === null || score > history.bestScore;
     const run = {
         score,
-        day: Math.min(state.day, state.maxDays),
+        mode: state.mode,
+        day: hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day,
         respect: state.respect,
         result,
         location: state.location,
@@ -656,7 +707,8 @@ function renderRunHistory(history) {
             scoreEl.textContent = formatMoney(run.score);
             const metaEl = document.createElement('p');
             metaEl.className = 'text-[10px] text-slate-400 leading-snug';
-            metaEl.textContent = `${getScoreRank(run.score)} • Day ${run.day} • ${getRunResultLabel(run.result)}`;
+            const modeLabel = run.mode && run.mode !== DEFAULT_RUN_MODE ? `${getRunMode(run.mode).name} • ` : '';
+            metaEl.textContent = `${getScoreRank(run.score)} • ${modeLabel}Day ${run.day} • ${getRunResultLabel(run.result)}`;
             info.append(scoreEl, metaEl);
             row.append(info);
 
@@ -681,9 +733,39 @@ function hasSeenHowToPlay() {
     }
 }
 
+function renderRunModePicker() {
+    for (const prefix of ['howto', 'gameover']) {
+        const list = document.getElementById(`${prefix}-mode-list`);
+        if (!list) continue;
+        list.replaceChildren(...NEW_RUN_MODES.map(modeId => {
+            const mode = RUN_MODES[modeId];
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.mode = modeId;
+            const selected = selectedRunMode === modeId;
+            button.setAttribute('aria-pressed', String(selected));
+            button.textContent = mode.name;
+            button.className = selected
+                ? 'btn-3d btn-3d-amber py-2 text-[10px] font-black rounded-lg text-slate-950 tracking-wide'
+                : 'btn-3d btn-3d-slate py-2 text-[10px] font-extrabold rounded-lg text-slate-300 tracking-wide';
+            button.addEventListener('click', () => selectRunMode(modeId));
+            return button;
+        }));
+        const desc = document.getElementById(`${prefix}-mode-desc`);
+        if (desc) desc.textContent = getRunMode(selectedRunMode).description;
+    }
+}
+
+function selectRunMode(modeId) {
+    if (!NEW_RUN_MODES.includes(modeId)) return;
+    selectedRunMode = modeId;
+    renderRunModePicker();
+}
+
 function openHowToPlay() {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
+    renderRunModePicker();
     const list = document.getElementById('howto-respect-list');
     if (list) {
         list.replaceChildren(...RESPECT_RANKS.slice(1).map(rank => {
@@ -725,7 +807,12 @@ function parseSavedGame(raw) {
     }
     if (!data || typeof data !== 'object' || ![1, 2, SAVE_VERSION].includes(data.version)) return null;
     const isLegacySave = data.version === 1;
-    if (!Number.isInteger(data.day) || data.day < 1 || data.day > MAX_DAYS) return null;
+    const modeId = data.mode === undefined ? DEFAULT_RUN_MODE : data.mode;
+    if (typeof modeId !== 'string' || !RUN_MODES[modeId]) return null;
+    const mode = RUN_MODES[modeId];
+    if (!Number.isInteger(data.day) || data.day < 1) return null;
+    const maxAllowedDay = mode.dayLimit === null ? 9999 : mode.dayLimit;
+    if (data.day > maxAllowedDay) return null;
     if (!LOCATION_NAMES.includes(data.location)) return null;
     if (![data.cash, data.debt, data.bank].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return null;
     if (typeof data.maxHealth !== 'number' || !Number.isFinite(data.maxHealth) || data.maxHealth < BASE_MAX_HEALTH) return null;
@@ -807,8 +894,9 @@ function parseSavedGame(raw) {
         currentEvent = EVENTS[data.eventIndex];
     }
     return {
+        mode: mode.id,
         day: data.day,
-        maxDays: MAX_DAYS,
+        maxDays: mode.dayLimit,
         location: data.location,
         cash: data.cash,
         debt: data.debt,
@@ -842,6 +930,7 @@ function resumeSavedGame() {
 
     hideAllPopups();
     highlightNav('market');
+    state.mode = saved.mode;
     state.day = saved.day;
     state.maxDays = saved.maxDays;
     state.location = saved.location;
@@ -870,23 +959,27 @@ function resumeSavedGame() {
     currentRunSummary = null;
 
     updateUI();
-    updateTicker(`Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`);
+    updateTicker(hasDayLimit()
+        ? `Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`
+        : `Run restored — Free Play, Day ${state.day} in ${state.location}. Progress saves automatically.`);
     updateDeviceTime();
     return true;
 }
 
-function initGame() {
+function initGame(modeId = DEFAULT_RUN_MODE) {
+    const mode = getRunMode(modeId);
     clearSavedGame();
     hideAllPopups();
     isPlayerDead = false;
     clearAvatarReaction();
     highlightNav('market');
 
+    state.mode = mode.id;
     state.day = 1;
-    state.maxDays = MAX_DAYS;
+    state.maxDays = mode.dayLimit;
     state.location = START_LOCATION;
-    state.cash = START_CASH;
-    state.debt = START_DEBT;
+    state.cash = mode.startCash;
+    state.debt = mode.startDebt;
     state.loanLimit = BASE_LOAN_LIMIT;
     state.bank = 0;
     state.health = BASE_MAX_HEALTH;
@@ -908,9 +1001,11 @@ function initGame() {
     state.tradeQty = 0;
     state.maxTrade = 0;
     currentRunSummary = null;
+    selectedRunMode = mode.id === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
 
     generatePrices();
     updateUI();
+    renderRunModePicker();
     updateDeviceTime();
     if (hasSeenHowToPlay()) {
         saveGame();
@@ -1050,9 +1145,12 @@ function updateUI() {
     const localFaction = getFactionForLocation(state.location);
     if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
 
-    const progress = clamp((state.day / state.maxDays) * 100, 0, 100);
-    document.getElementById('day-text').textContent = `DAY ${state.day} / ${state.maxDays}`;
+    const dayLimit = hasDayLimit();
+    const progress = dayLimit ? clamp((state.day / state.maxDays) * 100, 0, 100) : 100;
+    document.getElementById('day-text').textContent = dayLimit ? `DAY ${state.day} / ${state.maxDays}` : `DAY ${state.day} / FREE`;
     document.getElementById('day-progress-bar').style.width = `${progress}%`;
+    const modeLine = document.getElementById('stat-mode');
+    if (modeLine) modeLine.textContent = getRunMode().badge;
     document.getElementById('current-location').textContent = state.location;
     document.getElementById('stat-cash').textContent = formatMoney(state.cash);
     document.getElementById('stat-debt').textContent = formatMoney(state.debt);
@@ -1390,7 +1488,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
 function getHighDayRangeText(days) {
     const start = state.day;
     const lastActive = start + days - 1;
-    if (lastActive > state.maxDays) {
+    if (hasDayLimit() && lastActive > state.maxDays) {
         const active = start === state.maxDays ? `DAY ${start}` : `DAYS ${start}–${state.maxDays}`;
         return `ACTIVE ${active} • RUN ENDS FIRST`;
     }
@@ -1650,7 +1748,7 @@ function travelTo(loc) {
 
     closeTravelModal();
 
-    if (state.day > state.maxDays) {
+    if (hasDayLimit() && state.day > state.maxDays) {
         endGame();
         return;
     }
@@ -1900,7 +1998,7 @@ function getClinicAvailability() {
     if (state.health >= state.maxHealth) {
         return { canUse: false, label: 'HEALTH IS FULL', note: 'Your health is already full. No checkup needed.' };
     }
-    if (state.day >= state.maxDays) {
+    if (hasDayLimit() && state.day >= state.maxDays) {
         return { canUse: false, label: 'NO DAYS LEFT', note: 'Today is the last day. There is no time for a checkup.' };
     }
     if (state.cash < CLINIC_COST) {
@@ -1949,7 +2047,7 @@ function useClinic() {
     state.health = state.maxHealth;
     closeClinicModal();
     clearAvatarReaction();
-    if (state.day > state.maxDays) {
+    if (hasDayLimit() && state.day > state.maxDays) {
         endGame();
         return;
     }
@@ -2297,7 +2395,9 @@ function renderTrapHouse() {
     const backdropSrc = backdrop ? backdrop.getAttribute('src') : '';
     if (avatarBg && backdropSrc) avatarBg.style.backgroundImage = `url("${backdropSrc}")`;
 
-    setText('trap-house-subtitle', `${state.location} • DAY ${state.day} / ${state.maxDays}`);
+    const mode = getRunMode();
+    const dayText = hasDayLimit() ? `${state.day} / ${state.maxDays}` : `${state.day} / FREE`;
+    setText('trap-house-subtitle', `${state.location} • ${mode.name} • DAY ${dayText}`);
     setText('trap-status', emotion.toUpperCase());
     setText('trap-level', `LEVEL ${level} • ${rank.name}`);
     setText('trap-location', state.location);
@@ -2307,12 +2407,12 @@ function renderTrapHouse() {
     setText('trap-cash', formatMoney(state.cash));
     setText('trap-bank', formatMoney(state.bank));
     setText('trap-debt', formatMoney(state.debt));
-    setText('trap-days-left', String(Math.max(0, state.maxDays - state.day + 1)));
+    setText('trap-days-left', hasDayLimit() ? String(Math.max(0, state.maxDays - state.day + 1)) : 'NO LIMIT');
     setText('trap-weapon', state.weapon);
     setText('trap-armor', state.hasArmor ? 'Kevlar Body Armor' : 'None');
     setText('trap-health', `${state.health}/${state.maxHealth}`);
     setText('trap-coat', `${getUsedSlots()} / ${state.coatMax}`);
-    setText('trap-day', `${state.day} / ${state.maxDays}`);
+    setText('trap-day', dayText);
     setText('trap-location-stat', state.location);
     setText('trap-respect', nextRank ? `${state.respect} / ${nextRank.threshold}` : `${state.respect} (MAX)`);
     setText('trap-perk', rank.perk);
@@ -2432,6 +2532,7 @@ function endGame(died = false, deathCause = 'police') {
     const finalBank = state.bank;
     const finalDebt = state.debt;
     const totalScore = finalCash + finalBank - finalDebt;
+    const endedDay = hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day;
 
     if (died) {
         const deadAvatar = document.createElement('img');
@@ -2444,8 +2545,8 @@ function endGame(died = false, deathCause = 'police') {
         title.className = "text-2xl font-black text-rose-500 tracking-wider";
         const faction = getFactionForLocation(state.location);
         subtitle.textContent = deathCause === 'faction' && faction
-            ? `The ${faction.name} got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`
-            : `Officer Hardass got you. Game ended on Day ${Math.min(state.day, state.maxDays)}`;
+            ? `The ${faction.name} got you. Game ended on Day ${endedDay}`
+            : `Officer Hardass got you. Game ended on Day ${endedDay}`;
     } else {
         iconBox.innerHTML = '<svg class="icon w-10 h-10 text-amber-500" aria-hidden="true"><use href="#i-trophy"></use></svg>';
         iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
@@ -2461,6 +2562,8 @@ function endGame(died = false, deathCause = 'police') {
     document.getElementById('end-debt').textContent = formatMoney(finalDebt);
     document.getElementById('end-total').textContent = formatMoney(totalScore);
     document.getElementById('end-rank').textContent = `RANK: ${rankText}`;
+    const endMode = document.getElementById('end-mode');
+    if (endMode) endMode.textContent = getRunMode().name;
     const respectRank = getRespectRank();
     document.getElementById('end-respect').textContent = `${respectRank.name} • ${state.respect} respect`;
 
@@ -2469,6 +2572,38 @@ function endGame(died = false, deathCause = 'police') {
         currentRunSummary = recordRun(totalScore, runResult);
     }
     renderRunHistory(currentRunSummary);
+
+    const freePlayWrap = document.getElementById('gameover-freeplay-wrap');
+    if (freePlayWrap) freePlayWrap.classList.toggle('hidden', died || state.mode === RUN_MODES.freeplay.id);
+    selectedRunMode = state.mode === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
+    renderRunModePicker();
+}
+
+function playAgain() {
+    initGame(selectedRunMode);
+}
+
+function startSelectedRun() {
+    const modeId = selectedRunMode;
+    dismissHowToPlay();
+    initGame(modeId);
+}
+
+function restartRun() {
+    initGame(state.mode === RUN_MODES.freeplay.id ? DEFAULT_RUN_MODE : state.mode);
+}
+
+function continueFreePlay() {
+    if (state.mode === RUN_MODES.freeplay.id) return;
+    state.mode = RUN_MODES.freeplay.id;
+    state.maxDays = RUN_MODES.freeplay.dayLimit;
+    currentRunSummary = null;
+    document.getElementById('gameover-modal').classList.add('hidden');
+    highlightNav('market');
+    generatePrices();
+    updateUI();
+    updateTicker(`FREE PLAY — no day limit. Keep trading from Day ${state.day}.`);
+    saveGame();
 }
 
 const BOOT_LOAD_MS = 5000;
