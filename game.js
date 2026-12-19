@@ -11,6 +11,7 @@ const COAT_UPGRADE_AMOUNT = 50;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
+const CLINIC_COST = 1500;
 const LOAN_AMOUNT = 2000;
 const BASE_LOAN_LIMIT = 25000;
 const LOAN_LIMIT_FIRST_THRESHOLD = 100000;
@@ -100,6 +101,7 @@ const MODAL_IDS = [
     'travel-modal',
     'bank-modal',
     'shark-modal',
+    'clinic-modal',
     'gun-modal',
     'police-modal',
     'faction-modal',
@@ -275,8 +277,9 @@ function startDrugHigh(drug) {
     state.comeDown = 0;
 }
 
-// Called once per travel. Applies the per-day health change for the high that
-// was active on that day, then uses up one high day. Health never drops below 1.
+// Called once per new day (travel or clinic). Applies the per-day health change
+// for the high that was active on that day, then uses up one high day. Health
+// never drops below 1.
 function advanceHighDay() {
     const active = getActiveHigh();
     if (state.comeDown > 0) state.comeDown -= 1;
@@ -295,6 +298,14 @@ function advanceHighDay() {
         state.high = null;
         state.comeDown = COME_DOWN_DAYS;
     }
+}
+
+// Advances one day for any action that spends a day (travel or clinic).
+function advanceDay() {
+    state.day += 1;
+    state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+    advanceHighDay();
 }
 
 function formatHighEffects(high) {
@@ -1004,6 +1015,7 @@ function updateUI() {
     renderPriceComparison();
     renderBankState();
     renderSharkState();
+    renderClinicState();
     renderWeaponShopState();
     renderFactionState();
     updatePlayerAvatar();
@@ -1580,10 +1592,7 @@ function travelTo(loc) {
     if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
     state.location = loc;
-    state.day += 1;
-    state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
-    state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
-    advanceHighDay();
+    advanceDay();
 
     closeTravelModal();
 
@@ -1830,6 +1839,68 @@ function borrowLoanShark() {
     state.debt += amount;
     updateUI();
     openLoanSharkModal();
+    saveGame();
+}
+
+function getClinicAvailability() {
+    if (state.health >= state.maxHealth) {
+        return { canUse: false, label: 'HEALTH IS FULL', note: 'Your health is already full. No checkup needed.' };
+    }
+    if (state.day >= state.maxDays) {
+        return { canUse: false, label: 'NO DAYS LEFT', note: 'Today is the last day. There is no time for a checkup.' };
+    }
+    if (state.cash < CLINIC_COST) {
+        return { canUse: false, label: 'NOT ENOUGH CASH', note: `You need ${formatMoney(CLINIC_COST)} in cash for a checkup.` };
+    }
+    return {
+        canUse: true,
+        label: `FULL CHECKUP — ${formatMoney(CLINIC_COST)} + 1 DAY`,
+        note: 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
+    };
+}
+
+function openClinicModal() {
+    hideAllPopups();
+    document.getElementById('clinic-modal').classList.remove('hidden');
+    highlightNav('market');
+    renderClinicState();
+}
+
+function closeClinicModal() {
+    document.getElementById('clinic-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function renderClinicState() {
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    setText('clinic-cost', formatMoney(CLINIC_COST));
+    setText('clinic-hp-current', `${state.health}/${state.maxHealth}`);
+    setText('clinic-hp-after', `${state.maxHealth}/${state.maxHealth}`);
+    setText('clinic-cash-after', state.cash >= CLINIC_COST ? formatMoney(state.cash - CLINIC_COST) : '—');
+    setText('clinic-debt-after', formatMoney(Math.floor(state.debt * (1 + DAILY_DEBT_RATE))));
+    const availability = getClinicAvailability();
+    setText('clinic-heal-label', availability.label);
+    setText('clinic-note', availability.note);
+    const healBtn = document.getElementById('clinic-heal-btn');
+    if (healBtn) healBtn.disabled = !availability.canUse;
+}
+
+function useClinic() {
+    if (!getClinicAvailability().canUse) return;
+    state.cash -= CLINIC_COST;
+    advanceDay();
+    state.health = state.maxHealth;
+    closeClinicModal();
+    clearAvatarReaction();
+    if (state.day > state.maxDays) {
+        endGame();
+        return;
+    }
+    generatePrices();
+    updateUI();
     saveGame();
 }
 

@@ -7,6 +7,7 @@ const MODAL_IDS = [
   'travel-modal',
   'bank-modal',
   'shark-modal',
+  'clinic-modal',
   'gun-modal',
   'police-modal',
   'faction-modal',
@@ -1212,4 +1213,85 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
 
   await page.locator('#gameover-modal button').click();
   await expectFreshGame(page);
+});
+
+test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances interest and highs', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await page.evaluate(() => {
+    state.day = 5;
+    state.health = 20;
+    state.cash = 2000;
+    state.bank = 1000;
+    state.debt = 5000;
+    state.high = { drugId: 'cocaine', remaining: 1, dose: 1 };
+    updateUI();
+  });
+  await expect(page.locator('#stat-health')).toHaveText('20/100');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
+
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+  expect(await readVisibleModals(page)).toEqual(['clinic-modal']);
+  await expect(page.locator('#clinic-hp-current')).toHaveText('20/100');
+  await expect(page.locator('#clinic-hp-after')).toHaveText('100/100');
+  await expect(page.locator('#clinic-cost')).toHaveText('$1,500');
+  await expect(page.locator('#clinic-cash-after')).toHaveText('$500');
+  await expect(page.locator('#clinic-debt-after')).toHaveText('$5,500');
+  await expect(page.locator('#clinic-note')).toHaveText('One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.');
+  await expect(page.locator('#clinic-heal-label')).toHaveText('FULL CHECKUP — $1,500 + 1 DAY');
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+
+  const after = await readState(page);
+  expect(after).toMatchObject({ day: 6, health: 100, maxHealth: 100, cash: 500, bank: 1050, debt: 5500 });
+  expect(await page.evaluate(() => ({ high: state.high, comeDown: state.comeDown }))).toEqual({ high: null, comeDown: 1 });
+  await expect(page.locator('#stat-health')).toHaveText('100/100');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSave')));
+  expect(saved).toMatchObject({ day: 6, health: 100, cash: 500, bank: 1050, debt: 5500, high: null, comeDown: 1 });
+
+  await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 6 / 30');
+  await expect(page.locator('#stat-health')).toHaveText('100/100');
+  expect(await readState(page)).toMatchObject({ day: 6, health: 100, cash: 500, bank: 1050, debt: 5500 });
+});
+
+test('clinic: checkup is blocked at full health, without enough cash, and on day 30', async ({ page }) => {
+  await page.evaluate(() => { state.health = 100; state.cash = 2000; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+  await expect(page.locator('#clinic-heal-label')).toHaveText('HEALTH IS FULL');
+  await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
+  await expect(page.locator('#clinic-note')).toHaveText('Your health is already full. No checkup needed.');
+  await expect(page.locator('#clinic-cash-after')).toHaveText('$500');
+  await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+
+  await page.evaluate(() => { state.health = 40; state.cash = 1499; state.day = 2; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-heal-label')).toHaveText('NOT ENOUGH CASH');
+  await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
+  await expect(page.locator('#clinic-note')).toHaveText('You need $1,500 in cash for a checkup.');
+  await expect(page.locator('#clinic-cash-after')).toHaveText('—');
+  await page.evaluate(() => useClinic());
+  expect(await readState(page)).toMatchObject({ day: 2, health: 40, cash: 1499 });
+  await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
+
+  await page.evaluate(() => { state.health = 40; state.cash = 2000; state.day = 30; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+  await expect(page.locator('#clinic-heal-label')).toHaveText('NO DAYS LEFT');
+  await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
+  await expect(page.locator('#clinic-note')).toHaveText('Today is the last day. There is no time for a checkup.');
+  await page.evaluate(() => useClinic());
+  expect(await readState(page)).toMatchObject({ day: 30, health: 40, cash: 2000 });
+  await expect(page.locator('#gameover-modal')).toBeHidden();
 });
