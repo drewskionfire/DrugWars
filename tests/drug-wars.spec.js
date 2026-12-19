@@ -317,8 +317,8 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
 
   for (const loc of locations) {
     if (loc.name === current) continue;
-    // 0.4 is above the safe raid chance (0.25) and below the danger raid chance (0.50).
-    await setTravelRandom(page, 0.5, 0.4);
+    // 0.35 is above the safe raid chance (0.25) and below the danger raid chance (0.40).
+    await setTravelRandom(page, 0.5, 0.35);
     await openTravel(page);
     await expect(page.locator('#travel-list')).not.toContainText('*');
     await clickTravel(page, loc.name);
@@ -411,8 +411,8 @@ test('factions: each state has one faction that starts neutral with a custom exc
         high: {
           days: 3,
           bonus: '+25% fight odds',
-          downside: '+20% police raid chance, fines 20% higher',
-          effects: { fightBonus: 0.25, raidDelta: 0.20, fineMult: 1.2 },
+          downside: '+10% police raid chance, fines 20% higher',
+          effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 },
         },
       },
     },
