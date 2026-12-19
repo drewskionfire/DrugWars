@@ -837,19 +837,30 @@ function updateUI() {
 
 function renderHighState() {
     const row = document.getElementById('high-status-row');
-    if (!row) return;
+    const chip = document.getElementById('high-chip');
     const active = getActiveHigh();
     if (!active) {
-        row.classList.add('hidden');
+        if (row) row.classList.add('hidden');
+        if (chip) chip.classList.add('hidden');
         return;
     }
-    row.classList.remove('hidden');
-    const drugEl = document.getElementById('stat-high-drug');
-    const daysEl = document.getElementById('stat-high-days');
-    const effectsEl = document.getElementById('stat-high-effects');
-    if (drugEl) drugEl.textContent = active.drug.name;
-    if (daysEl) daysEl.textContent = `${active.remaining} ${active.remaining === 1 ? 'DAY' : 'DAYS'} LEFT`;
-    if (effectsEl) effectsEl.textContent = formatHighEffects(active.high);
+    const daysText = `${active.remaining} ${active.remaining === 1 ? 'DAY' : 'DAYS'} LEFT`;
+    if (row) {
+        row.classList.remove('hidden');
+        const drugEl = document.getElementById('stat-high-drug');
+        const daysEl = document.getElementById('stat-high-days');
+        const effectsEl = document.getElementById('stat-high-effects');
+        if (drugEl) drugEl.textContent = active.drug.name;
+        if (daysEl) daysEl.textContent = daysText;
+        if (effectsEl) effectsEl.textContent = formatHighEffects(active.high);
+    }
+    if (chip) {
+        chip.classList.remove('hidden');
+        const chipDrug = document.getElementById('high-chip-drug');
+        const chipDays = document.getElementById('high-chip-days');
+        if (chipDrug) chipDrug.textContent = active.drug.name;
+        if (chipDays) chipDays.textContent = daysText;
+    }
 }
 
 function renderRespectState() {
