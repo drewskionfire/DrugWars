@@ -253,6 +253,7 @@ test('run history saves each finished run, shows recent runs, and keeps the pers
   });
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#end-total')).toHaveText('-$3,500');
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (CLASSIC):');
   await expect(page.locator('#end-best')).toHaveText('-$3,500');
   await expect(page.locator('#end-new-best')).toBeVisible();
   await expect(page.locator('#run-history-count')).toHaveText('1 RUN');
@@ -264,7 +265,7 @@ test('run history saves each finished run, shows recent runs, and keeps the pers
   await expect(rows.nth(0)).toContainText('Killed by police');
   await expect(rows.nth(0)).toContainText('THIS RUN');
   const first = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(first).toMatchObject({ version: 1, bestScore: -3500 });
+  expect(first).toMatchObject({ version: 2, bestScores: { classic: -3500, hard: null, freeplay: null } });
   expect(first.runs).toHaveLength(1);
   expect(first.runs[0]).toMatchObject({ score: -3500, day: 3, respect: 12, result: 'police', location: 'FT. LAUDERDALE' });
 
@@ -362,8 +363,8 @@ test('run history keeps the five latest runs and starts clean after bad data', a
   await expect(rows.nth(0)).toContainText('Survived 30 days');
   await expect(rows.nth(4)).toContainText('Day 2');
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(stored.version).toBe(1);
-  expect(stored.bestScore).toBe(6000);
+  expect(stored.version).toBe(2);
+  expect(stored.bestScores).toEqual({ classic: 6000, hard: null, freeplay: null });
   expect(stored.runs.map(run => run.score)).toEqual([6000, 5000, 4000, 3000, 2000]);
   expect(stored.runs[0].day).toBe(30);
 });

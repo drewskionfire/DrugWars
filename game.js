@@ -87,7 +87,7 @@ const RUN_MODES = {
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
-const RUN_HISTORY_VERSION = 1;
+const RUN_HISTORY_VERSION = 2;
 const RUN_HISTORY_LIMIT = 5;
 const SAVE_VERSION = 3;
 const RESPECT_PER_PROFIT = 500;
@@ -657,8 +657,12 @@ function isValidRunRecord(run) {
     return true;
 }
 
+function createEmptyBestScores() {
+    return Object.fromEntries(Object.keys(RUN_MODES).map(modeId => [modeId, null]));
+}
+
 function loadRunHistory() {
-    const empty = { bestScore: null, runs: [] };
+    const empty = { bestScores: createEmptyBestScores(), runs: [] };
     let raw = null;
     try {
         raw = localStorage.getItem(RUN_HISTORY_STORAGE_KEY);
@@ -672,22 +676,40 @@ function loadRunHistory() {
     } catch {
         return empty;
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data) || data.version !== RUN_HISTORY_VERSION) return empty;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return empty;
+    const isLegacy = data.version === 1;
+    if (!isLegacy && data.version !== RUN_HISTORY_VERSION) return empty;
     const runs = Array.isArray(data.runs)
         ? data.runs.filter(isValidRunRecord).slice(0, RUN_HISTORY_LIMIT).map(run => ({ ...run, mode: run.mode || DEFAULT_RUN_MODE }))
         : [];
-    let bestScore = Number.isInteger(data.bestScore) ? data.bestScore : null;
-    for (const run of runs) {
-        if (bestScore === null || run.score > bestScore) bestScore = run.score;
+    const bestScores = createEmptyBestScores();
+    if (!isLegacy && data.bestScores && typeof data.bestScores === 'object' && !Array.isArray(data.bestScores)) {
+        for (const modeId of Object.keys(bestScores)) {
+            if (Number.isInteger(data.bestScores[modeId])) bestScores[modeId] = data.bestScores[modeId];
+        }
     }
-    return { bestScore, runs };
+    // A run only counts toward the best of its own mode, so Free Play never changes a 30-day best.
+    for (const run of runs) {
+        const best = bestScores[run.mode];
+        if (best === null || run.score > best) bestScores[run.mode] = run.score;
+    }
+    if (isLegacy && Number.isInteger(data.bestScore)) {
+        // The old shared best belongs to a 30-day mode unless a recorded Free Play run reached it.
+        const freePlayReachedIt = runs.some(run => run.mode === 'freeplay' && run.score >= data.bestScore);
+        if (!freePlayReachedIt) {
+            const modesWithRuns = new Set(runs.map(run => run.mode));
+            const target = NEW_RUN_MODES.find(modeId => modesWithRuns.has(modeId)) || DEFAULT_RUN_MODE;
+            if (bestScores[target] === null || data.bestScore > bestScores[target]) bestScores[target] = data.bestScore;
+        }
+    }
+    return { bestScores, runs };
 }
 
 function saveRunHistory(history) {
     try {
         localStorage.setItem(RUN_HISTORY_STORAGE_KEY, JSON.stringify({
             version: RUN_HISTORY_VERSION,
-            bestScore: history.bestScore,
+            bestScores: history.bestScores,
             runs: history.runs
         }));
     } catch {}
@@ -695,10 +717,14 @@ function saveRunHistory(history) {
 
 function recordRun(score, result) {
     const history = loadRunHistory();
-    const isNewBest = history.bestScore === null || score > history.bestScore;
+    const modeId = getRunMode().id;
+    const bestScores = { ...history.bestScores };
+    const previousBest = bestScores[modeId] ?? null;
+    const isNewBest = previousBest === null || score > previousBest;
+    if (isNewBest) bestScores[modeId] = score;
     const run = {
         score,
-        mode: state.mode,
+        mode: modeId,
         day: hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day,
         respect: state.respect,
         result,
@@ -706,16 +732,18 @@ function recordRun(score, result) {
         playedAt: Date.now()
     };
     const next = {
-        bestScore: isNewBest ? score : history.bestScore,
+        bestScores,
         runs: [run, ...history.runs].slice(0, RUN_HISTORY_LIMIT)
     };
     saveRunHistory(next);
-    return { ...next, isNewBest };
+    return { ...next, mode: modeId, bestScore: bestScores[modeId], isNewBest };
 }
 
 function renderRunHistory(history) {
     const bestEl = document.getElementById('end-best');
     if (bestEl) bestEl.textContent = formatMoney(history.bestScore ?? 0);
+    const bestLabelEl = document.getElementById('end-best-label');
+    if (bestLabelEl) bestLabelEl.textContent = `PERSONAL BEST (${getRunMode(history.mode || state.mode).name}):`;
     const newBestEl = document.getElementById('end-new-best');
     if (newBestEl) newBestEl.classList.toggle('hidden', !history.isNewBest);
 
