@@ -121,10 +121,12 @@ const AVATAR_EMOTIONS = {
     shot: './assets/avatar-shot-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
+const GAME_MESSAGE_DURATION_MS = 6000;
 const BIG_SALE_THRESHOLD = 5000;
 const LOW_HEALTH_RATIO = 0.3;
 let avatarReaction = null;
 let avatarReactionTimer = null;
+let gameMessageTimer = null;
 let isPlayerDead = false;
 let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
@@ -591,6 +593,53 @@ function updateDeviceTime() {
     timeElement.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+const GAME_MESSAGE_CARD_BASE = 'pointer-events-auto mx-auto max-w-sm rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-md flex items-start gap-2.5';
+const GAME_MESSAGE_ICON_WRAP_BASE = 'w-7 h-7 rounded-lg border flex items-center justify-center shrink-0';
+const GAME_MESSAGE_STYLES = {
+    info: {
+        card: 'bg-slate-900/95 border-cyan-500/50',
+        iconWrap: 'bg-cyan-500/15 border-cyan-500/30 text-accentCyan',
+        icon: '#i-megaphone'
+    },
+    success: {
+        card: 'bg-emerald-950/95 border-emerald-500/50',
+        iconWrap: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300',
+        icon: '#i-star'
+    },
+    danger: {
+        card: 'bg-rose-950/95 border-rose-500/60',
+        iconWrap: 'bg-rose-500/15 border-rose-500/30 text-rose-300',
+        icon: '#i-shield-alert'
+    }
+};
+
+function showGameMessage(message, type = 'info') {
+    const banner = document.getElementById('game-message');
+    const card = document.getElementById('game-message-card');
+    const iconWrap = document.getElementById('game-message-icon-wrap');
+    const icon = document.getElementById('game-message-icon');
+    const text = document.getElementById('game-message-text');
+    if (!banner || !card || !text) return;
+    const typeName = GAME_MESSAGE_STYLES[type] ? type : 'info';
+    const style = GAME_MESSAGE_STYLES[typeName];
+    text.textContent = message;
+    card.className = `${GAME_MESSAGE_CARD_BASE} ${style.card}`;
+    if (iconWrap) iconWrap.className = `${GAME_MESSAGE_ICON_WRAP_BASE} ${style.iconWrap}`;
+    if (icon) icon.setAttribute('href', style.icon);
+    banner.dataset.type = typeName;
+    card.classList.remove('hidden');
+    if (gameMessageTimer !== null) clearTimeout(gameMessageTimer);
+    gameMessageTimer = setTimeout(dismissGameMessage, GAME_MESSAGE_DURATION_MS);
+}
+
+function dismissGameMessage() {
+    document.getElementById('game-message-card')?.classList.add('hidden');
+    if (gameMessageTimer !== null) {
+        clearTimeout(gameMessageTimer);
+        gameMessageTimer = null;
+    }
+}
+
 function getSaveSnapshot() {
     return {
         version: SAVE_VERSION,
@@ -1037,6 +1086,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     const mode = getRunMode(modeId);
     clearSavedGame();
     hideAllPopups();
+    dismissGameMessage();
     isPlayerDead = false;
     clearAvatarReaction();
     highlightNav('market');
@@ -1479,7 +1529,7 @@ function openTradeModal(drugId, mode = 'BUY') {
 
     if (state.tradeMode === 'BUY' && getBuyPrice(state.prices[drug.id] ?? 0, drug.id, state.location) === null) {
         const faction = getFactionForLocation(state.location);
-        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        showGameMessage(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`, 'danger');
         return;
     }
 
@@ -1718,7 +1768,7 @@ function executeTrade() {
     const qty = normalizeQuantity(state.tradeQty, state.maxTrade);
     state.tradeQty = qty;
     if (qty <= 0) {
-        alert("Please select a valid quantity!");
+        showGameMessage("Please select a valid quantity!", 'danger');
         return;
     }
 
@@ -1726,7 +1776,7 @@ function executeTrade() {
     const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
     if (state.tradeMode === 'BUY' && buyPrice === null) {
         const faction = getFactionForLocation(state.location);
-        alert(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`);
+        showGameMessage(`${faction ? faction.name : 'The local faction'} is hostile and will not sell to you.`, 'danger');
         return;
     }
     const isSale = state.tradeMode === 'SELL';
@@ -1735,11 +1785,11 @@ function executeTrade() {
 
     if (state.tradeMode === 'BUY') {
         if (total > state.cash) {
-            alert("Not enough cash!");
+            showGameMessage("Not enough cash!", 'danger');
             return;
         }
         if (getUsedSlots() + qty > state.coatMax) {
-            alert("Not enough trenchcoat space!");
+            showGameMessage("Not enough trenchcoat space!", 'danger');
             return;
         }
         state.cash -= total;
@@ -1751,7 +1801,7 @@ function executeTrade() {
     } else {
         const ownedBefore = state.inventory[drug.id] ?? 0;
         if (ownedBefore < qty) {
-            alert("You don't have that many to sell!");
+            showGameMessage("You don't have that many to sell!", 'danger');
             return;
         }
         const basisBefore = state.costBasis[drug.id] ?? 0;
@@ -1878,26 +1928,27 @@ function finishPoliceEncounter(tookDamage = false, wasShot = false) {
     }
 }
 
-function policeAction(choice) {
+function policeAction(choice, notice = '') {
     if (document.getElementById('police-modal').classList.contains('hidden')) return;
+    const prefix = notice ? `${notice} ` : '';
 
     if (choice === 'run') {
         if (Math.random() < getPoliceEscapeChance(state.location)) {
-            alert("You successfully evaded Officer Hardass on the backstreets!");
+            showGameMessage(`${prefix}You successfully evaded Officer Hardass on the backstreets!`, notice ? 'info' : 'success');
         } else {
             const damage = Math.floor(Math.random() * 30) + 15;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
-            alert(`Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`);
+            showGameMessage(`${prefix}Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`, 'danger');
             finishPoliceEncounter(true);
             return;
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
         if (Math.random() < getPoliceFightOdds()) {
-            alert(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`);
+            showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
         } else {
             const damage = Math.floor(Math.random() * 40) + 20;
@@ -1905,7 +1956,7 @@ function policeAction(choice) {
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
-            alert(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`);
+            showGameMessage(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`, 'danger');
             loseHalfInventory();
             finishPoliceEncounter(true, true);
             return;
@@ -1915,11 +1966,10 @@ function policeAction(choice) {
         const bribeCost = getPoliceBribeCost(state.location);
         if (state.cash >= bribeCost) {
             state.cash -= bribeCost;
-            alert(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`);
+            showGameMessage(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`, 'success');
             finishPoliceEncounter();
         } else {
-            alert(`You don't have ${formatMoney(bribeCost)} to bribe them! You tried to flee instead...`);
-            policeAction('run');
+            policeAction('run', `You don't have ${formatMoney(bribeCost)} to bribe them! You tried to flee instead...`);
         }
     }
 }
@@ -2040,12 +2090,12 @@ function renderSharkState() {
 
 function payLoanShark() {
     if (state.debt <= 0) {
-        alert("You have no debt!");
+        showGameMessage("You have no debt!", 'info');
         return;
     }
     const payment = Math.min(state.cash, state.debt);
     if (payment <= 0) {
-        alert("You don't have any cash to pay the shark!");
+        showGameMessage("You don't have any cash to pay the shark!", 'danger');
         return;
     }
     state.cash -= payment;
@@ -2191,12 +2241,12 @@ function buyWeapon(name) {
     if (!weapon) return;
 
     if (weaponRank(state.weapon) >= weaponRank(name)) {
-        alert("You already own that weapon or a better one.");
+        showGameMessage("You already own that weapon or a better one.", 'info');
         return;
     }
     const cost = getWeaponCost(weapon);
     if (state.cash < cost) {
-        alert("Not enough cash!");
+        showGameMessage("Not enough cash!", 'danger');
         return;
     }
 
@@ -2205,7 +2255,7 @@ function buyWeapon(name) {
     state.weapon = weapon.name;
     const afterOdds = getPoliceFightOdds();
     const pct = value => `${Math.round(value * 10000) / 100}%`;
-    alert(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`);
+    showGameMessage(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`, 'success');
     closeGunShopModal();
     updateUI();
     saveGame();
@@ -2213,18 +2263,18 @@ function buyWeapon(name) {
 
 function buyArmor() {
     if (state.hasArmor) {
-        alert("You already own Kevlar Body Armor.");
+        showGameMessage("You already own Kevlar Body Armor.", 'info');
         return;
     }
     if (state.cash < ARMOR_COST) {
-        alert("Not enough cash!");
+        showGameMessage("Not enough cash!", 'danger');
         return;
     }
     state.cash -= ARMOR_COST;
     state.hasArmor = true;
     state.maxHealth += ARMOR_HEALTH_BONUS;
     state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
-    alert(`Body Armor equipped! Max health is now ${state.maxHealth}.`);
+    showGameMessage(`Body Armor equipped! Max health is now ${state.maxHealth}.`, 'success');
     closeGunShopModal();
     updateUI();
     saveGame();
@@ -2232,16 +2282,16 @@ function buyArmor() {
 
 function buyCoatUpgrade() {
     if (state.coatMax >= MAX_COAT_CAPACITY) {
-        alert("Your trenchcoat is already fully reinforced.");
+        showGameMessage("Your trenchcoat is already fully reinforced.", 'info');
         return;
     }
     if (state.cash < COAT_UPGRADE_COST) {
-        alert("Not enough cash!");
+        showGameMessage("Not enough cash!", 'danger');
         return;
     }
     state.cash -= COAT_UPGRADE_COST;
     state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
-    alert(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`);
+    showGameMessage(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`, 'success');
     closeGunShopModal();
     updateUI();
     saveGame();
@@ -2307,27 +2357,27 @@ function factionAction(choice) {
 
     if (choice === 'run') {
         if (Math.random() < getFactionEscapeChance(state.location)) {
-            alert(`You slipped past the ${factionName} and escaped into the night!`);
+            showGameMessage(`You slipped past the ${factionName} and escaped into the night!`, 'success');
         } else {
             const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
-            alert(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`);
+            showGameMessage(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`, 'danger');
             finishFactionEncounter(true);
             return;
         }
         finishFactionEncounter();
     } else if (choice === 'fight') {
         if (Math.random() < getFactionFightOdds()) {
-            alert(`You held off the ${factionName} and escaped! They will remember this.`);
+            showGameMessage(`You held off the ${factionName} and escaped! They will remember this.`, 'success');
             addRespect(FACTION_FIGHT_RESPECT);
         } else {
             const damage = (Math.floor(Math.random() * 40) + 20) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
-            alert(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`);
+            showGameMessage(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`, 'danger');
             loseHalfInventory();
             finishFactionEncounter(true, true);
             return;
@@ -2563,11 +2613,11 @@ function payFactionTribute() {
     if (!faction) return;
     const reputation = getFactionReputation(faction);
     if (reputation >= FACTION_MAX_REPUTATION) {
-        alert(`The ${faction.name} already trusts you completely.`);
+        showGameMessage(`The ${faction.name} already trusts you completely.`, 'info');
         return;
     }
     if (state.cash < FACTION_TRIBUTE_COST) {
-        alert(`You need ${formatMoney(FACTION_TRIBUTE_COST)} to pay tribute!`);
+        showGameMessage(`You need ${formatMoney(FACTION_TRIBUTE_COST)} to pay tribute!`, 'danger');
         return;
     }
     state.cash -= FACTION_TRIBUTE_COST;

@@ -52,6 +52,19 @@
     <!-- Mobile Device Container / Simulator -->
     <div id="game-container" class="relative z-10 w-full max-w-md sm:rounded-[40px] sm:border-8 sm:border-slate-800 bg-transparent flex flex-col shadow-2xl overflow-hidden">
 
+        <!-- In-game message (replaces browser pop-up boxes) -->
+        <div id="game-message" class="absolute inset-x-3 top-3 z-[70] pointer-events-none" role="status" aria-live="polite" aria-atomic="true">
+            <div id="game-message-card" class="hidden pointer-events-auto mx-auto max-w-sm rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-md flex items-start gap-2.5 bg-slate-900/95 border-cyan-500/50">
+                <span id="game-message-icon-wrap" class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 bg-cyan-500/15 border-cyan-500/30 text-accentCyan">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use id="game-message-icon" href="#i-megaphone"></use></svg>
+                </span>
+                <p id="game-message-text" class="flex-1 pt-0.5 text-[11px] font-semibold leading-snug text-slate-100 break-words"></p>
+                <button id="game-message-close" type="button" onclick="dismissGameMessage()" aria-label="Dismiss message" class="shrink-0 -mr-1 -mt-1 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60">
+                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+        </div>
+
         <!-- Top Device Status Bar -->
         <div class="shrink-0 px-5 pt-2 pb-1 flex justify-between items-center text-xs text-slate-400 font-medium select-none bg-[#090d16]/65 backdrop-blur-sm">
             <span id="device-time">10:42 AM</span>
