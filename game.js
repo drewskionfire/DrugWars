@@ -52,6 +52,8 @@ const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const DEFAULT_RUN_MODE = 'classic';
 const NEW_RUN_MODES = ['classic', 'hard'];
+const DAILY_MODE_ID = 'daily';
+const SELECTABLE_RUN_MODES = ['classic', 'hard', 'daily'];
 const RUN_MODES = {
     classic: {
         id: 'classic',
@@ -73,6 +75,16 @@ const RUN_MODES = {
         raidBonus: 0.10,
         description: 'A harder start: $1,000 cash and $7,500 debt. Cops raid 10% more often.'
     },
+    daily: {
+        id: 'daily',
+        name: 'DAILY',
+        badge: 'DAILY CHALLENGE',
+        startCash: START_CASH,
+        startDebt: START_DEBT,
+        dayLimit: MAX_DAYS,
+        raidBonus: 0,
+        description: 'One scored run per day. Everyone gets the same markets, events, and rolls for the date.'
+    },
     freeplay: {
         id: 'freeplay',
         name: 'FREE PLAY',
@@ -90,6 +102,9 @@ const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
 const RUN_HISTORY_LIMIT = 5;
+const DAILY_CHALLENGE_STORAGE_KEY = 'drugWarsDailyChallenge';
+const DAILY_CHALLENGE_VERSION = 1;
+const DAILY_RESULT_LIMIT = 30;
 const SAVE_VERSION = 3;
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
@@ -152,6 +167,8 @@ const MODAL_IDS = [
 
 const state = {
     mode: DEFAULT_RUN_MODE,
+    dailyDate: null,
+    dailyRngState: 0,
     day: 1,
     maxDays: MAX_DAYS,
     location: START_LOCATION,
@@ -271,6 +288,58 @@ function hasDayLimit() {
 
 function getRunModeRaidBonus() {
     return getRunMode().raidBonus || 0;
+}
+
+function getDailyDateKey(date = new Date()) {
+    const parsed = date instanceof Date ? date : new Date(date);
+    if (!parsed || Number.isNaN(parsed.getTime())) return '';
+    return parsed.toISOString().slice(0, 10);
+}
+
+function isValidDailyDateKey(key) {
+    if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+    const parsed = new Date(`${key}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === key;
+}
+
+const DAILY_MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+function formatDailyDate(dateKey, includeYear = false) {
+    if (!isValidDailyDateKey(dateKey)) return '';
+    const [year, month, day] = dateKey.split('-').map(Number);
+    const base = `${DAILY_MONTH_NAMES[month - 1]} ${day}`;
+    return includeYear ? `${base}, ${year}` : base;
+}
+
+function getDailyInitialRandomState(dateKey) {
+    const text = `drug-wars-daily-v1:${dateKey}`;
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) || 0x9e3779b9;
+}
+
+// Daily runs use a seeded stream. Normal runs keep using Math.random.
+function gameRandom() {
+    if (state.mode === DAILY_MODE_ID && isValidDailyDateKey(state.dailyDate)) {
+        let nextState = (state.dailyRngState + 0x6D2B79F5) >>> 0;
+        state.dailyRngState = nextState;
+        let value = Math.imul(nextState ^ (nextState >>> 15), 1 | nextState);
+        value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    }
+    return Math.random();
+}
+
+function getRunModeBadge(modeId = state.mode) {
+    const mode = getRunMode(modeId);
+    if (mode.id === DAILY_MODE_ID) {
+        const dateKey = state.mode === DAILY_MODE_ID && state.dailyDate ? state.dailyDate : getDailyDateKey();
+        return `DAILY CHALLENGE — ${formatDailyDate(dateKey) || dateKey}`;
+    }
+    return mode.badge;
 }
 
 function isDangerousLocation(loc) {
@@ -646,6 +715,8 @@ function getSaveSnapshot() {
         version: SAVE_VERSION,
         savedAt: Date.now(),
         mode: state.mode,
+        dailyDate: state.dailyDate,
+        dailyRngState: state.dailyRngState,
         day: state.day,
         maxDays: state.maxDays,
         location: state.location,
@@ -790,6 +861,124 @@ function recordRun(score, result) {
     return { ...next, mode: modeId, bestScore: bestScores[modeId], isNewBest };
 }
 
+function isValidDailyResult(record) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+    if (!Number.isInteger(record.score)) return false;
+    if (!Number.isInteger(record.day) || record.day < 1) return false;
+    if (!Number.isInteger(record.respect) || record.respect < 0) return false;
+    if (!['survived', 'police', 'faction'].includes(record.result)) return false;
+    if (!LOCATION_NAMES.includes(record.location)) return false;
+    if (typeof record.playedAt !== 'number' || !Number.isFinite(record.playedAt) || record.playedAt <= 0) return false;
+    return true;
+}
+
+function createEmptyDailyChallengeData() {
+    return { version: DAILY_CHALLENGE_VERSION, results: {} };
+}
+
+function loadDailyChallengeData() {
+    const empty = createEmptyDailyChallengeData();
+    let raw = null;
+    try {
+        raw = localStorage.getItem(DAILY_CHALLENGE_STORAGE_KEY);
+    } catch {
+        return empty;
+    }
+    if (!raw) return empty;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return empty;
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return empty;
+    if (data.version !== DAILY_CHALLENGE_VERSION) return empty;
+    if (!data.results || typeof data.results !== 'object' || Array.isArray(data.results)) return empty;
+    const results = {};
+    const keys = Object.keys(data.results).filter(isValidDailyDateKey).sort().reverse().slice(0, DAILY_RESULT_LIMIT);
+    for (const key of keys) {
+        const record = data.results[key];
+        if (isValidDailyResult(record)) results[key] = { ...record };
+    }
+    return { version: DAILY_CHALLENGE_VERSION, results };
+}
+
+function saveDailyChallengeData(data) {
+    const keys = Object.keys(data.results).sort().reverse().slice(0, DAILY_RESULT_LIMIT);
+    const results = {};
+    for (const key of keys) results[key] = data.results[key];
+    try {
+        localStorage.setItem(DAILY_CHALLENGE_STORAGE_KEY, JSON.stringify({ version: DAILY_CHALLENGE_VERSION, results }));
+    } catch {}
+}
+
+function getDailyResult(dateKey = getDailyDateKey()) {
+    if (!isValidDailyDateKey(dateKey)) return null;
+    const record = loadDailyChallengeData().results[dateKey];
+    return record ? { ...record, date: dateKey } : null;
+}
+
+function hasCompletedDailyChallenge(dateKey = getDailyDateKey()) {
+    return Boolean(getDailyResult(dateKey));
+}
+
+function recordDailyResult(dateKey, run) {
+    if (!isValidDailyDateKey(dateKey)) return null;
+    const data = loadDailyChallengeData();
+    data.results[dateKey] = { ...run };
+    saveDailyChallengeData(data);
+    return { ...run, date: dateKey };
+}
+
+function getRunModeDescription(modeId = selectedRunMode) {
+    const mode = getRunMode(modeId);
+    if (mode.id !== DAILY_MODE_ID) return mode.description;
+    const dateKey = getDailyDateKey();
+    const result = getDailyResult(dateKey);
+    if (result) {
+        return `Daily challenge complete for ${formatDailyDate(dateKey, true)}. Today's score: ${formatMoney(result.score)}. A new challenge starts tomorrow (UTC).`;
+    }
+    return `One scored run per day. Everyone gets the same markets, events, and rolls on ${formatDailyDate(dateKey, true)} (UTC).`;
+}
+
+function buildDailyShareLine(record) {
+    const dateKey = record.date || getDailyDateKey();
+    return `Drug Wars Daily ${dateKey} | ${formatMoney(record.score)} | Day ${record.day} | ${getRunResultLabel(record.result)} | ${getScoreRank(record.score)}`;
+}
+
+async function copyDailyResult() {
+    const line = document.getElementById('daily-share-line')?.textContent || '';
+    const button = document.getElementById('daily-share-btn');
+    const status = document.getElementById('daily-share-status');
+    if (!line) return;
+    let copied = false;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(line);
+            copied = true;
+        }
+    } catch {}
+    if (!copied) {
+        const helper = document.createElement('textarea');
+        helper.value = line;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+            copied = document.execCommand('copy');
+        } catch {}
+        helper.remove();
+    }
+    if (button) button.textContent = copied ? 'COPIED!' : 'COPY RESULT';
+    if (status) {
+        status.classList.remove('hidden');
+        status.className = `text-[10px] mt-1.5 ${copied ? 'text-emerald-400' : 'text-rose-300'}`;
+        status.textContent = copied ? 'Copied to clipboard.' : 'Could not copy. Select the result line to copy it.';
+    }
+}
+
 function renderRunHistory(history) {
     const bestEl = document.getElementById('end-best');
     if (bestEl) bestEl.textContent = formatMoney(history.bestScore ?? 0);
@@ -839,30 +1028,37 @@ function hasSeenHowToPlay() {
 }
 
 function renderRunModePicker() {
+    if (selectedRunMode === DAILY_MODE_ID && hasCompletedDailyChallenge()) {
+        selectedRunMode = DEFAULT_RUN_MODE;
+    }
     for (const prefix of ['howto', 'gameover']) {
         const list = document.getElementById(`${prefix}-mode-list`);
         if (!list) continue;
-        list.replaceChildren(...NEW_RUN_MODES.map(modeId => {
+        list.replaceChildren(...SELECTABLE_RUN_MODES.map(modeId => {
             const mode = RUN_MODES[modeId];
+            const dailyLocked = modeId === DAILY_MODE_ID && hasCompletedDailyChallenge();
             const button = document.createElement('button');
             button.type = 'button';
             button.dataset.mode = modeId;
             const selected = selectedRunMode === modeId;
             button.setAttribute('aria-pressed', String(selected));
-            button.textContent = mode.name;
+            button.disabled = dailyLocked;
+            button.textContent = dailyLocked ? 'DAILY DONE' : mode.name;
+            if (dailyLocked) button.title = 'Daily challenge complete for today. A new challenge starts tomorrow (UTC).';
             button.className = selected
                 ? 'btn-3d btn-3d-amber py-2 text-[10px] font-black rounded-lg text-slate-950 tracking-wide'
-                : 'btn-3d btn-3d-slate py-2 text-[10px] font-extrabold rounded-lg text-slate-300 tracking-wide';
+                : `btn-3d btn-3d-slate py-2 text-[10px] font-extrabold rounded-lg tracking-wide ${dailyLocked ? 'text-slate-500 opacity-60 cursor-not-allowed' : 'text-slate-300'}`;
             button.addEventListener('click', () => selectRunMode(modeId));
             return button;
         }));
         const desc = document.getElementById(`${prefix}-mode-desc`);
-        if (desc) desc.textContent = getRunMode(selectedRunMode).description;
+        if (desc) desc.textContent = getRunModeDescription(selectedRunMode);
     }
 }
 
 function selectRunMode(modeId) {
-    if (!NEW_RUN_MODES.includes(modeId)) return;
+    if (!SELECTABLE_RUN_MODES.includes(modeId)) return;
+    if (modeId === DAILY_MODE_ID && hasCompletedDailyChallenge()) return;
     selectedRunMode = modeId;
     renderRunModePicker();
 }
@@ -925,6 +1121,14 @@ function parseSavedGame(raw) {
     const modeId = data.mode === undefined ? DEFAULT_RUN_MODE : data.mode;
     if (typeof modeId !== 'string' || !RUN_MODES[modeId]) return null;
     const mode = RUN_MODES[modeId];
+    let dailyDate = null;
+    let dailyRngState = 0;
+    if (mode.id === DAILY_MODE_ID) {
+        if (!isValidDailyDateKey(data.dailyDate)) return null;
+        if (!Number.isInteger(data.dailyRngState) || data.dailyRngState < 0 || data.dailyRngState > 0xffffffff) return null;
+        dailyDate = data.dailyDate;
+        dailyRngState = data.dailyRngState;
+    }
     if (!Number.isInteger(data.day) || data.day < 1) return null;
     const maxAllowedDay = mode.dayLimit === null ? 9999 : mode.dayLimit;
     if (data.day > maxAllowedDay) return null;
@@ -1012,6 +1216,8 @@ function parseSavedGame(raw) {
     }
     return {
         mode: mode.id,
+        dailyDate,
+        dailyRngState,
         day: data.day,
         maxDays: mode.dayLimit,
         location: data.location,
@@ -1044,10 +1250,13 @@ function resumeSavedGame() {
     }
     const saved = parseSavedGame(raw);
     if (!saved) return false;
+    if (saved.mode === DAILY_MODE_ID && hasCompletedDailyChallenge(saved.dailyDate)) return false;
 
     hideAllPopups();
     highlightNav('market');
     state.mode = saved.mode;
+    state.dailyDate = saved.dailyDate;
+    state.dailyRngState = saved.dailyRngState;
     state.day = saved.day;
     state.maxDays = saved.maxDays;
     state.location = saved.location;
@@ -1076,15 +1285,20 @@ function resumeSavedGame() {
     currentRunSummary = null;
 
     updateUI();
-    updateTicker(hasDayLimit()
-        ? `Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`
-        : `Run restored — Free Play, Day ${state.day} in ${state.location}. Progress saves automatically.`);
+    updateTicker(state.mode === DAILY_MODE_ID
+        ? `Run restored — Daily Challenge ${state.dailyDate}, Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`
+        : hasDayLimit()
+            ? `Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`
+            : `Run restored — Free Play, Day ${state.day} in ${state.location}. Progress saves automatically.`);
     updateDeviceTime();
     return true;
 }
 
 function initGame(modeId = DEFAULT_RUN_MODE) {
-    const mode = getRunMode(modeId);
+    let mode = getRunMode(modeId);
+    if (mode.id === DAILY_MODE_ID && hasCompletedDailyChallenge(getDailyDateKey())) {
+        mode = getRunMode(DEFAULT_RUN_MODE);
+    }
     clearSavedGame();
     hideAllPopups();
     dismissGameMessage();
@@ -1093,6 +1307,8 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     highlightNav('market');
 
     state.mode = mode.id;
+    state.dailyDate = mode.id === DAILY_MODE_ID ? getDailyDateKey() : null;
+    state.dailyRngState = mode.id === DAILY_MODE_ID ? getDailyInitialRandomState(state.dailyDate) : 0;
     state.day = 1;
     state.maxDays = mode.dayLimit;
     state.location = START_LOCATION;
@@ -1125,6 +1341,9 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     updateUI();
     renderRunModePicker();
     updateDeviceTime();
+    if (mode.id === DAILY_MODE_ID && hasSeenHowToPlay()) {
+        updateTicker(`DAILY CHALLENGE ${state.dailyDate} — same setup for every player. One scored run today.`);
+    }
     if (hasSeenHowToPlay()) {
         saveGame();
     } else {
@@ -1135,7 +1354,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
 function generateBaseLocationPrices() {
     const prices = {};
     DRUG_DATA.forEach(d => {
-        prices[d.id] = Math.floor(Math.random() * (d.max - d.min) + d.min);
+        prices[d.id] = Math.floor(gameRandom() * (d.max - d.min) + d.min);
     });
     return prices;
 }
@@ -1143,13 +1362,13 @@ function generateBaseLocationPrices() {
 function generatePrices() {
     state.currentEvent = null;
     state.locationPrices = {};
-    const chosenEvent = Math.random() < 0.4 ? EVENTS[Math.floor(Math.random() * EVENTS.length)] : null;
+    const chosenEvent = gameRandom() < 0.4 ? EVENTS[Math.floor(gameRandom() * EVENTS.length)] : null;
     let eventApplied = false;
 
     LOCATION_NAMES.forEach(loc => {
         state.locationPrices[loc] = {};
         DRUG_DATA.forEach(d => {
-            let price = Math.floor(Math.random() * (d.max - d.min) + d.min);
+            let price = Math.floor(gameRandom() * (d.max - d.min) + d.min);
             const matchesTarget = chosenEvent && chosenEvent.drug === d.id && (!chosenEvent.targetLoc || chosenEvent.targetLoc === loc);
             if (matchesTarget) {
                 price = Math.max(1, Math.floor(price * chosenEvent.factor));
@@ -1268,7 +1487,7 @@ function updateUI() {
     document.getElementById('day-text').textContent = dayLimit ? `DAY ${state.day} / ${state.maxDays}` : `DAY ${state.day} / FREE`;
     document.getElementById('day-progress-bar').style.width = `${progress}%`;
     const modeLine = document.getElementById('stat-mode');
-    if (modeLine) modeLine.textContent = getRunMode().badge;
+    if (modeLine) modeLine.textContent = getRunModeBadge();
     document.getElementById('current-location').textContent = state.location;
     document.getElementById('stat-cash').textContent = formatMoney(state.cash);
     document.getElementById('stat-debt').textContent = formatMoney(state.debt);
@@ -1892,7 +2111,7 @@ function travelTo(loc) {
         return;
     }
 
-    if (Math.random() < getPoliceRaidChance(state.location)) {
+    if (gameRandom() < getPoliceRaidChance(state.location)) {
         triggerPoliceRaid();
         return;
     }
@@ -1936,11 +2155,11 @@ function policeAction(choice, notice = '') {
     const prefix = notice ? `${notice} ` : '';
 
     if (choice === 'run') {
-        if (Math.random() < getPoliceEscapeChance(state.location)) {
+        if (gameRandom() < getPoliceEscapeChance(state.location)) {
             playGameSound('escape');
             showGameMessage(`${prefix}You successfully evaded Officer Hardass on the backstreets!`, notice ? 'info' : 'success');
         } else {
-            const damage = Math.floor(Math.random() * 30) + 15;
+            const damage = Math.floor(gameRandom() * 30) + 15;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
@@ -1952,12 +2171,12 @@ function policeAction(choice, notice = '') {
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
-        if (Math.random() < getPoliceFightOdds()) {
+        if (gameRandom() < getPoliceFightOdds()) {
             playGameSound('win');
             showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
         } else {
-            const damage = Math.floor(Math.random() * 40) + 20;
+            const damage = Math.floor(gameRandom() * 40) + 20;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
@@ -2371,11 +2590,11 @@ function factionAction(choice) {
     const factionName = faction ? faction.name : 'The local faction';
 
     if (choice === 'run') {
-        if (Math.random() < getFactionEscapeChance(state.location)) {
+        if (gameRandom() < getFactionEscapeChance(state.location)) {
             playGameSound('escape');
             showGameMessage(`You slipped past the ${factionName} and escaped into the night!`, 'success');
         } else {
-            const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
+            const damage = (Math.floor(gameRandom() * 30) + 15) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
@@ -2386,12 +2605,12 @@ function factionAction(choice) {
         }
         finishFactionEncounter();
     } else if (choice === 'fight') {
-        if (Math.random() < getFactionFightOdds()) {
+        if (gameRandom() < getFactionFightOdds()) {
             playGameSound('win');
             showGameMessage(`You held off the ${factionName} and escaped! They will remember this.`, 'success');
             addRespect(FACTION_FIGHT_RESPECT);
         } else {
-            const damage = (Math.floor(Math.random() * 40) + 20) * FACTION_TOUGHNESS;
+            const damage = (Math.floor(gameRandom() * 40) + 20) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
@@ -2721,12 +2940,42 @@ function endGame(died = false, deathCause = 'police') {
 
     if (!currentRunSummary) {
         const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : 'survived';
+        if (state.mode === DAILY_MODE_ID) {
+            const dateKey = isValidDailyDateKey(state.dailyDate) ? state.dailyDate : getDailyDateKey();
+            recordDailyResult(dateKey, {
+                score: totalScore,
+                day: endedDay,
+                respect: state.respect,
+                result: runResult,
+                location: state.location,
+                playedAt: Date.now()
+            });
+        }
         currentRunSummary = recordRun(totalScore, runResult);
     }
     renderRunHistory(currentRunSummary);
 
+    const dailyRecord = state.mode === DAILY_MODE_ID
+        ? getDailyResult(isValidDailyDateKey(state.dailyDate) ? state.dailyDate : getDailyDateKey())
+        : null;
+    const dailyWrap = document.getElementById('daily-result-wrap');
+    if (dailyWrap) dailyWrap.classList.toggle('hidden', !dailyRecord);
+    if (dailyRecord) {
+        const dateEl = document.getElementById('daily-result-date');
+        if (dateEl) dateEl.textContent = formatDailyDate(dailyRecord.date, true);
+        const lineEl = document.getElementById('daily-share-line');
+        if (lineEl) lineEl.textContent = buildDailyShareLine(dailyRecord);
+        const shareBtn = document.getElementById('daily-share-btn');
+        if (shareBtn) shareBtn.textContent = 'COPY RESULT';
+        const shareStatus = document.getElementById('daily-share-status');
+        if (shareStatus) {
+            shareStatus.classList.add('hidden');
+            shareStatus.textContent = '';
+        }
+    }
+
     const freePlayWrap = document.getElementById('gameover-freeplay-wrap');
-    if (freePlayWrap) freePlayWrap.classList.toggle('hidden', died || state.mode === RUN_MODES.freeplay.id);
+    if (freePlayWrap) freePlayWrap.classList.toggle('hidden', died || state.mode === RUN_MODES.freeplay.id || state.mode === DAILY_MODE_ID);
     selectedRunMode = state.mode === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
     renderRunModePicker();
 }
@@ -2779,7 +3028,7 @@ function restartRun() {
 }
 
 function continueFreePlay() {
-    if (state.mode === RUN_MODES.freeplay.id) return;
+    if (state.mode === RUN_MODES.freeplay.id || state.mode === DAILY_MODE_ID) return;
     state.mode = RUN_MODES.freeplay.id;
     state.maxDays = RUN_MODES.freeplay.dayLimit;
     currentRunSummary = null;

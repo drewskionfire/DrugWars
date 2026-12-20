@@ -65,9 +65,12 @@ test('how-to run modes: HARD starts a harder run, raises raid odds, and survives
   await expect(modal).toBeVisible();
   const classicBtn = page.locator('#howto-mode-list [data-mode="classic"]');
   const hardBtn = page.locator('#howto-mode-list [data-mode="hard"]');
-  await expect(page.locator('#howto-mode-list button')).toHaveCount(2);
+  const dailyBtn = page.locator('#howto-mode-list [data-mode="daily"]');
+  await expect(page.locator('#howto-mode-list button')).toHaveCount(3);
   await expect(classicBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(hardBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(dailyBtn).toHaveText('DAILY');
+  await expect(dailyBtn).toBeEnabled();
   await expect(page.locator('#howto-mode-desc')).toHaveText('The standard 30-day run. Start with $2,000 cash and $5,500 debt.');
   await expect(modal).toContainText('Free Play unlocks after you finish day 30.');
 
@@ -242,7 +245,7 @@ test('free play: day-30 victory continues with no day limit, saves, and records 
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
   expect(history.runs).toHaveLength(2);
   expect(history.runs[0]).toMatchObject({ mode: 'freeplay', day: 35, result: 'police', score: 1000 });
-  expect(history.bestScores).toEqual({ classic: 48900, hard: null, freeplay: 1000 });
+  expect(history.bestScores).toEqual({ classic: 48900, hard: null, daily: null, freeplay: 1000 });
   const rows = page.locator('#run-history-list > div');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('FREE PLAY • Day 35 • Killed by police');
@@ -307,7 +310,7 @@ test('personal best is kept per run mode and Free Play runs stay out of the 30-d
   await expect(page.locator('#end-new-best')).toBeVisible();
   let history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
   expect(history.version).toBe(2);
-  expect(history.bestScores).toEqual({ classic: 5000, hard: null, freeplay: null });
+  expect(history.bestScores).toEqual({ classic: 5000, hard: null, daily: null, freeplay: null });
 
   // The first HARD run has its own best, unrelated to the CLASSIC best.
   await page.locator('#play-again-btn').click();
@@ -323,7 +326,7 @@ test('personal best is kept per run mode and Free Play runs stay out of the 30-d
   await expect(page.locator('#end-best')).toHaveText('$3,000');
   await expect(page.locator('#end-new-best')).toBeVisible();
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, freeplay: null });
+  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, daily: null, freeplay: null });
 
   // A high FREE PLAY score sets only the FREE PLAY best and leaves both 30-day bests alone.
   await page.locator('#play-again-btn').click();
@@ -339,7 +342,7 @@ test('personal best is kept per run mode and Free Play runs stay out of the 30-d
   await expect(page.locator('#end-best')).toHaveText('$90,000');
   await expect(page.locator('#end-new-best')).toBeVisible();
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, freeplay: 90000 });
+  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, daily: null, freeplay: 90000 });
 
   // A lower CLASSIC run keeps the CLASSIC best, even with the high FREE PLAY score stored.
   await page.locator('#play-again-btn').click();
@@ -368,7 +371,7 @@ test('personal best is kept per run mode and Free Play runs stay out of the 30-d
   await expect(page.locator('#end-best')).toHaveText('$6,000');
   await expect(page.locator('#end-new-best')).toBeVisible();
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, freeplay: 90000 });
+  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, daily: null, freeplay: 90000 });
 
   // The per-mode bests survive a reload.
   await page.reload();
@@ -385,7 +388,7 @@ test('personal best is kept per run mode and Free Play runs stay out of the 30-d
   await expect(page.locator('#end-best')).toHaveText('$3,000');
   await expect(page.locator('#end-new-best')).toBeHidden();
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
-  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, freeplay: 90000 });
+  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, daily: null, freeplay: 90000 });
 });
 
 test('old run history with one shared best migrates to per-mode bests', async ({ page }) => {
@@ -400,17 +403,17 @@ test('old run history with one shared best migrates to per-mode bests', async ({
   // A shared 30-day best from a dropped run moves to CLASSIC and does not touch HARD.
   await seed(7000, [record(4000, 'classic', 10, 'police'), record(3000, 'hard', 30, 'survived')]);
   let history = await page.evaluate(() => loadRunHistory());
-  expect(history.bestScores).toEqual({ classic: 7000, hard: 3000, freeplay: null });
+  expect(history.bestScores).toEqual({ classic: 7000, hard: 3000, daily: null, freeplay: null });
 
   // When the shared best equals a Free Play run, it stays out of the 30-day bests.
   await seed(9000, [record(9000, 'freeplay', 35, 'police'), record(4000, 'classic', 10, 'police')]);
   history = await page.evaluate(() => loadRunHistory());
-  expect(history.bestScores).toEqual({ classic: 4000, hard: null, freeplay: 9000 });
+  expect(history.bestScores).toEqual({ classic: 4000, hard: null, daily: null, freeplay: 9000 });
 
   // A HARD-only player keeps the shared best in HARD.
   await seed(7000, [record(3000, 'hard', 30, 'survived')]);
   history = await page.evaluate(() => loadRunHistory());
-  expect(history.bestScores).toEqual({ classic: null, hard: 7000, freeplay: null });
+  expect(history.bestScores).toEqual({ classic: null, hard: 7000, daily: null, freeplay: null });
 
   // The migrated best is kept on the end screen, and the next run saves version 2.
   await page.evaluate(() => {
@@ -426,5 +429,5 @@ test('old run history with one shared best migrates to per-mode bests', async ({
   await expect(page.locator('#end-new-best')).toBeHidden();
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
   expect(history.version).toBe(2);
-  expect(history.bestScores).toEqual({ classic: null, hard: 7000, freeplay: null });
+  expect(history.bestScores).toEqual({ classic: null, hard: 7000, daily: null, freeplay: null });
 });
