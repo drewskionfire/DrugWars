@@ -86,6 +86,7 @@ const RUN_MODES = {
 };
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
+const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
 const RUN_HISTORY_LIMIT = 5;
@@ -1814,6 +1815,7 @@ function executeTrade() {
     }
 
     closeTradeModal();
+    playGameSound(isSale ? 'sell' : 'buy');
     if (!isSale) {
         startDrugHigh(drug);
         clearAvatarReaction();
@@ -1876,6 +1878,7 @@ function travelTo(loc) {
         return;
     }
 
+    playGameSound('travel');
     generatePrices();
     updateUI();
 
@@ -1934,6 +1937,7 @@ function policeAction(choice, notice = '') {
 
     if (choice === 'run') {
         if (Math.random() < getPoliceEscapeChance(state.location)) {
+            playGameSound('escape');
             showGameMessage(`${prefix}You successfully evaded Officer Hardass on the backstreets!`, notice ? 'info' : 'success');
         } else {
             const damage = Math.floor(Math.random() * 30) + 15;
@@ -1941,6 +1945,7 @@ function policeAction(choice, notice = '') {
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
+            playGameSound('hurt');
             showGameMessage(`${prefix}Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`, 'danger');
             finishPoliceEncounter(true);
             return;
@@ -1948,6 +1953,7 @@ function policeAction(choice, notice = '') {
         finishPoliceEncounter();
     } else if (choice === 'fight') {
         if (Math.random() < getPoliceFightOdds()) {
+            playGameSound('win');
             showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
         } else {
@@ -1956,6 +1962,7 @@ function policeAction(choice, notice = '') {
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
+            playGameSound('hurt');
             showGameMessage(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`, 'danger');
             loseHalfInventory();
             finishPoliceEncounter(true, true);
@@ -1966,6 +1973,7 @@ function policeAction(choice, notice = '') {
         const bribeCost = getPoliceBribeCost(state.location);
         if (state.cash >= bribeCost) {
             state.cash -= bribeCost;
+            playGameSound('pay');
             showGameMessage(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`, 'success');
             finishPoliceEncounter();
         } else {
@@ -2007,6 +2015,7 @@ function bankTransaction(type) {
     } else {
         return;
     }
+    playGameSound('pay');
     updateUI();
     openBankModal();
     saveGame();
@@ -2101,6 +2110,7 @@ function payLoanShark() {
     state.cash -= payment;
     state.debt -= payment;
     const clearedDebt = state.debt <= 0;
+    playGameSound('pay');
     updateUI();
     openLoanSharkModal();
     if (clearedDebt) triggerAvatarReaction('happy');
@@ -2112,6 +2122,7 @@ function borrowLoanShark() {
     if (amount <= 0) return;
     state.cash += amount;
     state.debt += amount;
+    playGameSound('pay');
     updateUI();
     openLoanSharkModal();
     saveGame();
@@ -2170,6 +2181,7 @@ function useClinic() {
     state.health = state.maxHealth;
     closeClinicModal();
     clearAvatarReaction();
+    playGameSound('heal');
     if (hasDayLimit() && state.day > state.maxDays) {
         endGame();
         return;
@@ -2255,6 +2267,7 @@ function buyWeapon(name) {
     state.weapon = weapon.name;
     const afterOdds = getPoliceFightOdds();
     const pct = value => `${Math.round(value * 10000) / 100}%`;
+    playGameSound('buy');
     showGameMessage(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`, 'success');
     closeGunShopModal();
     updateUI();
@@ -2274,6 +2287,7 @@ function buyArmor() {
     state.hasArmor = true;
     state.maxHealth += ARMOR_HEALTH_BONUS;
     state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
+    playGameSound('buy');
     showGameMessage(`Body Armor equipped! Max health is now ${state.maxHealth}.`, 'success');
     closeGunShopModal();
     updateUI();
@@ -2291,6 +2305,7 @@ function buyCoatUpgrade() {
     }
     state.cash -= COAT_UPGRADE_COST;
     state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
+    playGameSound('buy');
     showGameMessage(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`, 'success');
     closeGunShopModal();
     updateUI();
@@ -2357,12 +2372,14 @@ function factionAction(choice) {
 
     if (choice === 'run') {
         if (Math.random() < getFactionEscapeChance(state.location)) {
+            playGameSound('escape');
             showGameMessage(`You slipped past the ${factionName} and escaped into the night!`, 'success');
         } else {
             const damage = (Math.floor(Math.random() * 30) + 15) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            playGameSound('hurt');
             showGameMessage(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`, 'danger');
             finishFactionEncounter(true);
             return;
@@ -2370,6 +2387,7 @@ function factionAction(choice) {
         finishFactionEncounter();
     } else if (choice === 'fight') {
         if (Math.random() < getFactionFightOdds()) {
+            playGameSound('win');
             showGameMessage(`You held off the ${factionName} and escaped! They will remember this.`, 'success');
             addRespect(FACTION_FIGHT_RESPECT);
         } else {
@@ -2377,6 +2395,7 @@ function factionAction(choice) {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            playGameSound('hurt');
             showGameMessage(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`, 'danger');
             loseHalfInventory();
             finishFactionEncounter(true, true);
@@ -2622,6 +2641,7 @@ function payFactionTribute() {
     }
     state.cash -= FACTION_TRIBUTE_COST;
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
+    playGameSound('pay');
     updateUI();
     openFactionModal();
     saveGame();
@@ -2654,6 +2674,7 @@ function endGame(died = false, deathCause = 'police') {
     }
     const modal = document.getElementById('gameover-modal');
     modal.classList.remove('hidden');
+    playGameSound(died ? 'defeat' : 'victory');
 
     const iconBox = document.getElementById('gameover-icon-box');
     const title = document.getElementById('gameover-title');
@@ -2799,6 +2820,8 @@ const BOOT_MUSIC_FADE_MS = 350;
 // Master volume for the keyboard clicks in the intro credits.
 // Change this one value to set the click loudness (0 = silent, 1 = loud).
 const BOOT_KEY_CLICK_VOLUME = 0.5;
+// Master volume for the short action sounds during a run.
+const GAME_SOUND_VOLUME = 0.18;
 const BOOT_SKIP_STORAGE_KEY = 'drugWarsBootSkipped';
 let bootSession = 0;
 let bootIntroStarted = false;
@@ -2817,6 +2840,9 @@ let introKeyAudio = null;
 let introKeyNoise = null;
 let introKeyUnlockAt = 0;
 let introKeyPrimed = false;
+let gameSoundMuted = loadSoundMutedPreference();
+let lastGameSound = null;
+let gameSoundCount = 0;
 
 function bootDelay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -2856,6 +2882,12 @@ function setSplashMusicState(state) {
 function playSplashMusic() {
     const music = document.getElementById('splash-music');
     if (!music) return;
+    if (gameSoundMuted) {
+        bootMusicWanted = false;
+        music.pause();
+        music.muted = true;
+        return;
+    }
     if (document.hidden) {
         splashMusicPausedInBackground = bootMusicWanted;
         return;
@@ -2929,6 +2961,10 @@ function startSplashMusic() {
     if (!music) return;
     stopSplashMusicFade();
     splashMusicPausedInBackground = false;
+    if (gameSoundMuted) {
+        stopSplashMusic();
+        return;
+    }
     bootMusicWanted = true;
     music.muted = false;
     try { music.currentTime = 0; } catch {}
@@ -2976,6 +3012,7 @@ function handleSplashVisibilityChange() {
 }
 
 function primeSplashMusic(fromGesture = false) {
+    if (gameSoundMuted) return;
     if (splashMusicUnlocked || bootMusicWanted || bootMusicState !== 'off') return;
     if (splashMusicPriming && !fromGesture) return;
     const music = document.getElementById('splash-music');
@@ -3214,6 +3251,7 @@ function initIntroKeyAudio() {
 }
 
 function playIntroKeyClick(strength = 1) {
+    if (gameSoundMuted) return;
     const ctx = getIntroKeyAudio();
     if (!ctx) return;
     if (ctx.state !== 'running') {
@@ -3342,6 +3380,149 @@ function playIntroKeyClick(strength = 1) {
     resetGain.gain.exponentialRampToValueAtTime(0.0001, resetAt + 0.012);
     reset.connect(resetFilter).connect(resetGain).connect(out);
     reset.start(resetAt, noiseOffset + 0.08, 0.02);
+}
+
+function loadSoundMutedPreference() {
+    try {
+        return localStorage.getItem(SOUND_MUTED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function updateSoundButton() {
+    const button = document.getElementById('sound-btn');
+    if (!button) return;
+    const label = gameSoundMuted ? 'Unmute sound' : 'Mute sound';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.dataset.muted = String(gameSoundMuted);
+    button.className = `btn-3d btn-3d-slate w-10 h-7 flex items-center justify-center rounded-lg ${gameSoundMuted ? 'text-slate-500' : 'text-slate-200 hover:text-white'}`;
+    const icon = document.getElementById('sound-btn-icon');
+    if (icon) icon.setAttribute('href', gameSoundMuted ? '#i-volume-x' : '#i-volume-2');
+}
+
+function toggleSound() {
+    gameSoundMuted = !gameSoundMuted;
+    try {
+        localStorage.setItem(SOUND_MUTED_STORAGE_KEY, gameSoundMuted ? '1' : '0');
+    } catch {}
+    updateSoundButton();
+    if (!gameSoundMuted) playGameSound('toggle');
+}
+
+function playTone(ctx, frequency, start, duration, type = 'triangle', volume = 0.5, endFrequency = null) {
+    const t0 = ctx.currentTime + start;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(Math.max(1, frequency), t0);
+    if (endFrequency && endFrequency !== frequency) {
+        oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), t0 + duration);
+    }
+    const peak = Math.max(0.0002, GAME_SOUND_VOLUME * volume);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.02, duration * 0.3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(t0);
+    oscillator.stop(t0 + duration + 0.03);
+}
+
+function playNoiseSweep(ctx, { start = 0, duration = 0.28, volume = 0.4, fromFrequency = 900, toFrequency = 220 } = {}) {
+    const t0 = ctx.currentTime + start;
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // A local noise pattern keeps sound from changing the game's random rolls.
+    let seed = (0x9e3779b9 ^ frames) >>> 0;
+    for (let i = 0; i < frames; i += 1) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        data[i] = ((seed / 0xffffffff) * 2 - 1) * (1 - i / frames);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.8;
+    filter.frequency.setValueAtTime(fromFrequency, t0);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(1, toFrequency), t0 + duration);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.0002, GAME_SOUND_VOLUME * volume), t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.start(t0);
+    source.stop(t0 + duration + 0.02);
+}
+
+function playGameSound(name) {
+    if (gameSoundMuted) return false;
+    const ctx = getIntroKeyAudio();
+    if (!ctx) return false;
+    lastGameSound = name;
+    gameSoundCount += 1;
+    try {
+        if (ctx.state !== 'running') {
+            const attempt = ctx.resume();
+            if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+        }
+        switch (name) {
+            case 'buy':
+                playTone(ctx, 520, 0, 0.08, 'triangle', 0.55);
+                playTone(ctx, 780, 0.07, 0.12, 'triangle', 0.6);
+                break;
+            case 'sell':
+                playTone(ctx, 880, 0, 0.08, 'triangle', 0.6);
+                playTone(ctx, 1320, 0.07, 0.16, 'triangle', 0.65);
+                break;
+            case 'travel':
+                playNoiseSweep(ctx, { duration: 0.32, volume: 0.45, fromFrequency: 950, toFrequency: 220 });
+                playTone(ctx, 120, 0.02, 0.28, 'sawtooth', 0.22, 80);
+                break;
+            case 'escape':
+                playNoiseSweep(ctx, { duration: 0.2, volume: 0.35, fromFrequency: 500, toFrequency: 1800 });
+                playTone(ctx, 440, 0.02, 0.14, 'sine', 0.45, 880);
+                break;
+            case 'win':
+                playTone(ctx, 523.25, 0, 0.1, 'triangle', 0.5);
+                playTone(ctx, 659.25, 0.08, 0.1, 'triangle', 0.5);
+                playTone(ctx, 783.99, 0.16, 0.22, 'triangle', 0.55);
+                break;
+            case 'hurt':
+                playTone(ctx, 220, 0, 0.16, 'sawtooth', 0.38, 110);
+                playTone(ctx, 130, 0.09, 0.24, 'square', 0.25, 65);
+                break;
+            case 'pay':
+                playTone(ctx, 990, 0, 0.05, 'square', 0.28);
+                playTone(ctx, 1320, 0.06, 0.1, 'triangle', 0.45);
+                break;
+            case 'heal':
+                playTone(ctx, 392, 0, 0.18, 'sine', 0.5);
+                playTone(ctx, 523.25, 0.08, 0.22, 'sine', 0.45);
+                break;
+            case 'victory':
+                [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+                    playTone(ctx, frequency, index * 0.11, index === 3 ? 0.4 : 0.12, 'triangle', 0.55);
+                });
+                break;
+            case 'defeat':
+                [392, 329.63, 261.63, 196].forEach((frequency, index) => {
+                    playTone(ctx, frequency, index * 0.16, 0.34, 'sawtooth', 0.32, frequency * 0.9);
+                });
+                break;
+            case 'toggle':
+                playTone(ctx, 660, 0, 0.08, 'triangle', 0.4);
+                break;
+            default:
+                playTone(ctx, 440, 0, 0.08, 'triangle', 0.35);
+                break;
+        }
+    } catch {}
+    return true;
+}
+
+function initGameSound() {
+    updateSoundButton();
 }
 
 async function typeBootText(element, text, speedMs, session) {
@@ -3521,6 +3702,7 @@ function enterMiami() {
 }
 
 preloadAvatarEmotions();
+initGameSound();
 initSplashMusic();
 initIntroKeyAudio();
 startBootSequence();
