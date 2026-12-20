@@ -91,7 +91,7 @@
                 <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
                 <img id="player-avatar" src="./assets/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
             </span>
-            <button onclick="restartRun()" aria-label="Restart Game" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-200 hover:text-white shrink-0">
+            <button onclick="openRestartConfirm()" aria-label="Restart Game" aria-haspopup="dialog" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-200 hover:text-white shrink-0">
                 <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
             </button>
         </div>
@@ -996,6 +996,26 @@
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-shield"></use></svg>
                 <span class="text-[9px] font-extrabold tracking-wide">GUN SHOP</span>
             </button>
+        </div>
+
+        <!-- Restart Confirmation Modal -->
+        <div id="restart-confirm-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[58] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="restart-confirm-title" aria-describedby="restart-confirm-desc">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="restart-confirm-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">RESTART GAME?</h2>
+                        <p class="text-[10px] text-slate-400">Start over from Day 1.</p>
+                    </div>
+                </div>
+                <p id="restart-confirm-desc" class="text-[11px] text-slate-300 leading-snug">Your current run and its saved progress will be deleted. This cannot be undone.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="restart-cancel-btn" type="button" onclick="closeRestartConfirm()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">CANCEL</button>
+                    <button id="restart-confirm-btn" type="button" onclick="restartRun()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">RESTART</button>
+                </div>
+            </div>
         </div>
 
         <!-- Boot Overlay: Terminal Intro Credits + Splash / Loading Screen -->

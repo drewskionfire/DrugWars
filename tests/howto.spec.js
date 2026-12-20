@@ -71,6 +71,9 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
 
   // A new run after the first one also keeps the panel closed.
   await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeVisible();
+  await page.locator('#restart-confirm-btn').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(modal).toBeHidden();
 });

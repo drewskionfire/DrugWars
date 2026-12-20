@@ -682,6 +682,9 @@ test('a new drug replaces the old high, the high survives a reload, and Play Aga
   await expect(page.locator('#stat-high-days')).toHaveText('2 DAYS LEFT');
 
   await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeVisible();
+  await page.locator('#restart-confirm-btn').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   s = await readState(page);
   expect(s.high).toBeNull();

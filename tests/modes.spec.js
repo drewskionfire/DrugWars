@@ -103,8 +103,11 @@ test('how-to run modes: HARD starts a harder run, raises raid odds, and survives
   await expect(page.locator('#ticker-text')).toContainText('Run restored — Day 1 of 30 in MIAMI');
   expect(await readState(page)).toMatchObject({ mode: 'hard', day: 1, cash: 1000, debt: 7500 });
 
-  // The restart button starts a new HARD run while the current run is HARD.
+  // The restart button asks first, then starts a new HARD run while the current run is HARD.
   await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeVisible();
+  await page.locator('#restart-confirm-btn').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expect(await readState(page)).toMatchObject({ mode: 'hard', day: 1, cash: 1000, debt: 7500 });
 });

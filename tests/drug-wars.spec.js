@@ -14,6 +14,7 @@ const MODAL_IDS = [
   'faction-attack-modal',
   'trap-house-modal',
   'gameover-modal',
+  'restart-confirm-modal',
 ];
 
 function money(amount) {
@@ -110,6 +111,9 @@ async function setRandom(page, value) {
 async function restartWithRandom(page, value) {
   await setRandom(page, value);
   await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeVisible();
+  await page.locator('#restart-confirm-btn').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 }
 
