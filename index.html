@@ -81,7 +81,7 @@
                     <span class="game-title-outline" aria-hidden="true">Drug Wars: Miami 1986</span>
                     <span class="game-title-fill" aria-hidden="true">Drug Wars: Miami 1986</span>
                 </h1>
-                <p id="header-faction-status" class="text-[9px] text-slate-300 uppercase tracking-[0.08em] font-semibold mt-1 whitespace-nowrap">
+                <p id="header-faction-status" class="text-[9px] text-slate-300 uppercase tracking-[0.08em] font-semibold mt-1 leading-tight">
                     <span id="header-faction-name">FLORIDA CARTEL</span>
                     <span class="text-slate-500">•</span>
                     <span id="header-faction-status-value" class="text-amber-300">NEUTRAL</span>
@@ -227,9 +227,9 @@
             <button id="faction-panel-btn" onclick="openFactionModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
                 <span class="flex items-center gap-2.5 min-w-0">
                     <svg class="icon w-[18px] h-[18px] text-amber-300 shrink-0" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
-                    <span id="faction-panel-name" class="truncate">FLORIDA CARTEL</span>
+                    <span id="faction-panel-name" class="leading-tight break-words">FLORIDA CARTEL</span>
                 </span>
-                <span id="faction-panel-status" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">NEUTRAL</span>
+                <span id="faction-panel-status" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40 shrink-0">NEUTRAL</span>
             </button>
             <button id="trap-house-btn" onclick="openTrapHouseModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
                 <span class="flex items-center gap-2.5 min-w-0">
@@ -635,16 +635,16 @@
         <!-- State Faction Modal -->
         <div id="faction-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col p-4">
             <div class="flex justify-between items-center pb-3 mb-3 border-b border-slate-800">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shadow-inner">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shadow-inner">
                         <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
                     </div>
-                    <div>
-                        <h3 id="faction-modal-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">FLORIDA CARTEL</h3>
+                    <div class="min-w-0">
+                        <h3 id="faction-modal-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase leading-tight break-words">FLORIDA CARTEL</h3>
                         <p id="faction-modal-state" class="text-[10px] text-slate-400">FLORIDA STATE FACTION</p>
                     </div>
                 </div>
-                <button onclick="closeFactionModal()" aria-label="Close Faction" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                <button onclick="closeFactionModal()" aria-label="Close Faction" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white shrink-0">
                     <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
                 </button>
             </div>
@@ -656,6 +656,11 @@
                         <p class="text-[10px] text-slate-400 mt-0.5">Reputation: <span id="faction-rep-text" class="text-slate-200 font-bold">0 / 100</span></p>
                     </div>
                     <span id="faction-modal-status" class="text-xs font-extrabold px-2.5 py-1 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">Neutral</span>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Background</p>
+                    <p id="faction-description" class="text-xs text-slate-300 leading-snug">A Miami cartel that runs Florida's drug trade and controls the supply of PURE FLAKE.</p>
                 </div>
 
                 <div class="card-3d rounded-xl p-3.5">
@@ -964,7 +969,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, the GEORGIA SYNDICATE runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: prices drop and sales pay more. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: prices drop and sales pay more. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
                     </section>
                 </div>
 
