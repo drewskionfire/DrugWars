@@ -43,6 +43,7 @@
         <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
         <symbol id="i-cup-soda" viewBox="0 0 24 24"><path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/></symbol>
         <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     </svg>
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
@@ -119,6 +120,21 @@
                 </button>
             </div>
         </div>
+
+        <!-- First-Run Goals (new players, first few days) -->
+        <section id="first-run-guide" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-amber-700/50" aria-labelledby="guide-title">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                <span id="guide-title" class="text-accentYellow flex items-center gap-1">
+                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-map"></use></svg>
+                    FIRST RUN GOALS
+                </span>
+                <span id="guide-day" class="text-slate-400">DAY 1 OF 3</span>
+            </div>
+            <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                <div id="guide-progress-bar" class="bg-gradient-to-r from-amber-500 to-accentYellow h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <ul id="guide-goal-list" class="mt-1.5 space-y-1"></ul>
+        </section>
 
         <!-- Game Top Stats Panel -->
         <div id="stats-panel" class="shrink-0 p-3 bg-[#0e1525]/40 backdrop-blur-sm border-b border-slate-700/50 space-y-2">
