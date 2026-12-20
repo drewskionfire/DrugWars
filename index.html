@@ -912,6 +912,16 @@
                     </div>
                 </div>
 
+                <div id="daily-result-wrap" class="hidden w-full card-3d rounded-2xl p-3 mb-4 text-left border-cyan-500/30">
+                    <div class="flex justify-between items-center gap-2 mb-2">
+                        <h3 class="text-[10px] text-accentCyan font-bold uppercase">Daily Challenge Result</h3>
+                        <span id="daily-result-date" class="text-[10px] text-slate-400"></span>
+                    </div>
+                    <p id="daily-share-line" class="text-[11px] font-semibold text-slate-100 leading-snug break-words select-all"></p>
+                    <button id="daily-share-btn" type="button" onclick="copyDailyResult()" class="btn-3d btn-3d-slate w-full mt-2.5 py-2.5 rounded-xl text-[11px] font-extrabold text-slate-200 tracking-wider uppercase">COPY RESULT</button>
+                    <p id="daily-share-status" class="hidden text-[10px] mt-1.5 text-emerald-400" role="status"></p>
+                </div>
+
                 <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">
                     <div class="flex justify-between items-center mb-2">
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Run History</h3>
@@ -933,7 +943,7 @@
 
                 <div id="gameover-mode-wrap" class="w-full card-3d rounded-2xl p-3 mt-3 text-left shrink-0">
                     <h3 class="text-[10px] text-slate-400 font-bold uppercase mb-2">Next Run Mode</h3>
-                    <div id="gameover-mode-list" class="grid grid-cols-2 gap-2"></div>
+                    <div id="gameover-mode-list" class="grid grid-cols-3 gap-2"></div>
                     <p id="gameover-mode-desc" class="text-[10px] text-slate-400 mt-2 leading-snug">The standard 30-day run. Start with $2,000 cash and $5,500 debt.</p>
                 </div>
             </div>
@@ -960,9 +970,9 @@
 
                     <section id="howto-run-mode-section" class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Run Mode</h3>
-                        <div id="howto-mode-list" class="grid grid-cols-2 gap-1.5 mt-1.5"></div>
+                        <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
                         <p id="howto-mode-desc" class="text-[11px] text-slate-300 mt-1.5 leading-snug">The standard 30-day run. Start with $2,000 cash and $5,500 debt.</p>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Free Play unlocks after you finish day 30. It keeps your run going with no day limit.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Daily gives everyone the same setup each day and one scored run. Free Play unlocks after you finish day 30.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
