@@ -52,9 +52,10 @@ async function setRandom(page, value) {
   await page.evaluate(roll => { Math.random = () => roll; }, value);
 }
 
-async function expectDialogs(page, expected) {
-  await expect.poll(() => page._dialogs.length, { message: 'expected browser dialog(s)' }).toBeGreaterThanOrEqual(expected.length);
-  expect(page._dialogs.splice(0, expected.length)).toEqual(expected);
+async function expectGameMessage(page, expected, type = null) {
+  await expect(page.locator('#game-message-card')).toBeVisible();
+  await expect(page.locator('#game-message-text')).toHaveText(expected);
+  if (type) await expect(page.locator('#game-message')).toHaveAttribute('data-type', type);
 }
 
 async function openMarket(page) {
@@ -151,7 +152,7 @@ test('winning a police fight adds 5 respect, and losing a fight adds none', asyn
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.99);
   await clickPolice(page, 'FIGHT BACK');
-  await expectDialogs(page, ['You were outgunned! Caught 59 damage, lost $1,400, and lost some inventory!']);
+  await expectGameMessage(page, 'You were outgunned! Caught 59 damage, lost $1,400, and lost some inventory!', 'danger');
   await expect(page.locator('#police-modal')).toBeHidden();
   let s = await readState(page);
   expect(s.health).toBe(41);
@@ -163,7 +164,7 @@ test('winning a police fight adds 5 respect, and losing a fight adds none', asyn
   await triggerRaid(page, 'WEST PALM BEACH');
   await setRandom(page, 0.1);
   await clickPolice(page, 'FIGHT BACK');
-  await expectDialogs(page, ['With your No Weapon, you outgunned the patrol and escaped into the city!']);
+  await expectGameMessage(page, 'With your No Weapon, you outgunned the patrol and escaped into the city!', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
   s = await readState(page);
   expect(s.health).toBe(41);
@@ -190,7 +191,7 @@ test('winning a faction fight adds 10 respect', async ({ page }) => {
   // Unarmed faction fight odds are 15% / 2 = 7.5%, so roll 0 wins.
   await setRandom(page, 0);
   await page.locator('#faction-fight-btn').click();
-  await expectDialogs(page, ['You held off the FLORIDA CARTEL and escaped! They will remember this.']);
+  await expectGameMessage(page, 'You held off the FLORIDA CARTEL and escaped! They will remember this.', 'success');
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
   const s = await readState(page);
   expect(s.respect).toBe(10);
@@ -226,7 +227,7 @@ test('a rank up shows its banner during a price event and raises fight odds', as
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.17);
   await clickPolice(page, 'FIGHT BACK');
-  await expectDialogs(page, ['With your No Weapon, you outgunned the patrol and escaped into the city!']);
+  await expectGameMessage(page, 'With your No Weapon, you outgunned the patrol and escaped into the city!', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
   const s = await readState(page);
   expect(s.health).toBe(100);
@@ -247,7 +248,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($1,275)');
   await setRandom(page, 0.5);
   await clickPolice(page, 'BRIBE COPS');
-  await expectDialogs(page, ['You bribed Officer Hardass with $1,275. He walks away looking the other way.']);
+  await expectGameMessage(page, 'You bribed Officer Hardass with $1,275. He walks away looking the other way.', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
   let s = await readState(page);
   expect(s.cash).toBe(2000 - 1275);
@@ -262,7 +263,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,125)');
   await setRandom(page, 0.5);
   await clickPolice(page, 'TRY TO RUN');
-  await expectDialogs(page, ['You successfully evaded Officer Hardass on the backstreets!']);
+  await expectGameMessage(page, 'You successfully evaded Officer Hardass on the backstreets!', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
   s = await readState(page);
   expect(s.health).toBe(100);
@@ -280,7 +281,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await expect(page.locator('#weapon-price-9mm')).toHaveText('$1,760');
   await expect(page.locator('#weapon-price-shotgun')).toHaveText('$3,600');
   await page.locator('#weapon-btn-38').click();
-  await expectDialogs(page, ['Purchased .38 Special Revolver! Fight odds: 20% → 45%.']);
+  await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 20% → 45%.', 'success');
   await expect(page.locator('#gun-modal')).toBeHidden();
   s = await readState(page);
   expect(s.cash).toBe(360);
@@ -295,7 +296,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await triggerRaid(page, 'WEST PALM BEACH');
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
-  await expectDialogs(page, ['Caught! Officer Hardass roughs you up for 44 damage and seizes $900 in cash!']);
+  await expectGameMessage(page, 'Caught! Officer Hardass roughs you up for 44 damage and seizes $900 in cash!', 'danger');
   await expect(page.locator('#police-modal')).toBeHidden();
   s = await readState(page);
   expect(s.cash).toBe(1100);
