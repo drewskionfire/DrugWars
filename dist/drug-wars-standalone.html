@@ -1734,13 +1734,23 @@ function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
     return buyMult === 1 ? price : Math.floor(price * buyMult);
 }
 
-function getSellPrice(price, loc, mods = getHighModifiers()) {
-    let sellPrice = isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+// The city's base sell price includes its danger bonus only. Faction and high
+// bonuses are applied later so old bonuses do not stick to known prices.
+function getBaseSellPrice(price, loc) {
+    return isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+}
+
+function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers()) {
+    let sellPrice = baseSellPrice;
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
         sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
     }
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
+}
+
+function getSellPrice(price, loc, mods = getHighModifiers()) {
+    return applySellBonuses(getBaseSellPrice(price, loc), loc, mods);
 }
 
 const EVENTS = [
@@ -1850,7 +1860,7 @@ function getSaveSnapshot() {
         coatMax: state.coatMax,
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
-        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices } }])),
+        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
@@ -2306,16 +2316,21 @@ function parseSavedGame(raw) {
             }
             // Older notebook saves have no sell prices. They still load and the
             // deal finder falls back to the last seen buy price for those cities.
+            if (entry.sellPricesBase !== undefined && typeof entry.sellPricesBase !== 'boolean') return null;
+            const sellPricesBase = entry.sellPricesBase === true;
             const sellPrices = {};
             if (entry.sellPrices !== undefined) {
                 if (!entry.sellPrices || typeof entry.sellPrices !== 'object' || Array.isArray(entry.sellPrices)) return null;
                 for (const [drugId, value] of Object.entries(entry.sellPrices)) {
                     if (!findDrug(drugId)) continue;
                     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
-                    sellPrices[drugId] = Math.floor(value);
+                    // Saves from the first Coat Deals version baked old faction and
+                    // high bonuses into sell prices. Drop those values and use the
+                    // seen buy price fallback instead.
+                    if (sellPricesBase) sellPrices[drugId] = Math.floor(value);
                 }
             }
-            priceNotebook[loc] = { day: entry.day, prices, sellPrices };
+            priceNotebook[loc] = { day: entry.day, prices, sellPrices, sellPricesBase: true };
         }
     }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
@@ -2540,9 +2555,9 @@ function getVisitedCitiesCount() {
     return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
 }
 
-// The price notebook keeps the last buy and sell prices the player saw in each
-// visited city, with the day it was seen. The current city refreshes on each
-// UI update. Sell prices keep the danger, faction, and high bonuses of that time.
+// The price notebook keeps the last buy price the player saw in each visited
+// city, with the day it was seen. Sell prices store the city's base sell price
+// (danger bonus only), so current faction and high bonuses apply at read time.
 function recordVisitedCityPrices(loc = state.location) {
     if (!LOCATION_NAMES.includes(loc)) return;
     const basePrices = state.locationPrices[loc] || {};
@@ -2558,9 +2573,9 @@ function recordVisitedCityPrices(loc = state.location) {
         const basePrice = faction && faction.exclusiveDrug.id === drug.id
             ? faction.exclusiveDrug.price
             : (basePrices[drug.id] ?? 0);
-        sellPrices[drug.id] = getSellPrice(basePrice, loc);
+        sellPrices[drug.id] = getBaseSellPrice(basePrice, loc);
     });
-    state.priceNotebook[loc] = { day: state.day, prices, sellPrices };
+    state.priceNotebook[loc] = { day: state.day, prices, sellPrices, sellPricesBase: true };
 }
 
 function getLiveBasePrice(drugId, loc) {
@@ -2575,11 +2590,18 @@ function getKnownSellPrice(loc, drugId) {
     if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc);
     const entry = state.priceNotebook[loc];
     if (!entry) return null;
-    const seenSell = entry.sellPrices?.[drugId];
-    if (typeof seenSell === 'number' && Number.isFinite(seenSell) && seenSell > 0) return seenSell;
-    const seenBuy = entry.prices?.[drugId];
-    if (typeof seenBuy === 'number' && Number.isFinite(seenBuy) && seenBuy > 0) return getSellPrice(seenBuy, loc);
-    return null;
+    const seenSell = entry.sellPricesBase ? entry.sellPrices?.[drugId] : null;
+    let baseSellPrice = null;
+    if (typeof seenSell === 'number' && Number.isFinite(seenSell) && seenSell > 0) {
+        baseSellPrice = seenSell;
+    } else {
+        const seenBuy = entry.prices?.[drugId];
+        if (typeof seenBuy === 'number' && Number.isFinite(seenBuy) && seenBuy > 0) {
+            baseSellPrice = getBaseSellPrice(seenBuy, loc);
+        }
+    }
+    if (baseSellPrice === null) return null;
+    return applySellBonuses(baseSellPrice, loc);
 }
 
 function getOwnedDrugDeals() {
