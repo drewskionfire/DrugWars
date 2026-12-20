@@ -2728,7 +2728,7 @@ function renderFactionState() {
             ? ['They attack you on arrival.', 'Faction fights are 2x tougher than police fights.', 'Exclusive drug sales are locked.']
             : status === FACTION_STATUS.FRIENDLY
                 ? ['No enemy attacks in this state.', 'Regular goods cost 50% less.', 'Sales pay 2.5x the normal price.', 'Exclusive drug is 25% off.']
-                : ['Only regular police and non-faction encounters.', 'Standard buy and sell prices.', 'Exclusive drug sells at regular high retail.'];
+                : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
         effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
             const item = document.createElement('li');
             item.textContent = rule;
