@@ -292,7 +292,7 @@ async function expectFreshGame(page) {
 test('locations: starts in Miami with 15 cities across three states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities compared to MIAMI');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([

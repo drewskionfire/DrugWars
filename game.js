@@ -186,6 +186,7 @@ const state = {
     inventory: {},
     prices: {},
     locationPrices: {},
+    priceNotebook: {},
     reputation: {},
     high: null,
     comeDown: 0,
@@ -731,6 +732,7 @@ function getSaveSnapshot() {
         coatMax: state.coatMax,
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
+        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices } }])),
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
@@ -1170,6 +1172,23 @@ function parseSavedGame(raw) {
             locationPrices[loc][drug.id] = Math.floor(price);
         }
     }
+    const priceNotebook = {};
+    if (!isLegacySave && data.priceNotebook !== undefined) {
+        if (!data.priceNotebook || typeof data.priceNotebook !== 'object' || Array.isArray(data.priceNotebook)) return null;
+        for (const [loc, entry] of Object.entries(data.priceNotebook)) {
+            if (!LOCATION_NAMES.includes(loc)) continue;
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+            if (!Number.isInteger(entry.day) || entry.day < 1 || entry.day > maxAllowedDay) return null;
+            if (!entry.prices || typeof entry.prices !== 'object' || Array.isArray(entry.prices)) return null;
+            const prices = {};
+            for (const drug of DRUG_DATA) {
+                const price = entry.prices[drug.id];
+                if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+                prices[drug.id] = Math.floor(price);
+            }
+            priceNotebook[loc] = { day: entry.day, prices };
+        }
+    }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
     const reputation = {};
     for (const faction of FACTIONS) {
@@ -1232,6 +1251,7 @@ function parseSavedGame(raw) {
         coatMax: data.coatMax,
         inventory,
         locationPrices,
+        priceNotebook,
         reputation,
         respect,
         costBasis,
@@ -1271,6 +1291,7 @@ function resumeSavedGame() {
     state.coatMax = saved.coatMax;
     state.inventory = saved.inventory;
     state.locationPrices = saved.locationPrices;
+    state.priceNotebook = saved.priceNotebook;
     state.reputation = saved.reputation;
     state.respect = saved.respect;
     state.costBasis = saved.costBasis;
@@ -1326,6 +1347,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.prices = {};
     state.locationPrices = {};
+    state.priceNotebook = {};
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.high = null;
     state.comeDown = 0;
@@ -1383,6 +1405,24 @@ function generatePrices() {
     }
 
     updateTicker();
+}
+
+function getVisitedCitiesCount() {
+    return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
+}
+
+// The price notebook keeps the last buy price the player saw in each visited
+// city, with the day it was seen. The current city refreshes on each UI update.
+function recordVisitedCityPrices(loc = state.location) {
+    if (!LOCATION_NAMES.includes(loc)) return;
+    const basePrices = state.locationPrices[loc] || {};
+    const prices = {};
+    DRUG_DATA.forEach(drug => {
+        const basePrice = basePrices[drug.id] ?? 0;
+        const buyPrice = getBuyPrice(basePrice, drug.id, loc);
+        prices[drug.id] = buyPrice === null ? basePrice : buyPrice;
+    });
+    state.priceNotebook[loc] = { day: state.day, prices };
 }
 
 function showRankUpTicker(rank) {
@@ -1481,6 +1521,7 @@ function updateUI() {
     state.prices = { ...(state.locationPrices[state.location] || {}) };
     const localFaction = getFactionForLocation(state.location);
     if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
+    recordVisitedCityPrices();
 
     const dayLimit = hasDayLimit();
     const progress = dayLimit ? clamp((state.day / state.maxDays) * 100, 0, 100) : 100;
@@ -1498,7 +1539,7 @@ function updateUI() {
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
-    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} cities compared to ${state.location}`;
+    document.getElementById('compare-modal-subtitle').textContent = `${getVisitedCitiesCount()} of ${LOCATION_NAMES.length} cities visited • Last seen prices`;
 
     renderMarketList();
     renderPriceComparison();
@@ -1656,22 +1697,31 @@ function renderPriceComparison() {
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
+    const currentEntry = state.priceNotebook[state.location];
 
     DRUG_DATA.forEach(d => {
-        const currentBasePrice = state.prices[d.id] ?? 0;
-        const currentPrice = getBuyPrice(currentBasePrice, d.id, state.location) ?? currentBasePrice;
+        const fallbackBase = state.prices[d.id] ?? 0;
+        const fallbackBuy = getBuyPrice(fallbackBase, d.id, state.location);
+        const currentPrice = currentEntry?.prices?.[d.id]
+            ?? (fallbackBuy === null ? fallbackBase : fallbackBuy);
 
         const districtRowsHtml = LOCATION_NAMES.map(loc => {
-            const rawLocPrice = state.locationPrices[loc]?.[d.id] ?? currentBasePrice;
-            const locPrice = getBuyPrice(rawLocPrice, d.id, loc) ?? rawLocPrice;
             const isCurrent = loc === state.location;
+            const entry = state.priceNotebook[loc];
+            const seenPrice = entry?.prices?.[d.id];
+            const hasSeen = typeof seenPrice === 'number' && Number.isFinite(seenPrice) && seenPrice > 0;
             let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
 
-            if (locPrice > currentPrice) {
-                arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
-            } else if (locPrice < currentPrice) {
-                arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+            if (!isCurrent && hasSeen) {
+                if (seenPrice > currentPrice) {
+                    arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
+                } else if (seenPrice < currentPrice) {
+                    arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+                }
             }
+            const dayHtml = hasSeen
+                ? `<span class="text-[9px] font-bold uppercase text-slate-500">DAY ${entry.day}</span>`
+                : '';
 
             return `
                 <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
@@ -1680,10 +1730,11 @@ function renderPriceComparison() {
                         : 'bg-slate-950/85 border-slate-800/80'
                 }">
                     <div class="min-w-0 pr-1.5">
-                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
-                        <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(locPrice)}</div>
+                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : hasSeen ? 'text-slate-300' : 'text-slate-500'}">${loc}</div>
+                        <div class="text-[11px] font-extrabold ${hasSeen ? 'text-slate-100' : 'text-slate-600'}">${hasSeen ? formatMoney(seenPrice) : 'No price yet'}</div>
                     </div>
-                    <div class="shrink-0 flex items-center">
+                    <div class="shrink-0 flex items-center gap-1.5">
+                        ${dayHtml}
                         ${arrowHtml}
                     </div>
                 </div>
