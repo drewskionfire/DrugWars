@@ -330,8 +330,8 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
 
   for (const loc of locations) {
     if (loc.name === current) continue;
-    // 0.35 is above the safe raid chance (0.25) and below the danger raid chance (0.40).
-    await setTravelRandom(page, 0.5, 0.35);
+    // 0.29 is above the safe raid chance (0.25) and below Georgia's danger raid chance after police sway (0.30).
+    await setTravelRandom(page, 0.5, 0.29);
     await openTravel(page);
     await expect(page.locator('#travel-list')).not.toContainText('*');
     await clickTravel(page, loc.name);
@@ -431,7 +431,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
     },
     {
       state: 'GA',
-      name: 'GEORGIA SYNDICATE',
+      name: 'SUNSHINE HARVEST MINISTRIES',
       drug: {
         id: 'syrup',
         name: 'SYRUP',
@@ -501,10 +501,10 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await openTravel(page);
   await clickTravel(page, 'ATLANTA');
   await expect(page.locator('#current-location')).toHaveText('ATLANTA');
-  await expect(page.locator('#faction-panel-name')).toHaveText('GEORGIA SYNDICATE');
+  await expect(page.locator('#faction-panel-name')).toHaveText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
   await page.locator('#faction-panel-btn').click();
-  await expect(page.locator('#faction-modal-title')).toHaveText('GEORGIA SYNDICATE');
+  await expect(page.locator('#faction-modal-title')).toHaveText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#faction-modal-state')).toHaveText('GEORGIA STATE FACTION');
   await expect(page.locator('#faction-exclusive-name')).toContainText('SYRUP');
   await expect(page.locator('#faction-exclusive-name svg use')).toHaveAttribute('href', '#i-cup-soda');
@@ -549,6 +549,41 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await closeMarket(page);
 });
 
+test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids in Georgia', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  const info = await page.evaluate(() => ({
+    miamiRaid: getPoliceRaidChance('MIAMI'),
+    atlantaRaid: getPoliceRaidChance('ATLANTA'),
+    savannahRaid: getPoliceRaidChance('SAVANNAH'),
+    miamiCocaine: getBuyPrice(state.locationPrices.MIAMI.cocaine, 'cocaine', 'MIAMI'),
+    atlantaCocaine: getBuyPrice(state.locationPrices.ATLANTA.cocaine, 'cocaine', 'ATLANTA'),
+    miamiWeed: getBuyPrice(state.locationPrices.MIAMI.weed, 'weed', 'MIAMI'),
+    atlantaWeed: getBuyPrice(state.locationPrices.ATLANTA.weed, 'weed', 'ATLANTA'),
+  }));
+  expect(info.miamiRaid).toBeCloseTo(0.40, 5);
+  expect(info.atlantaRaid).toBeCloseTo(0.30, 5);
+  expect(info.savannahRaid).toBeCloseTo(0.15, 5);
+  expect(info.miamiCocaine).toBe(20000);
+  expect(info.atlantaCocaine).toBe(16000);
+  expect(info.atlantaWeed).toBe(info.miamiWeed);
+
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'ATLANTA');
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-description')).toContainText('A religious cult that funds itself through Georgia');
+  await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy here.');
+  await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  await page.locator('#nav-market').click();
+  const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
+  await expect(cocaineCard).toContainText('LOCAL SOURCE • 20% OFF');
+  await expect(cocaineCard).toContainText('$16,000');
+  await closeMarket(page);
+});
+
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await expect(page.locator('#trap-house-btn')).toBeVisible();
@@ -577,7 +612,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('svg use')).toHaveAttribute('href', '#i-mountain');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
-  await expect(page.locator('#trap-factions')).toContainText('GEORGIA SYNDICATE');
+  await expect(page.locator('#trap-factions')).toContainText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#trap-factions')).toContainText('TEXAS OUTLAWS');
   await expect(page.locator('#trap-factions')).toContainText('NEUTRAL');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();

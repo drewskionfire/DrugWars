@@ -235,18 +235,23 @@ const FACTIONS = [
         id: 'fl-cartel',
         state: 'FL',
         name: 'FLORIDA CARTEL',
+        description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
         exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
     },
     {
-        id: 'ga-syndicate',
+        id: 'ga-ministries',
         state: 'GA',
-        name: 'GEORGIA SYNDICATE',
+        name: 'SUNSHINE HARVEST MINISTRIES',
+        description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
+        sourceDiscounts: { cocaine: 0.20 },
+        policeSway: 0.10,
         exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: { symbol: 'i-cup-soda', className: 'text-amber-300' }, high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
+        description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
         exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: { symbol: 'i-mountain', className: 'text-rose-400' }, high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
     }
 ];
@@ -407,6 +412,21 @@ function getFactionStatusForLocation(loc) {
     return faction ? getFactionStatusValue(getFactionReputation(faction)) : FACTION_STATUS.NEUTRAL;
 }
 
+function getFactionTraitRules(faction) {
+    if (!faction) return [];
+    const rules = [];
+    Object.entries(faction.sourceDiscounts || {}).forEach(([drugId, discount]) => {
+        const drug = findDrug(drugId);
+        if (!drug) return;
+        const drugName = drug.name.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase());
+        rules.push(`${drugName} costs ${Math.round(discount * 100)}% less to buy here.`);
+    });
+    if (faction.policeSway) {
+        rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
+    }
+    return rules;
+}
+
 function adjustFactionReputation(loc, delta) {
     const faction = getFactionForLocation(loc);
     if (!faction) return;
@@ -455,7 +475,9 @@ function getFineMultiplier(mods = getHighModifiers()) {
 
 function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
-    return clamp(base + getRunModeRaidBonus() + mods.raidDelta, 0, 1);
+    const faction = getFactionForLocation(loc);
+    const policeSway = faction && faction.policeSway ? faction.policeSway : 0;
+    return clamp(base + getRunModeRaidBonus() + mods.raidDelta - policeSway, 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -512,6 +534,9 @@ function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
         price = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
             ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
             : basePrice;
+        const localFaction = getFactionForLocation(loc);
+        const sourceDiscount = localFaction && localFaction.sourceDiscounts ? (localFaction.sourceDiscounts[drugId] || 0) : 0;
+        if (sourceDiscount > 0) price = Math.floor(price * (1 - sourceDiscount));
     }
     const buyMult = mods.buyMult;
     return buyMult === 1 ? price : Math.floor(price * buyMult);
@@ -1285,6 +1310,11 @@ function renderMarketList() {
             factionBadge = `<span class="text-[9px] bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold px-1.5 py-0.5 rounded">FRIENDLY • 50% OFF</span>`;
         }
 
+        const sourceDiscount = !isExclusive && faction && faction.sourceDiscounts ? (faction.sourceDiscounts[d.id] || 0) : 0;
+        const sourceBadge = sourceDiscount > 0
+            ? `<span class="text-[9px] bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold px-1.5 py-0.5 rounded">LOCAL SOURCE • ${Math.round(sourceDiscount * 100)}% OFF</span>`
+            : '';
+
         const card = document.createElement('div');
         card.className = "card-3d rounded-xl p-2.5 flex justify-between items-center gap-2";
         card.innerHTML = `
@@ -1295,6 +1325,7 @@ function renderMarketList() {
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
                         ${trendBadge}
                         ${factionBadge}
+                        ${sourceBadge}
                         ${highBadge}
                     </div>
                     <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400 mt-0.5">
@@ -2308,18 +2339,23 @@ function renderFactionState() {
     if (title) title.textContent = faction.name;
     const stateLabel = document.getElementById('faction-modal-state');
     if (stateLabel) stateLabel.textContent = `${stateName} STATE FACTION`;
+    const description = document.getElementById('faction-description');
+    if (description) description.textContent = faction.description || '';
     const repText = document.getElementById('faction-rep-text');
     if (repText) repText.textContent = `${reputation} / ${FACTION_MAX_REPUTATION}`;
 
     const effects = document.getElementById('faction-effects');
     if (effects) {
-        if (status === FACTION_STATUS.HOSTILE) {
-            effects.innerHTML = '<li>They attack you on arrival.</li><li>Faction fights are 2x tougher than police fights.</li><li>Exclusive drug sales are locked.</li>';
-        } else if (status === FACTION_STATUS.FRIENDLY) {
-            effects.innerHTML = '<li>No enemy attacks in this state.</li><li>Regular goods cost 50% less.</li><li>Sales pay 2.5x the normal price.</li><li>Exclusive drug is 25% off.</li>';
-        } else {
-            effects.innerHTML = '<li>Only regular police and non-faction encounters.</li><li>Standard buy and sell prices.</li><li>Exclusive drug sells at regular high retail.</li>';
-        }
+        const statusRules = status === FACTION_STATUS.HOSTILE
+            ? ['They attack you on arrival.', 'Faction fights are 2x tougher than police fights.', 'Exclusive drug sales are locked.']
+            : status === FACTION_STATUS.FRIENDLY
+                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less.', 'Sales pay 2.5x the normal price.', 'Exclusive drug is 25% off.']
+                : ['Only regular police and non-faction encounters.', 'Standard buy and sell prices.', 'Exclusive drug sells at regular high retail.'];
+        effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
+            const item = document.createElement('li');
+            item.textContent = rule;
+            return item;
+        }));
     }
 
     const exclusivePrice = getExclusiveDrugPrice(faction, state.location);
@@ -2468,7 +2504,7 @@ function renderTrapHouse() {
             stateName.className = 'text-[10px] font-bold text-slate-400 uppercase';
             stateName.textContent = STATE_NAMES[faction.state] || faction.state;
             const factionName = document.createElement('p');
-            factionName.className = 'text-xs font-extrabold text-slate-100 truncate';
+            factionName.className = 'text-xs font-extrabold text-slate-100 leading-tight break-words';
             factionName.textContent = faction.name;
             const rep = document.createElement('p');
             rep.className = 'text-[10px] text-slate-400';

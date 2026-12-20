@@ -47,8 +47,10 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('SMALL TIME (25 respect)');
   await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
   await expect(modal).toContainText('KINGPIN (600 respect)');
-  await expect(modal).toContainText('The FLORIDA CARTEL runs Florida, the GEORGIA SYNDICATE runs Georgia, and the TEXAS OUTLAWS run Texas.');
+  await expect(modal).toContainText('The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas.');
   await expect(modal).toContainText('Each state has one faction and one exclusive drug.');
+  await expect(modal).toContainText('Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force.');
+  await expect(modal).toContainText('In Georgia, cocaine costs 20% less and police raids are 10% less likely.');
   await expect(modal).toContainText('Pay $1,000 tribute (+20 rep) or defy them (-20 rep)');
   await expect(modal).toContainText('At +30 rep they become Friendly');
   await expect(modal).toContainText('At -30 rep they become Hostile');
