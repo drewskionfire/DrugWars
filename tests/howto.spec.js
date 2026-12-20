@@ -100,3 +100,69 @@ test('a resumed save never shows the panel, even without the seen flag', async (
   await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
   await expect(modal).toBeHidden();
 });
+
+test('Help button reopens How to Play during a run and keeps the run as it is', async ({ page }) => {
+  await page.goto('/');
+  const modal = page.locator('#howto-modal');
+  await expect(modal).toBeVisible();
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+
+  // Advance the run so a restart would be easy to see.
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'FT. LAUDERDALE' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  const before = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cash: state.cash,
+    debt: state.debt,
+    mode: state.mode,
+    inventory: { ...state.inventory },
+  }));
+
+  const helpBtn = page.locator('button[aria-label="How to Play"]');
+  await helpBtn.click();
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#howto-title')).toHaveText('HOW TO PLAY');
+  await expect(page.locator('#howto-subtitle')).toHaveText('The basics of trading on the streets of Miami.');
+  await expect(modal).toContainText('Your score is cash + bank - debt');
+  await expect(modal).toContainText('KINGPIN (600 respect)');
+  await expect(page.locator('#howto-run-mode-section')).toBeHidden();
+  await expect(page.locator('#howto-start-btn')).toHaveText('BACK TO GAME');
+  await expect(page.locator('#howto-start-btn')).toBeFocused();
+  expect(await page.evaluate(() => document.getElementById('main-play-space').inert)).toBe(true);
+
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+  await expect(helpBtn).toBeFocused();
+  expect(await page.evaluate(() => document.getElementById('main-play-space').inert)).toBe(false);
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  const after = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cash: state.cash,
+    debt: state.debt,
+    mode: state.mode,
+    inventory: { ...state.inventory },
+  }));
+  expect(after).toEqual(before);
+
+  // The run still resumes from the save, and help opens again on the resumed run.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+
+  await helpBtn.click();
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#howto-start-btn')).toHaveText('BACK TO GAME');
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+});

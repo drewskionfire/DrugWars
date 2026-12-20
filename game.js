@@ -128,6 +128,7 @@ let avatarReactionTimer = null;
 let isPlayerDead = false;
 let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
+let howToPlayForHelp = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -816,10 +817,19 @@ function selectRunMode(modeId) {
     renderRunModePicker();
 }
 
-function openHowToPlay() {
+function openHowToPlay(forHelp = false) {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
-    renderRunModePicker();
+    howToPlayForHelp = forHelp;
+    if (!forHelp) renderRunModePicker();
+    const subtitle = document.getElementById('howto-subtitle');
+    if (subtitle) subtitle.textContent = forHelp
+        ? 'The basics of trading on the streets of Miami.'
+        : 'Your first day on the streets of Miami.';
+    const modeSection = document.getElementById('howto-run-mode-section');
+    if (modeSection) modeSection.classList.toggle('hidden', forHelp);
+    const startBtn = document.getElementById('howto-start-btn');
+    if (startBtn) startBtn.textContent = forHelp ? 'BACK TO GAME' : 'Start Playing';
     const list = document.getElementById('howto-respect-list');
     if (list) {
         list.replaceChildren(...RESPECT_RANKS.slice(1).map(rank => {
@@ -841,6 +851,7 @@ function openHowToPlay() {
 function dismissHowToPlay() {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
+    howToPlayForHelp = false;
     modal.classList.add('hidden');
     for (const el of modal.parentElement.children) {
         if (el !== modal) el.inert = false;
@@ -2657,6 +2668,24 @@ function startSelectedRun() {
     const modeId = selectedRunMode;
     dismissHowToPlay();
     initGame(modeId);
+}
+
+// Reopen the how-to-play guide during a run. Closing it keeps the run as it is.
+function openHelp() {
+    openHowToPlay(true);
+}
+
+function closeHelp() {
+    dismissHowToPlay();
+    document.getElementById('help-btn')?.focus({ preventScroll: true });
+}
+
+function handleHowToAction() {
+    if (howToPlayForHelp) {
+        closeHelp();
+        return;
+    }
+    startSelectedRun();
 }
 
 function openRestartConfirm() {
