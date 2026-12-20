@@ -480,6 +480,8 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await expect(page.locator('#faction-exclusive-name')).toContainText('PURE FLAKE');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$32,000 high retail');
   await expect(page.locator('#faction-effects')).toContainText('Only regular police and non-faction encounters.');
+  await expect(page.locator('#faction-effects')).toContainText('Regular goods use normal prices unless a faction trait changes them.');
+  await expect(page.locator('#faction-effects')).not.toContainText('Standard buy and sell prices.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
   await expect(page.locator('#faction-modal')).toBeHidden();
 
@@ -574,6 +576,8 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await expect(page.locator('#current-location')).toHaveText('ATLANTA');
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-description')).toContainText('A religious cult that funds itself through Georgia');
+  await expect(page.locator('#faction-effects')).toContainText('Regular goods use normal prices unless a faction trait changes them.');
+  await expect(page.locator('#faction-effects')).not.toContainText('Standard buy and sell prices.');
   await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy here.');
   await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
