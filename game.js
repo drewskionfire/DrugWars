@@ -732,7 +732,7 @@ function getSaveSnapshot() {
         coatMax: state.coatMax,
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
-        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices } }])),
+        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices } }])),
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
@@ -1186,7 +1186,18 @@ function parseSavedGame(raw) {
                 if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
                 prices[drug.id] = Math.floor(price);
             }
-            priceNotebook[loc] = { day: entry.day, prices };
+            // Older notebook saves have no sell prices. They still load and the
+            // deal finder falls back to the last seen buy price for those cities.
+            const sellPrices = {};
+            if (entry.sellPrices !== undefined) {
+                if (!entry.sellPrices || typeof entry.sellPrices !== 'object' || Array.isArray(entry.sellPrices)) return null;
+                for (const [drugId, value] of Object.entries(entry.sellPrices)) {
+                    if (!findDrug(drugId)) continue;
+                    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+                    sellPrices[drugId] = Math.floor(value);
+                }
+            }
+            priceNotebook[loc] = { day: entry.day, prices, sellPrices };
         }
     }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
@@ -1411,18 +1422,110 @@ function getVisitedCitiesCount() {
     return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
 }
 
-// The price notebook keeps the last buy price the player saw in each visited
-// city, with the day it was seen. The current city refreshes on each UI update.
+// The price notebook keeps the last buy and sell prices the player saw in each
+// visited city, with the day it was seen. The current city refreshes on each
+// UI update. Sell prices keep the danger, faction, and high bonuses of that time.
 function recordVisitedCityPrices(loc = state.location) {
     if (!LOCATION_NAMES.includes(loc)) return;
     const basePrices = state.locationPrices[loc] || {};
+    const faction = getFactionForLocation(loc);
     const prices = {};
     DRUG_DATA.forEach(drug => {
         const basePrice = basePrices[drug.id] ?? 0;
         const buyPrice = getBuyPrice(basePrice, drug.id, loc);
         prices[drug.id] = buyPrice === null ? basePrice : buyPrice;
     });
-    state.priceNotebook[loc] = { day: state.day, prices };
+    const sellPrices = {};
+    getAccountedDrugsForLocation(loc).forEach(drug => {
+        const basePrice = faction && faction.exclusiveDrug.id === drug.id
+            ? faction.exclusiveDrug.price
+            : (basePrices[drug.id] ?? 0);
+        sellPrices[drug.id] = getSellPrice(basePrice, loc);
+    });
+    state.priceNotebook[loc] = { day: state.day, prices, sellPrices };
+}
+
+function getLiveBasePrice(drugId, loc) {
+    if (loc === state.location && state.prices[drugId] !== undefined) return state.prices[drugId];
+    const faction = getFactionForLocation(loc);
+    if (faction && faction.exclusiveDrug.id === drugId) return faction.exclusiveDrug.price;
+    return state.locationPrices[loc]?.[drugId] ?? 0;
+}
+
+function getKnownSellPrice(loc, drugId) {
+    if (!getAccountedDrugsForLocation(loc).some(drug => drug.id === drugId)) return null;
+    if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc);
+    const entry = state.priceNotebook[loc];
+    if (!entry) return null;
+    const seenSell = entry.sellPrices?.[drugId];
+    if (typeof seenSell === 'number' && Number.isFinite(seenSell) && seenSell > 0) return seenSell;
+    const seenBuy = entry.prices?.[drugId];
+    if (typeof seenBuy === 'number' && Number.isFinite(seenBuy) && seenBuy > 0) return getSellPrice(seenBuy, loc);
+    return null;
+}
+
+function getOwnedDrugDeals() {
+    return getAllDrugs().map(drug => {
+        const owned = state.inventory[drug.id] ?? 0;
+        if (owned <= 0) return null;
+        let best = null;
+        LOCATION_NAMES.forEach(loc => {
+            const sellPrice = getKnownSellPrice(loc, drug.id);
+            if (sellPrice === null) return;
+            if (!best || sellPrice > best.sellPrice || (sellPrice === best.sellPrice && loc === state.location)) {
+                best = { city: loc, sellPrice };
+            }
+        });
+        if (!best) return null;
+        const basis = state.costBasis[drug.id] ?? 0;
+        return {
+            drug,
+            owned,
+            city: best.city,
+            sellPrice: best.sellPrice,
+            profitPerUnit: Math.round(best.sellPrice - (basis / owned))
+        };
+    }).filter(Boolean);
+}
+
+function getDealProfitStyle(profitPerUnit) {
+    if (profitPerUnit > 0) {
+        return { label: `PROFIT +${formatMoney(profitPerUnit)}/UNIT`, className: 'text-emerald-300', boxClassName: 'border-emerald-700/50 bg-emerald-950/30' };
+    }
+    if (profitPerUnit < 0) {
+        return { label: `LOSS -${formatMoney(Math.abs(profitPerUnit))}/UNIT`, className: 'text-rose-300', boxClassName: 'border-rose-700/50 bg-rose-950/30' };
+    }
+    return { label: 'BREAK EVEN $0/UNIT', className: 'text-slate-300', boxClassName: 'border-slate-800 bg-slate-950/85' };
+}
+
+function renderCoatDeals() {
+    const list = document.getElementById('coat-deals-list');
+    const count = document.getElementById('coat-deals-count');
+    if (!list) return;
+    list.replaceChildren();
+    const deals = getOwnedDrugDeals();
+    if (count) count.textContent = `${deals.length} ${deals.length === 1 ? 'ITEM' : 'ITEMS'}`;
+    if (deals.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'text-[10px] text-slate-400 leading-snug';
+        empty.textContent = 'Your coat is empty. Buy goods to see the best known sell city and profit per unit.';
+        list.appendChild(empty);
+        return;
+    }
+    deals.forEach(deal => {
+        const profit = getDealProfitStyle(deal.profitPerUnit);
+        const row = document.createElement('div');
+        row.dataset.dealDrug = deal.drug.id;
+        row.className = `rounded-lg border px-2.5 py-1.5 ${profit.boxClassName}`;
+        row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold text-slate-100 truncate">${deal.drug.name} <span class="text-slate-400">×${deal.owned}</span></span>
+                <span class="shrink-0 text-[10px] font-extrabold ${profit.className}">${profit.label}</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-0.5">Best sell: <span class="font-bold text-slate-200">${deal.city}</span> ${formatMoney(deal.sellPrice)}/unit</p>
+        `;
+        list.appendChild(row);
+    });
 }
 
 function showRankUpTicker(rank) {
@@ -1542,6 +1645,7 @@ function updateUI() {
     document.getElementById('compare-modal-subtitle').textContent = `${getVisitedCitiesCount()} of ${LOCATION_NAMES.length} cities visited • Last seen prices`;
 
     renderMarketList();
+    renderCoatDeals();
     renderPriceComparison();
     renderBankState();
     renderSharkState();
