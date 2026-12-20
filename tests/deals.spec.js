@@ -93,7 +93,7 @@ test('coat deals shows the best known sell city and profit per unit for owned dr
   await expect(page.locator('#coat-deals-list [data-deal-drug]')).toHaveCount(0);
   await closeCompare(page);
 
-  // Day 1 low prices: LUDES costs $20 in Miami. Two units cost $40 ($20 each).
+  // Day 1 low prices: LUDES starts at $35 in Miami. Roll 0.2 is -6%: $33. Two units cost $66.
   await startRunWithRoll(page, 0.2);
   await buyInMarket(page, 'LUDES', 2);
   expect(await page.evaluate(() => ({
@@ -101,47 +101,47 @@ test('coat deals shows the best known sell city and profit per unit for owned dr
     basis: state.costBasis.ludes,
     price: state.prices.ludes,
     seenSell: state.priceNotebook.MIAMI.sellPrices.ludes,
-  }))).toEqual({ ludes: 2, basis: 40, price: 20, seenSell: 23 });
+  }))).toEqual({ ludes: 2, basis: 66, price: 33, seenSell: 37 });
 
-  // Miami is dangerous: $20 + 15% = $23. Profit is $3 per unit.
+  // Miami is dangerous: floor(33 * 1.15) = $37. Profit is $4 per unit.
   await openCompare(page);
   await expect(page.locator('#coat-deals-count')).toHaveText('1 ITEM');
   let deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
   await expect(deal).toContainText('LUDES ×2');
-  await expect(deal).toContainText('Best sell: MIAMI $23/unit');
-  await expect(deal).toContainText('PROFIT +$3/UNIT');
+  await expect(deal).toContainText('Best sell: MIAMI $37/unit');
+  await expect(deal).toContainText('PROFIT +$4/UNIT');
   await closeCompare(page);
 
-  // A dangerous city with high prices pays $59 + 15% = $67 per unit.
+  // WEST PALM BEACH starts LUDES at $35. Roll 0.99 gives $38, and the danger bonus pays $43 per unit.
   await travelTo(page, 'WEST PALM BEACH', 0.99);
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: WEST PALM BEACH $67/unit');
-  await expect(deal).toContainText('PROFIT +$47/UNIT');
+  await expect(deal).toContainText('Best sell: WEST PALM BEACH $43/unit');
+  await expect(deal).toContainText('PROFIT +$10/UNIT');
 });
 
 test('coat deals uses the average cost and prefers the current city on a price tie', async ({ page }) => {
   await startRunWithRoll(page, 0.2);
-  await buyInMarket(page, 'LUDES', 1); // $20 in Miami.
-  await travelTo(page, 'WEST PALM BEACH', 0.5); // Day 2: LUDES $35, dangerous sell $40.
+  await buyInMarket(page, 'LUDES', 1); // $33 in Miami.
+  await travelTo(page, 'WEST PALM BEACH', 0.5); // Day 2: LUDES start $35, dangerous sell $40.
   await buyInMarket(page, 'LUDES', 1); // $35 in West Palm Beach.
-  // Total cost $55 for 2 units: average $27.50. Best sell $40. Profit $12.50 -> $13.
+  // Total cost $68 for 2 units: average $34. Best sell $40. Profit $6.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
   await expect(deal).toContainText('LUDES ×2');
   await expect(deal).toContainText('Best sell: WEST PALM BEACH $40/unit');
-  await expect(deal).toContainText('PROFIT +$13/UNIT');
+  await expect(deal).toContainText('PROFIT +$6/UNIT');
   await closeCompare(page);
 
-  // Same sell price in Miami and West Palm Beach on day 1-2. The current city wins.
+  // Miami and West Palm Beach both start LUDES at $35. At roll 0.2 both cost $33 and sell for $37. The current city wins.
   await startRunWithRoll(page, 0.2);
   await buyInMarket(page, 'LUDES', 1);
-  await travelTo(page, 'WEST PALM BEACH', 0.2); // Day 2: LUDES $20, dangerous sell $23.
+  await travelTo(page, 'WEST PALM BEACH', 0.2); // Day 2: LUDES $33, dangerous sell $37.
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: WEST PALM BEACH $23/unit');
-  await expect(deal).toContainText('PROFIT +$3/UNIT');
+  await expect(deal).toContainText('Best sell: WEST PALM BEACH $37/unit');
+  await expect(deal).toContainText('PROFIT +$4/UNIT');
 });
 
 test('coat deals covers faction exclusive drugs in the coat', async ({ page }) => {
@@ -165,8 +165,8 @@ test('coat deals covers faction exclusive drugs in the coat', async ({ page }) =
 
 test('coat deals works with notebook saves made before sell prices were stored', async ({ page }) => {
   await startRunWithRoll(page, 0.2);
-  await buyInMarket(page, 'LUDES', 2); // $20 each, $40 total.
-  await travelTo(page, 'FT. LAUDERDALE', 0.99); // Day 2: LUDES $59, safe sell $59.
+  await buyInMarket(page, 'LUDES', 2); // $33 each, $66 total.
+  await travelTo(page, 'FT. LAUDERDALE', 0.99); // Day 2: LUDES start $40, roll 0.99 gives $44, safe sell $44.
   const stripped = await page.evaluate(key => {
     const raw = JSON.parse(localStorage.getItem(key));
     for (const entry of Object.values(raw.priceNotebook)) delete entry.sellPrices;
@@ -182,8 +182,8 @@ test('coat deals works with notebook saves made before sell prices were stored',
 
   await openCompare(page);
   const deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $59/unit');
-  await expect(deal).toContainText('PROFIT +$39/UNIT');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $44/unit');
+  await expect(deal).toContainText('PROFIT +$11/UNIT');
 });
 
 test('coat deals drops the cocaine high sell bonus after the high ends', async ({ page }) => {
@@ -200,19 +200,19 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
     seenBase: state.priceNotebook.MIAMI.sellPricesBase,
     liveSell: getSellPrice(state.prices.cocaine, 'MIAMI'),
   }))).toEqual({
-    price: 27840,
+    price: 21960,
     high: 'cocaine',
     remaining: 3,
-    seenSell: 32015,
+    seenSell: 25253,
     seenBase: true,
-    liveSell: 38418,
+    liveSell: 30303,
   });
 
   // While the high is active, the +20% sale bonus applies to the known cities.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
-  await expect(deal).toContainText('Best sell: MIAMI $38,418/unit');
-  await expect(deal).toContainText('PROFIT +$10,578/UNIT');
+  await expect(deal).toContainText('Best sell: MIAMI $30,303/unit');
+  await expect(deal).toContainText('PROFIT +$8,343/UNIT');
   await closeCompare(page);
 
   // Three travel days end the cocaine high. The old +20% bonus must be gone.
@@ -226,13 +226,13 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
     high: state.high,
     seenMiami: state.priceNotebook.MIAMI.sellPrices.cocaine,
     seenFtl: state.priceNotebook['FT. LAUDERDALE'].sellPrices.cocaine,
-  }))).toEqual({ high: null, seenMiami: 32015, seenFtl: 20000 });
+  }))).toEqual({ high: null, seenMiami: 25253, seenFtl: 21000 });
 
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
-  await expect(deal).toContainText('Best sell: MIAMI $32,015/unit');
-  await expect(deal).toContainText('PROFIT +$4,175/UNIT');
-  await expect(deal).not.toContainText('38,418');
+  await expect(deal).toContainText('Best sell: MIAMI $25,253/unit');
+  await expect(deal).toContainText('PROFIT +$3,293/UNIT');
+  await expect(deal).not.toContainText('30,303');
 });
 
 test('coat deals applies the current faction status instead of an old friendly bonus', async ({ page }) => {
@@ -243,18 +243,18 @@ test('coat deals applies the current faction status instead of an old friendly b
     updateUI();
   });
   expect(await page.evaluate(() => getFactionStatusForLocation('MIAMI'))).toBe('Friendly');
-  await buyInMarket(page, 'LUDES', 1); // Friendly buy price: $10.
+  await buyInMarket(page, 'LUDES', 1); // Friendly buy price: floor(33 * 0.5) = $16.
   expect(await page.evaluate(() => ({
     price: state.priceNotebook.MIAMI.prices.ludes,
     seenSell: state.priceNotebook.MIAMI.sellPrices.ludes,
     basis: state.costBasis.ludes,
-  }))).toEqual({ price: 10, seenSell: 23, basis: 10 });
+  }))).toEqual({ price: 16, seenSell: 37, basis: 16 });
 
-  // Friendly now: $23 * 2.5 = $57. Profit is $57 - $10 = $47.
+  // Friendly now: floor(37 * 2.5) = $92. Profit is $92 - $16 = $76.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: MIAMI $57/unit');
-  await expect(deal).toContainText('PROFIT +$47/UNIT');
+  await expect(deal).toContainText('Best sell: MIAMI $92/unit');
+  await expect(deal).toContainText('PROFIT +$76/UNIT');
   await closeCompare(page);
 
   // Drop to neutral and travel away. The old friendly bonus must not remain.
@@ -267,9 +267,9 @@ test('coat deals applies the current faction status instead of an old friendly b
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: MIAMI $23/unit');
-  await expect(deal).toContainText('PROFIT +$13/UNIT');
-  await expect(deal).not.toContainText('$57');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $38/unit');
+  await expect(deal).toContainText('PROFIT +$22/UNIT');
+  await expect(deal).not.toContainText('$92');
   await closeCompare(page);
 
   // Friendly again: the current bonus applies to every known city.
@@ -278,17 +278,17 @@ test('coat deals applies the current faction status instead of an old friendly b
     updateUI();
   });
   expect(await page.evaluate(() => getFactionStatusForLocation('FT. LAUDERDALE'))).toBe('Friendly');
-  expect(await page.evaluate(() => state.priceNotebook['FT. LAUDERDALE'].sellPrices.ludes)).toBe(20);
+  expect(await page.evaluate(() => state.priceNotebook['FT. LAUDERDALE'].sellPrices.ludes)).toBe(38);
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: MIAMI $57/unit');
-  await expect(deal).toContainText('PROFIT +$47/UNIT');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $95/unit');
+  await expect(deal).toContainText('PROFIT +$79/UNIT');
 });
 
 test('coat deals ignores old boosted sell prices from earlier saves', async ({ page }) => {
   await startRunWithRoll(page, 0.2);
-  await buyInMarket(page, 'LUDES', 2); // $20 each, $40 total.
-  await travelTo(page, 'FT. LAUDERDALE', 0.99); // Day 2: LUDES $59, safe sell $59.
+  await buyInMarket(page, 'LUDES', 2); // $33 each, $66 total.
+  await travelTo(page, 'FT. LAUDERDALE', 0.99); // Day 2: LUDES start $40, roll 0.99 gives $44, safe sell $44.
   await page.evaluate(key => {
     const raw = JSON.parse(localStorage.getItem(key));
     raw.priceNotebook.MIAMI.sellPrices.ludes = 575; // Old boosted value with no base flag.
@@ -303,7 +303,7 @@ test('coat deals ignores old boosted sell prices from earlier saves', async ({ p
 
   await openCompare(page);
   const deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $59/unit');
-  await expect(deal).toContainText('PROFIT +$39/UNIT');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $44/unit');
+  await expect(deal).toContainText('PROFIT +$11/UNIT');
   await expect(deal).not.toContainText('575');
 });
