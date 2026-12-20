@@ -87,13 +87,16 @@ test('auto-saves a trade and travel, then resumes the run after reload', async (
   await expect(page.locator('#ticker-text')).toContainText('Run restored');
 });
 
-test('restart starts a fresh run and replaces the old save', async ({ page }) => {
+test('restart asks first, then starts a fresh run and replaces the old save', async ({ page }) => {
   await page.goto('/');
   await buyLudes(page);
   await travelTo(page, 'FT. LAUDERDALE');
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
 
   await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeVisible();
+  await page.locator('#restart-confirm-btn').click();
+  await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
   await expect(page.locator('#stat-cash')).toHaveText('$2,000');
@@ -103,6 +106,45 @@ test('restart starts a fresh run and replaces the old save', async ({ page }) =>
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
   await expect(page.locator('#stat-cash')).toHaveText('$2,000');
+});
+
+test('restart confirmation: opening or cancelling keeps the run and its save, and Cancel has focus', async ({ page }) => {
+  await page.goto('/');
+  await buyLudes(page);
+  await travelTo(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  const before = await readState(page);
+
+  const dialog = page.locator('#restart-confirm-modal');
+  await expect(dialog).toBeHidden();
+  await page.locator('button[aria-label="Restart Game"]').click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Your current run and its saved progress will be deleted.');
+  await expect(page.locator('#restart-cancel-btn')).toBeFocused();
+
+  // The run and its save stay intact while the dialog is open.
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  expect(await readState(page)).toEqual(before);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved).toMatchObject({ day: 2, location: 'FT. LAUDERDALE' });
+  expect(saved.inventory.ludes).toBe(before.inventory.ludes);
+
+  // Cancel closes the dialog and changes nothing.
+  await page.locator('#restart-cancel-btn').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('button[aria-label="Restart Game"]')).toBeFocused();
+  expect(await readState(page)).toEqual(before);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY)).toMatchObject({
+    day: 2, location: 'FT. LAUDERDALE', inventory: { ludes: before.inventory.ludes },
+  });
+
+  // Reload resumes the kept run.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  await expect(page.locator('#ticker-text')).toContainText('Run restored');
+  expect(await readState(page)).toEqual(before);
 });
 
 test('a version 1 save still loads, with respect starting at zero', async ({ page }) => {

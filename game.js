@@ -142,7 +142,8 @@ const MODAL_IDS = [
     'faction-modal',
     'faction-attack-modal',
     'trap-house-modal',
-    'gameover-modal'
+    'gameover-modal',
+    'restart-confirm-modal'
 ];
 
 const state = {
@@ -2592,6 +2593,21 @@ function startSelectedRun() {
     const modeId = selectedRunMode;
     dismissHowToPlay();
     initGame(modeId);
+}
+
+function openRestartConfirm() {
+    const modal = document.getElementById('restart-confirm-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    // Focus Cancel so an accidental Enter or Space keeps the run.
+    document.getElementById('restart-cancel-btn')?.focus({ preventScroll: true });
+}
+
+function closeRestartConfirm() {
+    const modal = document.getElementById('restart-confirm-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    document.querySelector('button[aria-label="Restart Game"]')?.focus({ preventScroll: true });
 }
 
 function restartRun() {
