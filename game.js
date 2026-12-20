@@ -1275,11 +1275,18 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.guide.bought) || data.guide.bought < 0) return null;
         if (typeof data.guide.bestSaleProfit !== 'number' || !Number.isFinite(data.guide.bestSaleProfit) || data.guide.bestSaleProfit < 0) return null;
         if (typeof data.guide.debtPaid !== 'number' || !Number.isFinite(data.guide.debtPaid) || data.guide.debtPaid < 0) return null;
+        // Saves from before the tribute goal have no tributePaid value. They start it at $0.
+        let tributePaid = 0;
+        if (data.guide.tributePaid !== undefined && data.guide.tributePaid !== null) {
+            if (typeof data.guide.tributePaid !== 'number' || !Number.isFinite(data.guide.tributePaid) || data.guide.tributePaid < 0) return null;
+            tributePaid = Math.floor(data.guide.tributePaid);
+        }
         if (typeof data.guide.done !== 'boolean') return null;
         guide = {
             bought: data.guide.bought,
             bestSaleProfit: Math.floor(data.guide.bestSaleProfit),
             debtPaid: Math.floor(data.guide.debtPaid),
+            tributePaid,
             done: data.guide.done
         };
     }
@@ -1468,7 +1475,7 @@ function getVisitedCitiesCount() {
 }
 
 function createFirstRunGuide() {
-    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false };
+    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false };
 }
 
 function getFirstRunGuideGoals() {
@@ -1478,6 +1485,7 @@ function getFirstRunGuideGoals() {
     const bought = Math.min(guide.bought, FIRST_RUN_GUIDE_BUY_GOAL);
     const bestProfit = Math.min(guide.bestSaleProfit, FIRST_RUN_GUIDE_PROFIT_GOAL);
     const debtPaid = Math.min(guide.debtPaid, FIRST_RUN_GUIDE_DEBT_GOAL);
+    const tributePaid = Math.min(guide.tributePaid ?? 0, FACTION_TRIBUTE_COST);
     return [
         {
             id: 'buy',
@@ -1496,6 +1504,12 @@ function getFirstRunGuideGoals() {
             label: 'Travel to another city',
             progress: `${visitedCities} / 2 cities`,
             done: visitedCities >= 2
+        },
+        {
+            id: 'tribute',
+            label: `Pay ${formatMoney(FACTION_TRIBUTE_COST)} tribute to the local faction`,
+            progress: `${formatMoney(tributePaid)} / ${formatMoney(FACTION_TRIBUTE_COST)}`,
+            done: (guide.tributePaid ?? 0) >= FACTION_TRIBUTE_COST
         },
         {
             id: 'debt',
@@ -3169,6 +3183,7 @@ function payFactionTribute() {
     }
     state.cash -= FACTION_TRIBUTE_COST;
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
+    if (state.guide) state.guide.tributePaid = (state.guide.tributePaid ?? 0) + FACTION_TRIBUTE_COST;
     playGameSound('pay');
     updateUI();
     openFactionModal();
