@@ -242,7 +242,7 @@ test('free play: day-30 victory continues with no day limit, saves, and records 
   history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
   expect(history.runs).toHaveLength(2);
   expect(history.runs[0]).toMatchObject({ mode: 'freeplay', day: 35, result: 'police', score: 1000 });
-  expect(history.bestScore).toBe(48900);
+  expect(history.bestScores).toEqual({ classic: 48900, hard: null, freeplay: 1000 });
   const rows = page.locator('#run-history-list > div');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('FREE PLAY • Day 35 • Killed by police');
@@ -287,4 +287,144 @@ test('saves: an older v3 save without a mode loads as CLASSIC, and an unknown mo
   expect(await readState(page)).toMatchObject({
     mode: 'classic', day: 1, maxDays: 30, location: 'MIAMI', cash: 2000, debt: 5500,
   });
+});
+
+test('personal best is kept per run mode and Free Play runs stay out of the 30-day bests', async ({ page }) => {
+  await openGame(page);
+
+  // A CLASSIC death sets only the CLASSIC best.
+  await page.evaluate(() => {
+    initGame('classic');
+    state.day = 5;
+    state.cash = 5000;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (CLASSIC):');
+  await expect(page.locator('#end-best')).toHaveText('$5,000');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  let history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.version).toBe(2);
+  expect(history.bestScores).toEqual({ classic: 5000, hard: null, freeplay: null });
+
+  // The first HARD run has its own best, unrelated to the CLASSIC best.
+  await page.locator('#play-again-btn').click();
+  await page.evaluate(() => {
+    initGame('hard');
+    state.day = 4;
+    state.cash = 3000;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (HARD):');
+  await expect(page.locator('#end-best')).toHaveText('$3,000');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, freeplay: null });
+
+  // A high FREE PLAY score sets only the FREE PLAY best and leaves both 30-day bests alone.
+  await page.locator('#play-again-btn').click();
+  await page.evaluate(() => {
+    initGame('freeplay');
+    state.day = 42;
+    state.cash = 90000;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (FREE PLAY):');
+  await expect(page.locator('#end-best')).toHaveText('$90,000');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.bestScores).toEqual({ classic: 5000, hard: 3000, freeplay: 90000 });
+
+  // A lower CLASSIC run keeps the CLASSIC best, even with the high FREE PLAY score stored.
+  await page.locator('#play-again-btn').click();
+  await page.evaluate(() => {
+    initGame('classic');
+    state.day = 2;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (CLASSIC):');
+  await expect(page.locator('#end-best')).toHaveText('$5,000');
+  await expect(page.locator('#end-new-best')).toBeHidden();
+
+  // A higher CLASSIC run replaces the CLASSIC best and nothing else.
+  await page.locator('#play-again-btn').click();
+  await page.evaluate(() => {
+    initGame('classic');
+    state.day = 6;
+    state.cash = 6000;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best')).toHaveText('$6,000');
+  await expect(page.locator('#end-new-best')).toBeVisible();
+  history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, freeplay: 90000 });
+
+  // The per-mode bests survive a reload.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await page.evaluate(() => {
+    initGame('hard');
+    state.day = 3;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (HARD):');
+  await expect(page.locator('#end-best')).toHaveText('$3,000');
+  await expect(page.locator('#end-new-best')).toBeHidden();
+  history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.bestScores).toEqual({ classic: 6000, hard: 3000, freeplay: 90000 });
+});
+
+test('old run history with one shared best migrates to per-mode bests', async ({ page }) => {
+  await openGame(page);
+  const seed = (bestScore, runs) => page.evaluate(({ key, best, records }) => {
+    localStorage.setItem(key, JSON.stringify({ version: 1, bestScore: best, runs: records }));
+  }, { key: HISTORY_KEY, best: bestScore, records: runs });
+  const record = (score, mode, day, result) => ({
+    score, mode, day, respect: 5, result, location: 'MIAMI', playedAt: 1000 + day,
+  });
+
+  // A shared 30-day best from a dropped run moves to CLASSIC and does not touch HARD.
+  await seed(7000, [record(4000, 'classic', 10, 'police'), record(3000, 'hard', 30, 'survived')]);
+  let history = await page.evaluate(() => loadRunHistory());
+  expect(history.bestScores).toEqual({ classic: 7000, hard: 3000, freeplay: null });
+
+  // When the shared best equals a Free Play run, it stays out of the 30-day bests.
+  await seed(9000, [record(9000, 'freeplay', 35, 'police'), record(4000, 'classic', 10, 'police')]);
+  history = await page.evaluate(() => loadRunHistory());
+  expect(history.bestScores).toEqual({ classic: 4000, hard: null, freeplay: 9000 });
+
+  // A HARD-only player keeps the shared best in HARD.
+  await seed(7000, [record(3000, 'hard', 30, 'survived')]);
+  history = await page.evaluate(() => loadRunHistory());
+  expect(history.bestScores).toEqual({ classic: null, hard: 7000, freeplay: null });
+
+  // The migrated best is kept on the end screen, and the next run saves version 2.
+  await page.evaluate(() => {
+    initGame('hard');
+    state.day = 2;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    endGame(true);
+  });
+  await expect(page.locator('#end-best-label')).toHaveText('PERSONAL BEST (HARD):');
+  await expect(page.locator('#end-best')).toHaveText('$7,000');
+  await expect(page.locator('#end-new-best')).toBeHidden();
+  history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.version).toBe(2);
+  expect(history.bestScores).toEqual({ classic: null, hard: 7000, freeplay: null });
 });
