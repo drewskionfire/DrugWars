@@ -140,6 +140,11 @@ const AVATAR_REACTION_MS = 2000;
 const GAME_MESSAGE_DURATION_MS = 6000;
 const BIG_SALE_THRESHOLD = 5000;
 const LOW_HEALTH_RATIO = 0.3;
+// First-run goals guide new players through their first few days.
+const FIRST_RUN_GUIDE_DAYS = 3;
+const FIRST_RUN_GUIDE_BUY_GOAL = 2;
+const FIRST_RUN_GUIDE_PROFIT_GOAL = 50;
+const FIRST_RUN_GUIDE_DEBT_GOAL = 500;
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -147,6 +152,7 @@ let isPlayerDead = false;
 let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
+let firstRunGuidePending = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -190,6 +196,7 @@ const state = {
     reputation: {},
     high: null,
     comeDown: 0,
+    guide: null,
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -748,6 +755,7 @@ function getSaveSnapshot() {
         comeDown: state.comeDown,
         respect: state.respect,
         costBasis: { ...state.costBasis },
+        guide: state.guide ? { ...state.guide } : null,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
     };
 }
@@ -1079,6 +1087,7 @@ function openHowToPlay(forHelp = false) {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
     howToPlayForHelp = forHelp;
+    if (!forHelp && !hasSeenHowToPlay()) firstRunGuidePending = true;
     if (!forHelp) renderRunModePicker();
     const subtitle = document.getElementById('howto-subtitle');
     if (subtitle) subtitle.textContent = forHelp
@@ -1259,6 +1268,21 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
         currentEvent = EVENTS[data.eventIndex];
     }
+    // Older saves have no first-run goals. They load without the guide.
+    let guide = null;
+    if (data.version >= 3 && data.guide !== undefined && data.guide !== null) {
+        if (typeof data.guide !== 'object' || Array.isArray(data.guide)) return null;
+        if (!Number.isInteger(data.guide.bought) || data.guide.bought < 0) return null;
+        if (typeof data.guide.bestSaleProfit !== 'number' || !Number.isFinite(data.guide.bestSaleProfit) || data.guide.bestSaleProfit < 0) return null;
+        if (typeof data.guide.debtPaid !== 'number' || !Number.isFinite(data.guide.debtPaid) || data.guide.debtPaid < 0) return null;
+        if (typeof data.guide.done !== 'boolean') return null;
+        guide = {
+            bought: data.guide.bought,
+            bestSaleProfit: Math.floor(data.guide.bestSaleProfit),
+            debtPaid: Math.floor(data.guide.debtPaid),
+            done: data.guide.done
+        };
+    }
     return {
         mode: mode.id,
         dailyDate,
@@ -1283,6 +1307,7 @@ function parseSavedGame(raw) {
         costBasis,
         high,
         comeDown,
+        guide,
         currentEvent
     };
 }
@@ -1323,6 +1348,7 @@ function resumeSavedGame() {
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
+    state.guide = saved.guide;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
     state.activeTradeDrug = null;
@@ -1346,6 +1372,9 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     if (mode.id === DAILY_MODE_ID && hasCompletedDailyChallenge(getDailyDateKey())) {
         mode = getRunMode(DEFAULT_RUN_MODE);
     }
+    // Only the first run a new player starts after How to Play gets the guide.
+    const guidedFirstRun = firstRunGuidePending;
+    firstRunGuidePending = false;
     clearSavedGame();
     hideAllPopups();
     dismissGameMessage();
@@ -1377,6 +1406,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.high = null;
     state.comeDown = 0;
+    state.guide = guidedFirstRun ? createFirstRunGuide() : null;
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -1435,6 +1465,104 @@ function generatePrices() {
 
 function getVisitedCitiesCount() {
     return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
+}
+
+function createFirstRunGuide() {
+    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false };
+}
+
+function getFirstRunGuideGoals() {
+    const guide = state.guide;
+    if (!guide) return [];
+    const visitedCities = Math.min(getVisitedCitiesCount(), 2);
+    const bought = Math.min(guide.bought, FIRST_RUN_GUIDE_BUY_GOAL);
+    const bestProfit = Math.min(guide.bestSaleProfit, FIRST_RUN_GUIDE_PROFIT_GOAL);
+    const debtPaid = Math.min(guide.debtPaid, FIRST_RUN_GUIDE_DEBT_GOAL);
+    return [
+        {
+            id: 'buy',
+            label: 'Buy 2 units of any drug',
+            progress: `${bought} / ${FIRST_RUN_GUIDE_BUY_GOAL}`,
+            done: guide.bought >= FIRST_RUN_GUIDE_BUY_GOAL
+        },
+        {
+            id: 'profit',
+            label: 'Earn $50 profit in one sale',
+            progress: `${formatMoney(bestProfit)} / ${formatMoney(FIRST_RUN_GUIDE_PROFIT_GOAL)}`,
+            done: guide.bestSaleProfit >= FIRST_RUN_GUIDE_PROFIT_GOAL
+        },
+        {
+            id: 'travel',
+            label: 'Travel to another city',
+            progress: `${visitedCities} / 2 cities`,
+            done: visitedCities >= 2
+        },
+        {
+            id: 'debt',
+            label: 'Pay Moe $500 toward your debt',
+            progress: `${formatMoney(debtPaid)} / ${formatMoney(FIRST_RUN_GUIDE_DEBT_GOAL)}`,
+            done: guide.debtPaid >= FIRST_RUN_GUIDE_DEBT_GOAL
+        }
+    ];
+}
+
+function renderFirstRunGuide() {
+    const wrap = document.getElementById('first-run-guide');
+    const list = document.getElementById('guide-goal-list');
+    if (!wrap || !list) return;
+    const guide = state.guide;
+    if (!guide) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    const goals = getFirstRunGuideGoals();
+    const doneCount = goals.filter(goal => goal.done).length;
+    const allDone = doneCount === goals.length;
+    const withinGuideDays = state.day <= FIRST_RUN_GUIDE_DAYS;
+    if (!guide.done && allDone && !isPlayerDead && withinGuideDays) {
+        guide.done = true;
+        showGameMessage('First run goals complete! You know the basics. Good luck out there.', 'success');
+    }
+    const visible = !guide.done && !isPlayerDead && withinGuideDays;
+    wrap.classList.toggle('hidden', !visible);
+    if (!visible) return;
+
+    const dayEl = document.getElementById('guide-day');
+    if (dayEl) dayEl.textContent = `DAY ${state.day} OF ${FIRST_RUN_GUIDE_DAYS}`;
+    const bar = document.getElementById('guide-progress-bar');
+    if (bar) bar.style.width = `${(doneCount / goals.length) * 100}%`;
+    const currentGoal = goals.find(goal => !goal.done);
+    list.replaceChildren(...goals.map(goal => {
+        const isCurrent = Boolean(currentGoal && currentGoal.id === goal.id);
+        const item = document.createElement('li');
+        item.dataset.guideGoal = goal.id;
+        item.className = `flex items-center gap-2 text-[10px] font-semibold leading-snug ${
+            goal.done ? 'text-emerald-400/80' : isCurrent ? 'text-slate-100' : 'text-slate-400'
+        }`;
+        const mark = document.createElement('span');
+        mark.className = goal.done
+            ? 'w-4 h-4 shrink-0 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center'
+            : isCurrent
+                ? 'w-4 h-4 shrink-0 rounded-full bg-amber-500/20 border border-amber-500/50 flex items-center justify-center'
+                : 'w-4 h-4 shrink-0 rounded-full bg-slate-950 border border-slate-700';
+        if (goal.done) {
+            mark.innerHTML = '<svg class="icon w-2.5 h-2.5" aria-hidden="true"><use href="#i-check"></use></svg>';
+        } else if (isCurrent) {
+            const dot = document.createElement('span');
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-accentYellow';
+            mark.appendChild(dot);
+        }
+        const label = document.createElement('span');
+        label.className = 'flex-1 min-w-0';
+        label.textContent = goal.label;
+        const progress = document.createElement('span');
+        progress.className = `shrink-0 text-[9px] font-bold uppercase tracking-wide ${
+            goal.done ? 'text-emerald-400' : isCurrent ? 'text-accentYellow' : 'text-slate-500'
+        }`;
+        progress.textContent = goal.done ? 'DONE' : goal.progress;
+        item.append(mark, label, progress);
+        return item;
+    }));
 }
 
 // The price notebook keeps the last buy price the player saw in each visited
@@ -1678,6 +1806,7 @@ function updateUI() {
     renderHighState();
     renderTrapHouse();
     renderRespectState();
+    renderFirstRunGuide();
 }
 
 function renderHighState() {
@@ -2192,6 +2321,7 @@ function executeTrade() {
         state.cash -= total;
         state.inventory[drug.id] += qty;
         state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
+        if (state.guide) state.guide.bought += qty;
         if (isFactionExclusiveDrug(drug.id)) {
             adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
         }
@@ -2207,6 +2337,7 @@ function executeTrade() {
         state.inventory[drug.id] -= qty;
         state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
         const profit = total - costRemoved;
+        if (state.guide && profit > 0) state.guide.bestSaleProfit = Math.max(state.guide.bestSaleProfit, profit);
         if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
     }
 
@@ -2505,6 +2636,7 @@ function payLoanShark() {
     }
     state.cash -= payment;
     state.debt -= payment;
+    if (state.guide) state.guide.debtPaid += payment;
     const clearedDebt = state.debt <= 0;
     playGameSound('pay');
     updateUI();
