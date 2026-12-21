@@ -1045,7 +1045,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
                     </section>
                 </div>
 
@@ -1673,7 +1673,8 @@ function getFactionTraitRules(faction) {
         const drug = findDrug(drugId);
         if (!drug) return;
         const drugName = drug.name.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase());
-        rules.push(`${drugName} costs ${Math.round(discount * 100)}% less to buy here.`);
+        const percent = Math.round(discount * 100);
+        rules.push(`${drugName} costs ${percent}% less to buy and sells for ${percent}% less here.`);
     });
     if (faction.policeSway) {
         rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
@@ -1827,9 +1828,11 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
         // Friendly local sales pay the same discounted price as friendly local buys.
         // The same-city resale loop is gone. Sell outside the state for full price.
         sellPrice = Math.floor(sellPrice * (1 - getFriendlyDiscount(drugId)));
-        const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
-        if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     }
+    // A local source discount cuts buy and sell prices by the same amount at
+    // every faction status, so a local source never makes a same-city resale loop.
+    const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
+    if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }

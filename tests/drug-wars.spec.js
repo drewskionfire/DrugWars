@@ -580,7 +580,7 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await expect(page.locator('#faction-description')).toContainText('A religious cult that funds itself through Georgia');
   await expect(page.locator('#faction-effects')).toContainText('Regular goods use normal prices unless a faction trait changes them.');
   await expect(page.locator('#faction-effects')).not.toContainText('Standard buy and sell prices.');
-  await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy here.');
+  await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy and sells for 20% less here.');
   await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
@@ -588,7 +588,76 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
   await expect(cocaineCard).toContainText('LOCAL SOURCE • 20% OFF');
   await expect(cocaineCard).toContainText('$13,600');
+
+  // Neutral Georgia sells cocaine at the same 20% lower price as the local buy.
+  await page.evaluate(() => { state.cash = 50000; updateUI(); });
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$13,600');
+  await page.locator('#trade-qty').fill('2');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  let s = await readState(page);
+  expect(s.cash).toBe(22800);
+  expect(s.inventory.cocaine).toBe(2);
+
+  // Buying cocaine starts the cocaine high (+20% sale prices for 3 days).
+  // ATLANTA is dangerous: the first sale adds +15%, then the source discount and high apply.
+  // floor(floor(17000 * 1.15) * 0.8 * 1.2) = $18,768.
+  await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$18,768');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(41568);
+
+  // The next same-city sale pays the 20% lower local price with only the high added:
+  // floor(17000 * 0.8 * 1.2) = $16,320. Without the high it pays the $13,600 buy price.
+  await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$16,320');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(57888);
+  expect(s.inventory.cocaine).toBe(0);
   await closeMarket(page);
+
+  // Neutral and hostile Georgia match local buy and sell when no high is active.
+  // Other states keep full price and only add their danger bonus.
+  expect(await page.evaluate(() => {
+    const mods = { buyMult: 1, sellMult: 1 };
+    const buy = (loc, drugId) => getBuyPrice(state.locationPrices[loc][drugId], drugId, loc, mods);
+    const sell = (loc, drugId) => getSellPrice(state.locationPrices[loc][drugId], loc, mods, drugId);
+    const afterDanger = (loc, drugId) => applySellBonuses(state.locationPrices[loc][drugId], loc, mods, drugId);
+    const neutral = {
+      atlantaBuy: buy('ATLANTA', 'cocaine'),
+      atlantaSellAfterDanger: afterDanger('ATLANTA', 'cocaine'),
+      savannahBuy: buy('SAVANNAH', 'cocaine'),
+      savannahSell: sell('SAVANNAH', 'cocaine'),
+      miamiBuy: buy('MIAMI', 'cocaine'),
+      miamiSell: sell('MIAMI', 'cocaine'),
+    };
+    state.reputation.GA = FACTION_MIN_REPUTATION;
+    const hostile = {
+      savannahBuy: buy('SAVANNAH', 'cocaine'),
+      savannahSell: sell('SAVANNAH', 'cocaine'),
+    };
+    return { neutral, hostile };
+  })).toEqual({
+    neutral: {
+      atlantaBuy: 13600,
+      atlantaSellAfterDanger: 13600,
+      savannahBuy: 13200,
+      savannahSell: 13200,
+      miamiBuy: 20000,
+      miamiSell: 23000,
+    },
+    hostile: {
+      savannahBuy: 13200,
+      savannahSell: 13200,
+    },
+  });
 });
 
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
