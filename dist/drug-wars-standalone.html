@@ -360,6 +360,7 @@
                         <div>
                             <h3 id="modal-title" class="text-base font-bold text-slate-100 uppercase tracking-wide">BUY COCAINE</h3>
                             <p id="modal-subtitle" class="text-[11px] text-slate-400">Market Price: <span id="modal-price" class="text-emerald-400 font-bold">$16,200</span></p>
+                            <p id="modal-start-line" class="text-[10px] text-slate-400">Start price here: <span id="modal-start-price" class="text-slate-200 font-bold">$20,000</span> <span id="modal-swing-note" class="text-slate-500">• ±10% daily swing</span></p>
                         </div>
                     </div>
                     <button onclick="closeTradeModal()" aria-label="Close Trade Sheet" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -998,6 +999,11 @@
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days. Your score is cash + bank - debt. Buy low, travel to sell high. Each trip uses 1 day.</p>
                     </section>
 
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±30% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                    </section>
+
                     <section id="howto-run-mode-section" class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Run Mode</h3>
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
@@ -1165,6 +1171,10 @@ const DANGER_POLICE_RUN_FINE_RATE = 0.6;
 const POLICE_FIGHT_FINE_RATE = 0.7;
 const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
 const DANGER_SELL_BONUS = 0.15;
+// Daily prices move around each city's starting price. The swing is narrow at
+// rank 1 and grows with each respect rank. News events make big moves.
+const PRICE_SWING_BASE = 0.10;
+const PRICE_SWING_PER_LEVEL = 0.04;
 const FACTION_STATUS = {
     HOSTILE: 'Hostile',
     NEUTRAL: 'Neutral',
@@ -1341,14 +1351,14 @@ const state = {
 // Each drug high lasts a number of days (one day per travel) and has one bonus
 // and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
-    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
-    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
+    { id: 'heroin', name: 'HEROIN', icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
+    { id: 'weed', name: 'WEED', icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -1392,6 +1402,25 @@ const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
     TX: 'TEXAS'
+};
+// Each city has a starting price for every drug. Daily prices move around these
+// values, so cities in the same state can have different starting prices.
+const CITY_START_PRICES = {
+    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800 },
+    'FT. LAUDERDALE': { cocaine: 21000, heroin: 8600, acid: 2100, weed: 600, speed: 150, ludes: 40, pcp: 500, peyote: 850 },
+    'WEST PALM BEACH': { cocaine: 19500, heroin: 9200, acid: 1900, weed: 520, speed: 170, ludes: 35, pcp: 540, peyote: 780 },
+    'KEY LARGO': { cocaine: 22500, heroin: 8400, acid: 2200, weed: 500, speed: 140, ludes: 30, pcp: 560, peyote: 900 },
+    'PALM BAY': { cocaine: 19000, heroin: 9500, acid: 1850, weed: 480, speed: 165, ludes: 35, pcp: 510, peyote: 760 },
+    'LAKE CITY': { cocaine: 18000, heroin: 8800, acid: 1750, weed: 460, speed: 175, ludes: 30, pcp: 490, peyote: 720 },
+    'TALLAHASSEE': { cocaine: 18500, heroin: 9300, acid: 1800, weed: 500, speed: 155, ludes: 35, pcp: 480, peyote: 750 },
+    'JACKSONVILLE': { cocaine: 21500, heroin: 8700, acid: 2050, weed: 580, speed: 150, ludes: 35, pcp: 550, peyote: 840 },
+    'GAINESVILLE': { cocaine: 17500, heroin: 9600, acid: 2150, weed: 450, speed: 165, ludes: 30, pcp: 470, peyote: 700 },
+    'PANAMA CITY': { cocaine: 20500, heroin: 8500, acid: 1950, weed: 530, speed: 145, ludes: 40, pcp: 520, peyote: 820 },
+    'ATLANTA': { cocaine: 17000, heroin: 9800, acid: 2200, weed: 620, speed: 180, ludes: 40, pcp: 570, peyote: 880 },
+    'SAVANNAH': { cocaine: 16500, heroin: 10200, acid: 2300, weed: 660, speed: 190, ludes: 40, pcp: 600, peyote: 920 },
+    'DALLAS': { cocaine: 23500, heroin: 9700, acid: 1900, weed: 520, speed: 135, ludes: 30, pcp: 450, peyote: 880 },
+    'HOUSTON': { cocaine: 24500, heroin: 10100, acid: 1850, weed: 500, speed: 130, ludes: 30, pcp: 430, peyote: 940 },
+    'AUSTIN': { cocaine: 22500, heroin: 9400, acid: 2000, weed: 480, speed: 140, ludes: 35, pcp: 470, peyote: 1000 }
 };
 const FACTIONS = [
     {
@@ -2314,7 +2343,7 @@ function parseSavedGame(raw) {
         const prices = data.locationPrices[loc];
         // Older saves have no prices for cities added later.
         if (prices === undefined) {
-            locationPrices[loc] = generateBaseLocationPrices();
+            locationPrices[loc] = generateBaseLocationPrices(loc);
             continue;
         }
         if (!prices || typeof prices !== 'object') return null;
@@ -2570,10 +2599,22 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     }
 }
 
-function generateBaseLocationPrices() {
+function getStartingPrice(loc, drugId) {
+    return CITY_START_PRICES[loc]?.[drugId] ?? 0;
+}
+
+// Price swing grows with the respect rank (level 1..6). Daily runs keep one
+// fixed swing so every player gets the same markets for the date.
+function getPriceSwing() {
+    if (state.mode === DAILY_MODE_ID) return PRICE_SWING_BASE;
+    const level = clamp(getRespectRankIndex() + 1, 1, RESPECT_RANKS.length);
+    return PRICE_SWING_BASE + (level - 1) * PRICE_SWING_PER_LEVEL;
+}
+
+function generateBaseLocationPrices(loc) {
     const prices = {};
     DRUG_DATA.forEach(d => {
-        prices[d.id] = Math.floor(gameRandom() * (d.max - d.min) + d.min);
+        prices[d.id] = getStartingPrice(loc, d.id) || 1;
     });
     return prices;
 }
@@ -2582,12 +2623,15 @@ function generatePrices() {
     state.currentEvent = null;
     state.locationPrices = {};
     const chosenEvent = gameRandom() < 0.4 ? EVENTS[Math.floor(gameRandom() * EVENTS.length)] : null;
+    const swing = getPriceSwing();
     let eventApplied = false;
 
     LOCATION_NAMES.forEach(loc => {
         state.locationPrices[loc] = {};
         DRUG_DATA.forEach(d => {
-            let price = Math.floor(gameRandom() * (d.max - d.min) + d.min);
+            const start = getStartingPrice(loc, d.id);
+            const roll = gameRandom();
+            let price = Math.max(1, Math.round(start * (1 + (roll * 2 - 1) * swing)));
             const matchesTarget = chosenEvent && chosenEvent.drug === d.id && (!chosenEvent.targetLoc || chosenEvent.targetLoc === loc);
             if (matchesTarget) {
                 price = Math.max(1, Math.floor(price * chosenEvent.factor));
@@ -3254,6 +3298,16 @@ function updateTradeModalUI(preserveQtyInput = false) {
     state.tradeQty = normalizeQuantity(state.tradeQty, state.maxTrade);
 
     document.getElementById('modal-price').textContent = formatMoney(price);
+    const startLine = document.getElementById('modal-start-line');
+    if (startLine) {
+        if (isFactionExclusiveDrug(drug.id)) {
+            startLine.classList.add('hidden');
+        } else {
+            startLine.classList.remove('hidden');
+            document.getElementById('modal-start-price').textContent = formatMoney(getStartingPrice(state.location, drug.id));
+            document.getElementById('modal-swing-note').textContent = `• ±${Math.round(getPriceSwing() * 100)}% daily swing`;
+        }
+    }
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
     updateTradeHighReplaceWarning(drug, isBuy);

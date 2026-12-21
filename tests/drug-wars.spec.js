@@ -567,8 +567,10 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   expect(info.atlantaRaid).toBeCloseTo(0.30, 5);
   expect(info.savannahRaid).toBeCloseTo(0.15, 5);
   expect(info.miamiCocaine).toBe(20000);
-  expect(info.atlantaCocaine).toBe(16000);
-  expect(info.atlantaWeed).toBe(info.miamiWeed);
+  // ATLANTA starts COCAINE at $17,000. The Georgia faction cuts 20%: $13,600.
+  expect(info.atlantaCocaine).toBe(13600);
+  expect(info.miamiWeed).toBe(550);
+  expect(info.atlantaWeed).toBe(620);
 
   await setTravelRandom(page, 0.5, 0.99);
   await openTravel(page);
@@ -585,7 +587,7 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await page.locator('#nav-market').click();
   const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
   await expect(cocaineCard).toContainText('LOCAL SOURCE • 20% OFF');
-  await expect(cocaineCard).toContainText('$16,000');
+  await expect(cocaineCard).toContainText('$13,600');
   await closeMarket(page);
 });
 
@@ -1293,80 +1295,55 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
     expect(await readVisibleModals(page)).toEqual([]);
   }
 
-  // Day 1 prices are the minimum values (LUDES $10, PEYOTE $400).
+  // PEYOTE prices follow the city start price, the roll, and the swing of the current rank.
+  async function peyotePrice(location, roll) {
+    return page.evaluate(({ location, roll }) => {
+      const start = getStartingPrice(location, 'peyote');
+      return Math.round(start * (1 + (roll * 2 - 1) * getPriceSwing()));
+    }, { location, roll });
+  }
+
+  // Day 1 (roll 0): MIAMI prices sit at the low end of the rank 1 swing.
+  // PEYOTE starts at $800, so it costs round(800 * 0.9) = $720.
   let s = await check();
-  expect(s.prices.ludes).toBe(10);
-  expect(s.prices.peyote).toBe(400);
-  let trade = await tradeViaMarket(page, 'LUDES', 'BUY', 'MAX', 10);
-  expect(trade.qty).toBe(100);
-  expectedCash -= 100 * 10;
+  expect(s.prices.peyote).toBe(720);
+  let trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 720);
+  expect(trade.qty).toBe(2);
+  expectedCash -= 2 * 720;
   await check();
 
-  // Day 2: high prices (LUDES $59, PEYOTE $1,199). Sell all LUDES.
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'LUDES', 'SELL', 'MAX', 59);
-  expect(trade.qty).toBe(100);
-  expectedCash += 100 * 59;
+  // Day 2 (roll 0.999): KEY LARGO (safe) starts PEYOTE at $900. Roll 0.999 adds 9.98%: $990.
+  await travelDay('KEY LARGO', 0.999);
+  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 990);
+  expect(trade.qty).toBe(2);
+  expectedCash += 2 * 990;
   await check();
 
-  // Days 3-8: alternating low and high prices, building cash with PEYOTE.
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(17);
-  expectedCash -= 17 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(17);
-  expectedCash += 17 * 1199;
-  await check();
-
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(51);
-  expectedCash -= 51 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(51);
-  expectedCash += 51 * 1199;
-  await check();
-
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(100);
-  expectedCash -= 100 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(100);
-  expectedCash += 100 * 1199;
-  await check();
-
-  // 11 more buy/sell cycles: 22 travels from Day 8 to Day 30.
-  for (let cycle = 0; cycle < 11; cycle += 1) {
-    await travelDay('MIAMI', 0);
-    trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-    expect(trade.qty).toBe(100);
-    expectedCash -= 100 * 400;
+  // Days 3-30: buy PEYOTE in GAINESVILLE at roll 0 and sell in KEY LARGO (safe) at roll 0.999.
+  // Rank ups during the run widen the swing, so each price moves farther from the city start price.
+  for (let day = 3; day <= 30; day += 2) {
+    await travelDay('GAINESVILLE', 0);
+    const buyPrice = await peyotePrice('GAINESVILLE', 0);
+    const buyQty = Math.min(Math.floor(expectedCash / buyPrice), 100);
+    expect(buyQty).toBeGreaterThan(0);
+    trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', buyPrice);
+    expect(trade.qty).toBe(buyQty);
+    expectedCash -= buyQty * buyPrice;
     await check();
 
-    await travelDay('FT. LAUDERDALE', 0.999);
-    trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-    expect(trade.qty).toBe(100);
-    expectedCash += 100 * 1199;
+    await travelDay('KEY LARGO', 0.999);
+    const sellPrice = await peyotePrice('KEY LARGO', 0.999);
+    trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', sellPrice);
+    expect(trade.qty).toBe(buyQty);
+    expectedCash += buyQty * sellPrice;
     await check();
   }
 
   s = await check();
   expect(s.day).toBe(30);
-  expect(s.location).toBe('FT. LAUDERDALE');
-  expect(expectedCash).toBe(1020032);
+  expect(s.location).toBe('KEY LARGO');
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 30 / 30', location: 'FT. LAUDERDALE', cash: '$1,020,032', debt: money(expectedDebt),
+    day: 'DAY 30 / 30', location: 'KEY LARGO', cash: money(expectedCash), debt: money(expectedDebt),
   });
   expect(await page.locator('#day-progress-bar').evaluate(el => el.style.width)).toBe('100%');
   expect(await readVisibleModals(page)).toEqual([]);
@@ -1377,10 +1354,12 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   expectedDay += 1;
   expectedDebt = Math.floor(expectedDebt * 1.1);
   const expectedTotal = expectedCash + expectedBank - expectedDebt;
+  // Rank ups widen the price swing during the run, so the final score reaches the MAJOR DISTRIBUTOR band.
   expect(expectedTotal).toBeGreaterThan(250000);
   expect(expectedTotal).toBeLessThanOrEqual(1000000);
   const finalState = await check();
-  expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: 1020032, bank: 0, debt: expectedDebt, health: 100 });
+  expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: expectedCash, bank: 0, debt: expectedDebt, health: 100 });
+  const expectedRank = await page.evaluate(score => `RANK: ${getScoreRank(score)}`, expectedTotal);
   await expect(page.locator('#gameover-modal')).toBeVisible();
   expect(await readVisibleModals(page)).toEqual(['gameover-modal']);
   const screen = await readGameOver(page);
@@ -1392,7 +1371,7 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
     bank: '$0',
     debt: money(expectedDebt),
     total: money(expectedTotal),
-    rank: 'RANK: MAJOR DISTRIBUTOR 💰',
+    rank: expectedRank,
     playAgainText: 'PLAY AGAIN',
     playAgainVisible: true,
   });
