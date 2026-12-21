@@ -527,7 +527,8 @@ function getFactionTraitRules(faction) {
         const drug = findDrug(drugId);
         if (!drug) return;
         const drugName = drug.name.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase());
-        rules.push(`${drugName} costs ${Math.round(discount * 100)}% less to buy here.`);
+        const percent = Math.round(discount * 100);
+        rules.push(`${drugName} costs ${percent}% less to buy and sells for ${percent}% less here.`);
     });
     if (faction.policeSway) {
         rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
@@ -681,9 +682,11 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
         // Friendly local sales pay the same discounted price as friendly local buys.
         // The same-city resale loop is gone. Sell outside the state for full price.
         sellPrice = Math.floor(sellPrice * (1 - getFriendlyDiscount(drugId)));
-        const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
-        if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     }
+    // A local source discount cuts buy and sell prices by the same amount at
+    // every faction status, so a local source never makes a same-city resale loop.
+    const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
+    if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
