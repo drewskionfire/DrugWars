@@ -14,6 +14,7 @@ const MODAL_IDS = [
   'faction-attack-modal',
   'trap-house-modal',
   'transit-modal',
+  'buyback-modal',
   'gameover-modal',
   'restart-confirm-modal',
 ];
