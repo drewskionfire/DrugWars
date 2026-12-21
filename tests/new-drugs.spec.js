@@ -14,7 +14,7 @@ const EXPECTED_AVAILABILITY = {
     TX: ['DALLAS', 'HOUSTON', 'AUSTIN'],
   },
   'crystal-meth': {
-    FL: ['LAKE CITY', 'GAINESVILLE', 'PANAMA CITY', 'PALM BAY'],
+    FL: ['PALM BAY', 'LAKE CITY', 'GAINESVILLE', 'PANAMA CITY'],
     GA: ['SAVANNAH'],
     TX: ['AUSTIN'],
   },
@@ -95,6 +95,7 @@ test('new drugs have set values, highs, and availability by city and state', asy
       miamiPrice: getStartingPrice('MIAMI', drug.id),
     })),
     availability: DRUG_AVAILABILITY,
+    helpText: getDrugAvailabilityHelpText(),
     locations: LOCATIONS,
     accounted: Object.fromEntries(LOCATION_NAMES.map(loc => [loc, getAccountedDrugsForLocation(loc).map(drug => drug.id)])),
   }));
@@ -122,20 +123,24 @@ test('new drugs have set values, highs, and availability by city and state', asy
     miamiPrice: 1250,
   });
 
-  expect(info.availability).toEqual(EXPECTED_AVAILABILITY);
-  const stateOf = Object.fromEntries(info.locations.map(loc => [loc.name, loc.state]));
-  for (const [drugId, states] of Object.entries(EXPECTED_AVAILABILITY)) {
-    const listed = Object.values(states).flat().sort();
-    for (const [stateCode, cities] of Object.entries(states)) {
-      for (const city of cities) {
-        expect(stateOf[city], `${drugId} ${city} state`).toBe(stateCode);
-      }
-    }
+  const flatAvailability = Object.fromEntries(Object.entries(EXPECTED_AVAILABILITY)
+    .map(([drugId, states]) => [drugId, Object.values(states).flat()]));
+  expect(info.availability).toEqual(flatAvailability);
+  for (const [drugId, cities] of Object.entries(flatAvailability)) {
     for (const loc of info.locations) {
-      const shouldSell = listed.includes(loc.name);
+      const shouldSell = cities.includes(loc.name);
       expect(info.accounted[loc.name].includes(drugId), `${drugId} in ${loc.name}`).toBe(shouldSell);
     }
   }
+
+  // The How to Play text is built from the availability data, grouped by state.
+  const drugNames = { painkillers: 'PAINKILLERS', morphine: 'MORPHINE', 'crystal-meth': 'CRYSTAL METH' };
+  const stateNames = { FL: 'FLORIDA', GA: 'GEORGIA', TX: 'TEXAS' };
+  const stateParts = Object.entries(EXPECTED_AVAILABILITY).map(([drugId, states]) => {
+    const parts = Object.entries(states).map(([code, cities]) => `${stateNames[code]} (${cities.join(', ')})`);
+    return `${drugNames[drugId]}: ${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
+  });
+  expect(info.helpText).toContain(`${stateParts.join('. ')}. Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.`);
 });
 
 test('market and Compare Prices show only local stock and mark missing cities', async ({ page }) => {
@@ -179,6 +184,19 @@ test('market and Compare Prices show only local stock and mark missing cities', 
   await expect(lakeCrystal.locator('.grid.grid-cols-2 > div').nth(0)).toContainText('Not sold here');
   const lakePainkillers = page.locator('#price-comparison-list > div').filter({ hasText: 'PAINKILLERS' });
   await expect(lakePainkillers).toContainText('Here (LAKE CITY): Not sold here');
+  await expect(lakePainkillers.locator('[title]')).toHaveCount(0);
+  await closeCompare(page);
+
+  // Back in MIAMI, a drug not sold here shows no price arrows against visited cities.
+  await travelTo(page, 'MIAMI');
+  await openCompare(page);
+  const miamiCrystal = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
+  await expect(miamiCrystal).toContainText('Here (MIAMI): Not sold here');
+  await expect(miamiCrystal.locator('[title]')).toHaveCount(0);
+  await expect(miamiCrystal.locator('.grid.grid-cols-2 > div').nth(5)).toContainText('DAY 2');
+  // A drug sold in both cities still compares against the current city.
+  const miamiCocaine = page.locator('#price-comparison-list > div').filter({ hasText: 'COCAINE' });
+  await expect(miamiCocaine.locator('[title="Lower than MIAMI"]')).not.toHaveCount(0);
   await closeCompare(page);
 });
 

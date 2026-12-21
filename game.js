@@ -264,23 +264,11 @@ const LOCATIONS = [
     { name: 'AUSTIN', danger: false, state: 'TX' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
-// New drugs are sold only in the listed cities. Drugs not listed here are sold in every city.
+// New drugs are sold only in the listed cities. Other regular drugs are sold in every city.
 const DRUG_AVAILABILITY = {
-    painkillers: {
-        FL: ['MIAMI', 'FT. LAUDERDALE', 'WEST PALM BEACH', 'TALLAHASSEE', 'JACKSONVILLE', 'GAINESVILLE'],
-        GA: ['ATLANTA', 'SAVANNAH'],
-        TX: ['DALLAS', 'HOUSTON', 'AUSTIN']
-    },
-    morphine: {
-        FL: ['MIAMI', 'FT. LAUDERDALE', 'JACKSONVILLE'],
-        GA: ['ATLANTA'],
-        TX: ['DALLAS', 'HOUSTON', 'AUSTIN']
-    },
-    'crystal-meth': {
-        FL: ['LAKE CITY', 'GAINESVILLE', 'PANAMA CITY', 'PALM BAY'],
-        GA: ['SAVANNAH'],
-        TX: ['AUSTIN']
-    }
+    painkillers: ['MIAMI', 'FT. LAUDERDALE', 'WEST PALM BEACH', 'TALLAHASSEE', 'JACKSONVILLE', 'GAINESVILLE', 'ATLANTA', 'SAVANNAH', 'DALLAS', 'HOUSTON', 'AUSTIN'],
+    morphine: ['MIAMI', 'FT. LAUDERDALE', 'JACKSONVILLE', 'ATLANTA', 'DALLAS', 'HOUSTON', 'AUSTIN'],
+    'crystal-meth': ['PALM BAY', 'LAKE CITY', 'GAINESVILLE', 'PANAMA CITY', 'SAVANNAH', 'AUSTIN']
 };
 const STATE_NAMES = {
     FL: 'FLORIDA',
@@ -424,11 +412,25 @@ function getDrugIconMarkup(drug, sizeClass = 'w-5 h-5') {
 }
 
 function isDrugAvailableInLocation(drugId, loc) {
-    const availability = DRUG_AVAILABILITY[drugId];
-    if (!availability) return true;
-    const entry = LOCATIONS.find(item => item.name === loc);
-    if (!entry) return false;
-    return (availability[entry.state] || []).includes(loc);
+    const cities = DRUG_AVAILABILITY[drugId];
+    if (!cities) return DRUG_DATA.some(drug => drug.id === drugId);
+    return cities.includes(loc);
+}
+
+function getDrugAvailabilityHelpText() {
+    const drugParts = Object.entries(DRUG_AVAILABILITY).map(([drugId, cities]) => {
+        const drug = findDrug(drugId);
+        if (!drug) return null;
+        const stateParts = Object.entries(STATE_NAMES).map(([code, stateName]) => {
+            const inState = LOCATIONS.filter(loc => loc.state === code && cities.includes(loc.name)).map(loc => loc.name);
+            return inState.length ? `${stateName} (${inState.join(', ')})` : null;
+        }).filter(Boolean);
+        const stateList = stateParts.length > 1
+            ? `${stateParts.slice(0, -1).join(', ')}, and ${stateParts[stateParts.length - 1]}`
+            : stateParts[0];
+        return `${drug.name}: ${stateList}`;
+    }).filter(Boolean);
+    return `The Street Market sells only the drugs in stock in your city. ${drugParts.join('. ')}. Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.`;
 }
 
 function getAllDrugs() {
@@ -1198,6 +1200,8 @@ function openHowToPlay(forHelp = false) {
     if (modeSection) modeSection.classList.toggle('hidden', forHelp);
     const startBtn = document.getElementById('howto-start-btn');
     if (startBtn) startBtn.textContent = forHelp ? 'BACK TO GAME' : 'Start Playing';
+    const availabilityText = document.getElementById('howto-availability-text');
+    if (availabilityText) availabilityText.textContent = getDrugAvailabilityHelpText();
     const list = document.getElementById('howto-respect-list');
     if (list) {
         list.replaceChildren(...RESPECT_RANKS.slice(1).map(rank => {
@@ -2130,7 +2134,7 @@ function renderPriceComparison() {
                 ? `<span class="text-[10px] font-bold text-slate-500">—</span>`
                 : '';
 
-            if (!isCurrent && hasSeen) {
+            if (availableHere && !isCurrent && hasSeen) {
                 if (seenPrice > currentPrice) {
                     arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
                 } else if (seenPrice < currentPrice) {

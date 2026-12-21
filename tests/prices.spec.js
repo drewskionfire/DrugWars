@@ -116,6 +116,7 @@ test('daily swings change the best buy and sell city for every drug', async ({ p
           let bestBuy = null;
           let bestSell = null;
           for (const loc of LOCATION_NAMES) {
+            if (!isDrugAvailableInLocation(drug.id, loc)) continue;
             // Use the city market price so faction discounts stay out of the gap check.
             const price = state.locationPrices[loc][drug.id];
             if (!bestBuy || price < bestBuy.price) bestBuy = { loc, price };
