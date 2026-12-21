@@ -141,9 +141,10 @@ test('a new player sees short live first-run goals that track buying, profit, tr
     guide: { bought: 2, bestSaleProfit: 82, debtPaid: 0, tributePaid: 1000, done: false },
   });
 
-  // Sell the second WEED to have enough cash for Moe.
+  // Sell the second WEED to have enough cash for Moe. The danger bonus is used up,
+  // so this second sale today pays the Miami base price of $550.
   await tradeInMarket(page, 'WEED', 'SELL', 1);
-  expect(await page.evaluate(() => ({ cash: state.cash, weed: state.inventory.weed }))).toEqual({ cash: 1164, weed: 0 });
+  expect(await page.evaluate(() => ({ cash: state.cash, weed: state.inventory.weed }))).toEqual({ cash: 1082, weed: 0 });
 
   await travelTo(page, 'FT. LAUDERDALE');
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
@@ -153,10 +154,10 @@ test('a new player sees short live first-run goals that track buying, profit, tr
   await expect(goalRow(page, 'debt')).toHaveClass(/text-slate-100/);
   expect(await progressWidth(page)).toBe('80%');
 
-  // Paying Moe uses all cash ($1,164), which clears the $500 debt goal and all goals.
+  // Paying Moe uses all cash ($1,082), which clears the $500 debt goal and all goals.
   await page.locator('#nav-shark').click();
   await expect(page.locator('#shark-modal')).toBeVisible();
-  await expect(page.locator('#pay-shark-btn')).toContainText('PAY $1,164');
+  await expect(page.locator('#pay-shark-btn')).toContainText('PAY $1,082');
   await page.locator('#pay-shark-btn').click();
   await expect(guide).toBeHidden();
   await expect(page.locator('#game-message-card')).toBeVisible();
@@ -164,11 +165,11 @@ test('a new player sees short live first-run goals that track buying, profit, tr
   await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'success');
   expect(await page.evaluate(() => ({ cash: state.cash, debt: state.debt, guide: state.guide }))).toEqual({
     cash: 0,
-    debt: 4886,
-    guide: { bought: 2, bestSaleProfit: 82, debtPaid: 1164, tributePaid: 1000, done: true },
+    debt: 4968,
+    guide: { bought: 2, bestSaleProfit: 82, debtPaid: 1082, tributePaid: 1000, done: true },
   });
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.guide).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 1164, tributePaid: 1000, done: true });
+  expect(saved.guide).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 1082, tributePaid: 1000, done: true });
 
   // A completed guide stays hidden after reload and does not show the message again.
   await page.reload();

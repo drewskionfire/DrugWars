@@ -129,13 +129,14 @@ test('selling at a profit adds respect, and selling at a loss adds none', async 
   expect(saved.costBasis.weed).toBe(0);
   await closeMarket(page);
 
-  // Buy at $550, then the price drops to $400 ($459 after the danger bonus). The sale loses $910.
+  // Buy at $550, then the price drops to $400. The first sale today used the danger
+  // bonus, so this sale pays $400 each and loses $1,500.
   await openMarket(page);
   await tradeInMarket(page, 'WEED', 'BUY', 10);
   await page.evaluate(() => { state.locationPrices[state.location].weed = 400; updateUI(); });
   await tradeInMarket(page, 'WEED', 'SELL', 10);
   s = await readState(page);
-  expect(s.cash).toBe(14500 + 6320 - 5500 + 4590);
+  expect(s.cash).toBe(14500 + 6320 - 5500 + 4000);
   expect(s.inventory.weed).toBe(0);
   expect(s.costBasis.weed).toBe(0);
   expect(s.respect).toBe(1);

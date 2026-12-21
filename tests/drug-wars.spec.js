@@ -874,19 +874,20 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
 
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
+  // The danger bonus is used up for the day, so the second sale pays the base price of $550.
   await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
   await expect(page.locator('#trade-qty')).toHaveValue('1');
-  await expect(page.locator('#modal-breakdown-total')).toHaveText('$632');
-  await expect(page.locator('#modal-math-result')).toHaveText('$2,164');
+  await expect(page.locator('#modal-breakdown-total')).toHaveText('$550');
+  await expect(page.locator('#modal-math-result')).toHaveText('$2,082');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
 
   s = await readState(page);
-  expect(s.cash).toBe(2164);
+  expect(s.cash).toBe(2082);
   expect(s.inventory.weed).toBe(0);
   await expect(weedCard).toContainText('Own: 0');
   await expect(weedCard.getByRole('button', { name: 'SELL', exact: true })).toBeDisabled();
-  expect(await readTopBar(page)).toMatchObject({ cash: '$2,164', coat: '0 / 100' });
+  expect(await readTopBar(page)).toMatchObject({ cash: '$2,082', coat: '0 / 100' });
   await closeMarket(page);
   await expectNoModals(page);
 });

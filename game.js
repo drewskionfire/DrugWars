@@ -32,9 +32,9 @@ const POLICE_FIGHT_FINE_RATE = 0.7;
 const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
 const DANGER_SELL_BONUS = 0.15;
 // Daily prices move around each city's starting price. The swing is narrow at
-// rank 1 and grows with each respect rank. News events make big moves.
+// rank 1 and grows slowly with each respect rank. News events make big moves.
 const PRICE_SWING_BASE = 0.10;
-const PRICE_SWING_PER_LEVEL = 0.04;
+const PRICE_SWING_PER_LEVEL = 0.02;
 const FACTION_STATUS = {
     HOSTILE: 'Hostile',
     NEUTRAL: 'Neutral',
@@ -200,6 +200,7 @@ const state = {
     reputation: {},
     high: null,
     comeDown: 0,
+    dangerSaleUsed: false,
     guide: null,
     currentEvent: null,
     activeTradeDrug: null,
@@ -494,6 +495,7 @@ function advanceDay() {
     state.day += 1;
     state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
     state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+    state.dangerSaleUsed = false;
     advanceHighDay();
 }
 
@@ -652,6 +654,16 @@ function getBaseSellPrice(price, loc) {
     return isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
 }
 
+// The danger bonus pays on the first sale in a dangerous city each day. The
+// first sale can only happen in the current city, so the flag resets each day.
+function isDangerBonusAvailable(loc) {
+    return isDangerousLocation(loc) && (loc !== state.location || !state.dangerSaleUsed);
+}
+
+function getLocalBaseSellPrice(price, loc) {
+    return isDangerBonusAvailable(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+}
+
 function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers()) {
     let sellPrice = baseSellPrice;
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
@@ -662,7 +674,7 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers()) {
 }
 
 function getSellPrice(price, loc, mods = getHighModifiers()) {
-    return applySellBonuses(getBaseSellPrice(price, loc), loc, mods);
+    return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods);
 }
 
 const EVENTS = [
@@ -776,6 +788,7 @@ function getSaveSnapshot() {
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
+        dangerSaleUsed: state.dangerSaleUsed === true,
         respect: state.respect,
         costBasis: { ...state.costBasis },
         guide: state.guide ? { ...state.guide } : null,
@@ -1286,6 +1299,12 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > COME_DOWN_DAYS) return null;
         comeDown = data.comeDown;
     }
+    // Older saves have no daily danger bonus flag. They load with the bonus ready.
+    let dangerSaleUsed = false;
+    if (data.version >= 3 && data.dangerSaleUsed !== undefined && data.dangerSaleUsed !== null) {
+        if (typeof data.dangerSaleUsed !== 'boolean') return null;
+        dangerSaleUsed = data.dangerSaleUsed;
+    }
     let currentEvent = null;
     if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
@@ -1337,6 +1356,7 @@ function parseSavedGame(raw) {
         costBasis,
         high,
         comeDown,
+        dangerSaleUsed,
         guide,
         currentEvent
     };
@@ -1378,6 +1398,7 @@ function resumeSavedGame() {
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
+    state.dangerSaleUsed = saved.dangerSaleUsed;
     state.guide = saved.guide;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
@@ -1436,6 +1457,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.high = null;
     state.comeDown = 0;
+    state.dangerSaleUsed = false;
     state.guide = guidedFirstRun ? createFirstRunGuide() : null;
     state.currentEvent = null;
     state.activeTradeDrug = null;
@@ -2168,6 +2190,18 @@ function updateTradeModalUI(preserveQtyInput = false) {
             document.getElementById('modal-swing-note').textContent = `• ±${Math.round(getPriceSwing() * 100)}% daily swing`;
         }
     }
+    const dangerLine = document.getElementById('modal-danger-line');
+    if (dangerLine) {
+        if (!isDangerousLocation(state.location)) {
+            dangerLine.classList.add('hidden');
+        } else {
+            dangerLine.classList.remove('hidden');
+            dangerLine.className = `text-[10px] ${state.dangerSaleUsed ? 'text-slate-500' : 'text-emerald-300'}`;
+            dangerLine.textContent = state.dangerSaleUsed
+                ? 'Danger bonus used here today. Sales pay the normal city price.'
+                : 'Danger bonus: +15% on your first sale here today.';
+        }
+    }
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
     updateTradeHighReplaceWarning(drug, isBuy);
@@ -2398,6 +2432,8 @@ function executeTrade() {
         state.cash += total;
         state.inventory[drug.id] -= qty;
         state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
+        // The first sale in a dangerous city each day uses up the danger bonus.
+        if (isDangerousLocation(state.location)) state.dangerSaleUsed = true;
         const profit = total - costRemoved;
         if (state.guide && profit > 0) state.guide.bestSaleProfit = Math.max(state.guide.bestSaleProfit, profit);
         if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
