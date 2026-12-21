@@ -643,6 +643,15 @@
                     </div>
                     <button id="coat-btn" onclick="buyCoatUpgrade()" class="btn-3d btn-3d-amber px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
                 </div>
+
+                <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
+                    <div>
+                        <h4 class="font-bold text-slate-200 text-sm">Scent Spray</h4>
+                        <p class="text-xs text-slate-400">1 unit covers 1 kg of drugs in transit</p>
+                        <p id="scent-spray-price" class="text-xs text-amber-400 font-bold mt-1">$100</p>
+                    </div>
+                    <button id="scent-spray-btn" onclick="buyScentSpray(1)" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY 1</button>
+                </div>
             </div>
         </div>
 
@@ -895,6 +904,62 @@
         </div>
 
         <!-- Game Over / Victory Modal -->
+        <!-- Transit / Shipping Modal -->
+        <div id="transit-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col p-4">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-200">TRAVEL WITH CONTRABAND</h3>
+                    <p class="text-[10px] text-slate-400">You are carrying drugs across state lines</p>
+                </div>
+                <button onclick="cancelTransit()" aria-label="Cancel Transit" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 space-y-3 overflow-y-auto custom-scroll pr-1">
+                <div class="card-3d p-3 rounded-xl">
+                    <p id="transit-inventory-summary" class="text-xs text-slate-300"></p>
+                    <p id="transit-scent-status" class="text-xs text-slate-400 mt-1"></p>
+                </div>
+
+                <div class="card-3d p-3 rounded-xl space-y-2">
+                    <h4 class="font-bold text-slate-200 text-sm">SCENT SPRAY</h4>
+                    <p class="text-xs text-slate-400">Cover your scent before shipping. 1 unit per kg.</p>
+                    <button id="transit-scent-btn" onclick="useScentSpray()" class="btn-3d btn-3d-amber w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">
+                        USE SCENT SPRAY
+                    </button>
+                </div>
+
+                <div class="card-3d p-3 rounded-xl space-y-2">
+                    <h4 class="font-bold text-slate-200 text-sm">SHIPPING</h4>
+                    <div id="transit-shipping-options" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Buyback Modal -->
+        <div id="buyback-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col justify-center items-center p-6 text-center">
+            <div class="w-16 h-16 bg-rose-600/20 text-rose-500 border border-rose-500 rounded-full flex items-center justify-center mb-4 animate-pulse">
+                <svg class="icon w-8 h-8" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+            </div>
+            <h3 class="text-xl font-black text-rose-400 uppercase tracking-widest">POLICE SEIZURE!</h3>
+            <p class="text-slate-300 text-sm mt-2 max-w-xs">Police seized your stash. Buy it back?</p>
+            <div class="w-full card-3d rounded-2xl p-4 my-6 text-left space-y-2">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-400">Buy-back cost:</span>
+                    <span id="buyback-cost" class="font-bold text-emerald-400">$0</span>
+                </div>
+            </div>
+            <div class="w-full space-y-3">
+                <button onclick="buybackStash()" class="btn-3d btn-3d-amber w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider uppercase">
+                    BUY BACK STASH
+                </button>
+                <button onclick="declineBuyback()" class="btn-3d btn-3d-slate w-full py-3.5 text-slate-200 font-black rounded-2xl text-xs tracking-wider uppercase">
+                    LEAVE IT
+                </button>
+            </div>
+        </div>
+
         <div id="gameover-modal" class="hidden absolute inset-0 bg-[#060913]/[0.98] z-50 overflow-y-auto custom-scroll p-4 text-center">
             <div class="w-full min-h-full flex flex-col justify-center items-center">
                 <div id="gameover-icon-box" class="w-20 h-20 bg-amber-500/10 text-accentYellow border border-accentYellow rounded-full flex items-center justify-center mb-5 shrink-0">
