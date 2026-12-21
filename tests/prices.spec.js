@@ -42,6 +42,7 @@ test('every city has a starting price for each drug', async ({ page }) => {
   expect(info.valid).toBe(true);
   expect(info.starts.MIAMI).toEqual({
     cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800,
+    painkillers: 260, morphine: 4200, 'crystal-meth': 1250,
   });
 
   // Every Florida city has its own starting prices.
@@ -65,7 +66,7 @@ test('city starting price gaps stay small enough for daily swings to move the be
     };
   }));
   const maxAllowed = await page.evaluate(() => (1 + PRICE_SWING_BASE) / (1 - PRICE_SWING_BASE));
-  expect(report).toHaveLength(8);
+  expect(report).toHaveLength(11);
   for (const row of report) {
     expect(row.max, `${row.drug} cities still differ`).toBeGreaterThan(row.min);
     expect(row.ratio, `${row.drug} spread ${row.lowCity} ${row.min} to ${row.highCity} ${row.max}`).toBeLessThanOrEqual(maxAllowed);
@@ -274,6 +275,7 @@ test('the start of a run always has an affordable first sale that can earn $50',
         generatePrices();
         let best = null;
         for (const drug of DRUG_DATA) {
+          if (!isDrugAvailableInLocation(drug.id, 'MIAMI')) continue;
           const base = state.locationPrices.MIAMI[drug.id];
           const buy = getBuyPrice(base, drug.id, 'MIAMI');
           if (buy === null) continue;
@@ -497,6 +499,6 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
   expect(report.failures).toEqual([]);
   expect(report.failureCount).toBe(0);
   expect(report.checked).toEqual(report.expected);
-  expect(report.expected).toEqual({ cities: 15, drugs: 11, factions: 3, highs: 67, events: 9, dangerStates: 2 });
+  expect(report.expected).toEqual({ cities: 15, drugs: 14, factions: 3, highs: 85, events: 9, dangerStates: 2 });
   expect(report.rows).toBeGreaterThan(100000);
 });

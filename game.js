@@ -214,14 +214,17 @@ const state = {
 // Each drug high lasts a number of days (one day per travel) and has one bonus
 // and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: '❄️', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
-    { id: 'heroin', name: 'HEROIN', icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
-    { id: 'acid', name: 'ACID (LSD)', icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/cocaine.svg', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
+    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/heroin.svg', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/acid.svg', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
+    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/weed.svg', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/speed.svg', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/ludes.svg', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/pcp.svg', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/peyote.svg', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } },
+    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/painkillers.svg', high: { days: 3, bonus: '+5 health each day', downside: '-10% escape chance', effects: { healthPerDay: 5, escapeBonus: -0.10 } } },
+    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/morphine.svg', high: { days: 3, bonus: '+8 health each day', downside: '-20% escape chance', effects: { healthPerDay: 8, escapeBonus: -0.20 } } },
+    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/crystal-meth.svg', high: { days: 3, bonus: '+15% escape chance, +10% fight odds', downside: '-6 health each day', effects: { escapeBonus: 0.15, fightBonus: 0.10, healthPerDay: -6 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -261,6 +264,24 @@ const LOCATIONS = [
     { name: 'AUSTIN', danger: false, state: 'TX' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
+// New drugs are sold only in the listed cities. Drugs not listed here are sold in every city.
+const DRUG_AVAILABILITY = {
+    painkillers: {
+        FL: ['MIAMI', 'FT. LAUDERDALE', 'WEST PALM BEACH', 'TALLAHASSEE', 'JACKSONVILLE', 'GAINESVILLE'],
+        GA: ['ATLANTA', 'SAVANNAH'],
+        TX: ['DALLAS', 'HOUSTON', 'AUSTIN']
+    },
+    morphine: {
+        FL: ['MIAMI', 'FT. LAUDERDALE', 'JACKSONVILLE'],
+        GA: ['ATLANTA'],
+        TX: ['DALLAS', 'HOUSTON', 'AUSTIN']
+    },
+    'crystal-meth': {
+        FL: ['LAKE CITY', 'GAINESVILLE', 'PANAMA CITY', 'PALM BAY'],
+        GA: ['SAVANNAH'],
+        TX: ['AUSTIN']
+    }
+};
 const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
@@ -271,21 +292,21 @@ const STATE_NAMES = {
 // swing can change the best buy and sell cities from day to day. Cities still
 // differ for each drug, and cities in the same state have their own prices.
 const CITY_START_PRICES = {
-    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800 },
-    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820 },
-    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795 },
-    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835 },
-    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785 },
-    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770 },
-    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785 },
-    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815 },
-    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765 },
-    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805 },
-    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830 },
-    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840 },
-    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830 },
-    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850 },
-    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870 }
+    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800, painkillers: 260, morphine: 4200, 'crystal-meth': 1250 },
+    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820, painkillers: 265, morphine: 4300, 'crystal-meth': 1280 },
+    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795, painkillers: 255, morphine: 4100, 'crystal-meth': 1220 },
+    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835, painkillers: 250, morphine: 4000, 'crystal-meth': 1180 },
+    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785, painkillers: 270, morphine: 4400, 'crystal-meth': 1300 },
+    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770, painkillers: 240, morphine: 3880, 'crystal-meth': 1140 },
+    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785, painkillers: 258, morphine: 4150, 'crystal-meth': 1200 },
+    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815, painkillers: 262, morphine: 4250, 'crystal-meth': 1260 },
+    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765, painkillers: 248, morphine: 3950, 'crystal-meth': 1320 },
+    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805, painkillers: 268, morphine: 4350, 'crystal-meth': 1160 },
+    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830, painkillers: 275, morphine: 4450, 'crystal-meth': 1290 },
+    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840, painkillers: 280, morphine: 4500, 'crystal-meth': 1310 },
+    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830, painkillers: 252, morphine: 4050, 'crystal-meth': 1240 },
+    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850, painkillers: 246, morphine: 3920, 'crystal-meth': 1210 },
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, painkillers: 256, morphine: 4180, 'crystal-meth': 1270 }
 };
 const FACTIONS = [
     {
@@ -293,7 +314,7 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: '💎', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/pure-flake.svg', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
     },
     {
         id: 'ga-ministries',
@@ -302,14 +323,14 @@ const FACTIONS = [
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: { symbol: 'i-cup-soda', className: 'text-amber-300' }, high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/syrup.svg', high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: { symbol: 'i-mountain', className: 'text-rose-400' }, high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/red-rock.svg', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -398,10 +419,16 @@ function getLocationStateName(loc) {
 }
 
 function getDrugIconMarkup(drug, sizeClass = 'w-5 h-5') {
-    if (typeof drug.icon === 'string') return drug.icon;
-    if (!drug.icon || !drug.icon.symbol) return '';
-    const colorClass = drug.icon.className ? ` ${drug.icon.className}` : '';
-    return `<svg class="icon ${sizeClass}${colorClass}" aria-hidden="true"><use href="#${drug.icon.symbol}"></use></svg>`;
+    if (!drug || !drug.icon) return '';
+    return `<img src="${drug.icon}" alt="" data-drug-icon="${drug.id}" draggable="false" class="icon ${sizeClass} object-contain shrink-0">`;
+}
+
+function isDrugAvailableInLocation(drugId, loc) {
+    const availability = DRUG_AVAILABILITY[drugId];
+    if (!availability) return true;
+    const entry = LOCATIONS.find(item => item.name === loc);
+    if (!entry) return false;
+    return (availability[entry.state] || []).includes(loc);
 }
 
 function getAllDrugs() {
@@ -560,8 +587,9 @@ function getSourceDiscountForLocation(drugId, loc) {
 
 function getAccountedDrugsForLocation(loc) {
     const faction = getFactionForLocation(loc);
-    if (!faction) return [...DRUG_DATA];
-    return [...DRUG_DATA, faction.exclusiveDrug];
+    const available = DRUG_DATA.filter(drug => isDrugAvailableInLocation(drug.id, loc));
+    if (!faction) return available;
+    return [...available, faction.exclusiveDrug];
 }
 
 function getRespectRankIndex() {
@@ -1260,6 +1288,11 @@ function parseSavedGame(raw) {
         locationPrices[loc] = {};
         for (const drug of DRUG_DATA) {
             const price = prices[drug.id];
+            // Older saves have no prices for drugs added later. Use the city start price.
+            if (price === undefined) {
+                locationPrices[loc][drug.id] = getStartingPrice(loc, drug.id) || 1;
+                continue;
+            }
             if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
             locationPrices[loc][drug.id] = Math.floor(price);
         }
@@ -1275,6 +1308,8 @@ function parseSavedGame(raw) {
             const prices = {};
             for (const drug of DRUG_DATA) {
                 const price = entry.prices[drug.id];
+                // Older notebook entries have no prices for drugs added later.
+                if (price === undefined) continue;
                 if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
                 prices[drug.id] = Math.floor(price);
             }
@@ -1692,6 +1727,7 @@ function recordVisitedCityPrices(loc = state.location) {
     const faction = getFactionForLocation(loc);
     const prices = {};
     DRUG_DATA.forEach(drug => {
+        if (!isDrugAvailableInLocation(drug.id, loc)) return;
         const basePrice = basePrices[drug.id] ?? 0;
         const buyPrice = getBuyPrice(basePrice, drug.id, loc);
         prices[drug.id] = buyPrice === null ? basePrice : buyPrice;
@@ -2047,7 +2083,7 @@ function renderMarketList() {
         card.className = "card-3d rounded-xl p-2.5 flex justify-between items-center gap-2";
         card.innerHTML = `
             <div onclick="openTradeModal('${d.id}', 'BUY')" class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${getDrugIconMarkup(d, 'w-5 h-5')}</span>
+                <span class="text-xl w-10 h-10 shrink-0 bg-slate-950 rounded-xl flex items-center justify-center border border-slate-800 shadow-inner">${getDrugIconMarkup(d, 'w-8 h-8')}</span>
                 <div class="min-w-0">
                     <div class="flex items-center flex-wrap gap-x-1.5 gap-y-1">
                         <span class="font-bold text-xs text-slate-100 tracking-wide">${d.name}</span>
@@ -2082,13 +2118,17 @@ function renderPriceComparison() {
         const fallbackBuy = getBuyPrice(fallbackBase, d.id, state.location);
         const currentPrice = currentEntry?.prices?.[d.id]
             ?? (fallbackBuy === null ? fallbackBase : fallbackBuy);
+        const availableHere = isDrugAvailableInLocation(d.id, state.location);
 
         const districtRowsHtml = LOCATION_NAMES.map(loc => {
             const isCurrent = loc === state.location;
+            const soldHere = isDrugAvailableInLocation(d.id, loc);
             const entry = state.priceNotebook[loc];
             const seenPrice = entry?.prices?.[d.id];
-            const hasSeen = typeof seenPrice === 'number' && Number.isFinite(seenPrice) && seenPrice > 0;
-            let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
+            const hasSeen = soldHere && typeof seenPrice === 'number' && Number.isFinite(seenPrice) && seenPrice > 0;
+            let arrowHtml = soldHere
+                ? `<span class="text-[10px] font-bold text-slate-500">—</span>`
+                : '';
 
             if (!isCurrent && hasSeen) {
                 if (seenPrice > currentPrice) {
@@ -2100,6 +2140,7 @@ function renderPriceComparison() {
             const dayHtml = hasSeen
                 ? `<span class="text-[9px] font-bold uppercase text-slate-500">DAY ${entry.day}</span>`
                 : '';
+            const priceText = !soldHere ? 'Not sold here' : hasSeen ? formatMoney(seenPrice) : 'No price yet';
 
             return `
                 <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
@@ -2109,7 +2150,7 @@ function renderPriceComparison() {
                 }">
                     <div class="min-w-0 pr-1.5">
                         <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : hasSeen ? 'text-slate-300' : 'text-slate-500'}">${loc}</div>
-                        <div class="text-[11px] font-extrabold ${hasSeen ? 'text-slate-100' : 'text-slate-600'}">${hasSeen ? formatMoney(seenPrice) : 'No price yet'}</div>
+                        <div class="text-[11px] font-extrabold ${hasSeen ? 'text-slate-100' : 'text-slate-600'}">${priceText}</div>
                     </div>
                     <div class="shrink-0 flex items-center gap-1.5">
                         ${dayHtml}
@@ -2124,10 +2165,10 @@ function renderPriceComparison() {
         card.innerHTML = `
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${getDrugIconMarkup(d, 'w-4 h-4')}</span>
+                    <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${getDrugIconMarkup(d, 'w-7 h-7')}</span>
                     <div class="min-w-0">
                         <div class="font-extrabold text-xs text-slate-100 tracking-wide">${d.name}</div>
-                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="text-emerald-400 font-bold">${formatMoney(currentPrice)}</span></div>
+                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="${availableHere ? 'text-emerald-400' : 'text-slate-500'} font-bold">${availableHere ? formatMoney(currentPrice) : 'Not sold here'}</span></div>
                     </div>
                 </div>
                 <span class="text-[10px] font-bold text-accentCyan bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md shrink-0">Own: ${state.inventory[d.id]}</span>
@@ -2186,7 +2227,7 @@ function openTradeModal(drugId, mode = 'BUY') {
     modal.classList.remove('hidden');
     modal.scrollTop = 0;
 
-    document.getElementById('modal-drug-icon').innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
+    document.getElementById('modal-drug-icon').innerHTML = getDrugIconMarkup(drug, 'w-8 h-8');
     updateTradeModalUI();
 }
 
@@ -3150,7 +3191,7 @@ function renderFactionState() {
     const exclusivePrice = getExclusiveDrugPrice(faction, state.location);
     const exclusiveName = document.getElementById('faction-exclusive-name');
     if (exclusiveName) {
-        exclusiveName.innerHTML = `<span class="inline-flex items-center gap-1.5">${getDrugIconMarkup(faction.exclusiveDrug, 'w-4 h-4')}<span>${faction.exclusiveDrug.name}</span></span>`;
+        exclusiveName.innerHTML = `<span class="inline-flex items-center gap-1.5">${getDrugIconMarkup(faction.exclusiveDrug, 'w-5 h-5')}<span>${faction.exclusiveDrug.name}</span></span>`;
     }
     const exclusivePriceEl = document.getElementById('faction-exclusive-price');
     if (exclusivePriceEl) {
@@ -3261,7 +3302,7 @@ function renderTrapHouse() {
             name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
             const icon = document.createElement('span');
             icon.className = 'inline-flex items-center';
-            icon.innerHTML = getDrugIconMarkup(drug, 'w-3.5 h-3.5');
+            icon.innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
             const label = document.createElement('span');
             label.className = 'truncate';
             label.textContent = drug.name;

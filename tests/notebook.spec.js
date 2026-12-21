@@ -90,15 +90,16 @@ test('price notebook remembers the last seen price and day for each visited city
   const initial = await readNotebook(page);
   expect(Object.keys(initial)).toEqual(['MIAMI']);
   expect(initial.MIAMI.day).toBe(1);
-  expect(await page.evaluate(() => DRUG_DATA.every(d =>
-    state.priceNotebook.MIAMI.prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'MIAMI')
-  ))).toBe(true);
+  expect(await page.evaluate(() => DRUG_DATA
+    .filter(d => isDrugAvailableInLocation(d.id, 'MIAMI'))
+    .every(d => state.priceNotebook.MIAMI.prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'MIAMI'))
+  )).toBe(true);
 
   const day1MiamiWeed = initial.MIAMI.prices.weed;
 
   await openCompare(page);
   await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
-  await expect(page.locator('#price-comparison-list > div')).toHaveCount(8);
+  await expect(page.locator('#price-comparison-list > div')).toHaveCount(11);
   const startCard = drugCard(page, WEED);
   await expect(cityRow(startCard, MIAMI)).toContainText('MIAMI');
   await expect(cityRow(startCard, MIAMI)).toContainText(money(day1MiamiWeed));
@@ -190,9 +191,10 @@ test('price notebook saves and reloads, and older saves start with only the curr
   const legacy = await readNotebook(page);
   expect(Object.keys(legacy)).toEqual(['FT. LAUDERDALE']);
   expect(legacy['FT. LAUDERDALE'].day).toBe(2);
-  expect(await page.evaluate(() => DRUG_DATA.every(d =>
-    state.priceNotebook['FT. LAUDERDALE'].prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'FT. LAUDERDALE')
-  ))).toBe(true);
+  expect(await page.evaluate(() => DRUG_DATA
+    .filter(d => isDrugAvailableInLocation(d.id, 'FT. LAUDERDALE'))
+    .every(d => state.priceNotebook['FT. LAUDERDALE'].prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'FT. LAUDERDALE'))
+  )).toBe(true);
 
   await openCompare(page);
   await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
@@ -230,9 +232,10 @@ test('price notebook updates the current city after a clinic day', async ({ page
   expect(Object.keys(after)).toEqual(['MIAMI']);
   expect(after.MIAMI.day).toBe(2);
   expect(after.MIAMI.prices.weed).not.toBe(day1.MIAMI.prices.weed);
-  expect(await page.evaluate(() => DRUG_DATA.every(d =>
-    state.priceNotebook.MIAMI.prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'MIAMI')
-  ))).toBe(true);
+  expect(await page.evaluate(() => DRUG_DATA
+    .filter(d => isDrugAvailableInLocation(d.id, 'MIAMI'))
+    .every(d => state.priceNotebook.MIAMI.prices[d.id] === getBuyPrice(state.prices[d.id], d.id, 'MIAMI'))
+  )).toBe(true);
 
   await openCompare(page);
   await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('DAY 2');

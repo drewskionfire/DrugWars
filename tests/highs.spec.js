@@ -111,7 +111,8 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   })));
 
   expect(drugs.map(drug => drug.id)).toEqual([
-    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote', 'flake', 'syrup', 'redrock',
+    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote',
+    'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock',
   ]);
 
   for (const drug of drugs) {
@@ -345,7 +346,7 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
     };
   });
   expect(marketLayout.listOverflow).toBe(false);
-  expect(marketLayout.cards).toHaveLength(9);
+  expect(marketLayout.cards).toHaveLength(11);
   for (const card of marketLayout.cards) {
     expect(card.overflowX, `${card.name} market card overflow`).toBe(false);
   }
@@ -865,6 +866,71 @@ test('a high ending starts a one-day come-down that lowers fight and run odds, a
   expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1, city: 'JACKSONVILLE' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.15, 5);
   await expect(page.locator('#come-down-row')).toBeHidden();
+});
+
+test('painkillers heal over 3 days and cut escape odds 10%', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 5000; state.health = 80; updateUI(); });
+  await buyDrug(page, 'PAINKILLERS', 1);
+  let s = await readState(page);
+  expect(s.cash).toBe(4740);
+  expect(s.high).toEqual({ drugId: 'painkillers', remaining: 3, dose: 1, city: 'MIAMI' });
+  const odds = await page.evaluate(() => ({
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+    healthPerDay: getHighModifiers().healthPerDay,
+  }));
+  expect(odds.safeEscape).toBeCloseTo(0.50, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.35, 5);
+  expect(odds.healthPerDay).toBe(5);
+
+  const stops = [
+    { destination: 'FT. LAUDERDALE', remaining: 2, health: 85 },
+    { destination: 'KEY LARGO', remaining: 1, health: 90 },
+    { destination: 'TALLAHASSEE', remaining: null, health: 95 },
+  ];
+  for (const stop of stops) {
+    await travelWithoutRaid(page, stop.destination);
+    s = await readState(page);
+    expect(s.health).toBe(stop.health);
+    expect(s.high ? s.high.remaining : null).toBe(stop.remaining);
+  }
+});
+
+test('morphine heals 8 health each day and cuts escape odds 20%', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 6000; updateUI(); });
+  await buyDrug(page, 'MORPHINE', 1);
+  const s = await readState(page);
+  expect(s.cash).toBe(1800);
+  expect(s.high).toEqual({ drugId: 'morphine', remaining: 3, dose: 1, city: 'MIAMI' });
+  const odds = await page.evaluate(() => ({
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+    healthPerDay: getHighModifiers().healthPerDay,
+  }));
+  expect(odds.safeEscape).toBeCloseTo(0.40, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.25, 5);
+  expect(odds.healthPerDay).toBe(8);
+});
+
+test('crystal meth raises escape and fight odds and costs 6 health each day', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 5000; state.health = 80; updateUI(); });
+  await travelWithoutRaid(page, 'LAKE CITY');
+  await buyDrug(page, 'CRYSTAL METH', 1);
+  let s = await readState(page);
+  expect(s.high).toEqual({ drugId: 'crystal-meth', remaining: 3, dose: 1, city: 'LAKE CITY' });
+  const odds = await page.evaluate(() => ({
+    fight: getPoliceFightOdds(),
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+  }));
+  expect(odds.fight).toBeCloseTo(0.25, 5);
+  expect(odds.safeEscape).toBeCloseTo(0.75, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.60, 5);
+
+  await travelWithoutRaid(page, 'GAINESVILLE');
+  s = await readState(page);
+  expect(s.health).toBe(74);
+  expect(s.high).toEqual({ drugId: 'crystal-meth', remaining: 2, dose: 1, city: 'LAKE CITY' });
 });
 
 test('balance: high downsides, police raid chance, and event factors stay in fair bounds', async ({ page }) => {

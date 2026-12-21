@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="topClip">
+      <ellipse cx="256" cy="216" rx="150" ry="134"/>
+    </clipPath>
+    <clipPath id="sideClip">
+      <path d="M106 216 L106 270 A150 134 0 0 0 406 270 L406 216 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-6 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow -->
+    <ellipse cx="272" cy="416" rx="146" ry="19" fill="#181411"/>
+
+    <!-- thick pill side -->
+    <path d="M106 216 L106 270 A150 134 0 0 0 406 270 L406 216 Z" fill="#b5842b"/>
+    <g clip-path="url(#sideClip)">
+      <path d="M120 326 A150 134 0 0 0 394 326" fill="none" stroke="#7d5a1f" stroke-width="8" opacity=".8"/>
+      <path d="M190 400 C260 436 344 420 390 348 L410 424 L160 424 Z" fill="#181411" opacity=".3"/>
+      <path d="M210 404 C280 428 350 408 392 344 L410 424 L180 424 Z" fill="url(#htInk)" opacity=".55"/>
+      <path d="M126 282 C130 320 150 352 180 372" fill="none" stroke="#f2cf78" stroke-width="9" opacity=".6"/>
+    </g>
+    <path d="M106 216 L106 270 A150 134 0 0 0 406 270 L406 216 Z" fill="none" stroke="#181411" stroke-width="12"/>
+
+    <!-- top face -->
+    <ellipse cx="256" cy="216" rx="150" ry="134" fill="#dca832"/>
+    <ellipse cx="256" cy="212" rx="130" ry="115" fill="#ecc25a"/>
+    <g clip-path="url(#topClip)">
+      <path d="M306 82 C370 126 402 196 386 260 C366 326 296 356 230 350 C298 328 342 280 344 218 C346 166 332 122 306 82 Z" fill="#8f6a22" opacity=".38"/>
+      <path d="M310 84 C372 128 400 198 384 260 C362 322 296 350 240 350 C302 330 346 282 348 222 C350 170 334 124 310 84 Z" fill="url(#htInk)" opacity=".6"/>
+      <path d="M132 196 C144 148 190 108 246 96" fill="none" stroke="#fff4d0" stroke-width="14" opacity=".62"/>
+      <path d="M124 228 C124 218 126 208 130 200" fill="none" stroke="#fff4d0" stroke-width="10" opacity=".58"/>
+      <circle cx="170" cy="128" r="6" fill="#fff8e2" opacity=".7"/>
+    </g>
+    <ellipse cx="256" cy="216" rx="150" ry="134" fill="none" stroke="#181411" stroke-width="12"/>
+    <path d="M128 266 C144 314 196 346 256 348 C300 348 340 330 366 300" fill="none" stroke="#181411" stroke-width="7" opacity=".45"/>
+
+    <!-- stamped X -->
+    <path d="M212 172 L300 262 M300 172 L212 262" fill="none" stroke="#181411" stroke-width="25"/>
+    <path d="M214 168 L298 256 M302 168 L216 258" fill="none" stroke="#f0d27c" stroke-width="4" opacity=".25"/>
+
+  </g>
+</svg>

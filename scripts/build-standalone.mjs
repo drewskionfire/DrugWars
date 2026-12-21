@@ -109,6 +109,22 @@ js = replaceOnce(
     'shot avatar in game.js'
 );
 
+const drugIconDataUrls = new Map();
+js = js.replace(/'(\.\/assets\/drug-icons\/[^']+)'/g, (match, iconPath) => {
+    const iconFile = path.join(root, iconPath);
+    if (!fs.existsSync(iconFile)) {
+        throw new Error(`Missing drug icon file: ${iconPath}`);
+    }
+    if (!drugIconDataUrls.has(iconPath)) {
+        drugIconDataUrls.set(iconPath, `data:image/svg+xml;base64,${readBase64(iconPath)}`);
+    }
+    return `'${drugIconDataUrls.get(iconPath)}'`;
+});
+
+if (drugIconDataUrls.size === 0 || js.includes('./assets/drug-icons/')) {
+    throw new Error('Drug icon URLs were not fully embedded from game.js');
+}
+
 const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
 html = replaceOnce(
     html,
@@ -137,7 +153,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-angry-128.png', './assets/avatar-dead-128.png', './assets/avatar-stoned-128.png', './assets/avatar-sick-128.png', './assets/avatar-shot-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-angry-128.png', './assets/avatar-dead-128.png', './assets/avatar-stoned-128.png', './assets/avatar-sick-128.png', './assets/avatar-shot-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"', './assets/drug-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

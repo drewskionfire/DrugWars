@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="btnTop">
+      <ellipse cx="0" cy="0" rx="80" ry="56"/>
+    </clipPath>
+    <clipPath id="btnSide">
+      <path d="M-82 0 C-86 52 -56 86 0 86 C56 86 86 52 82 0 Z"/>
+    </clipPath>
+
+    <!-- peyote button -->
+    <g id="button">
+      <!-- side wall -->
+      <path d="M-82 0 C-86 52 -56 86 0 86 C56 86 86 52 82 0 Z" fill="#8a5d36"/>
+      <g clip-path="url(#btnSide)">
+        <path d="M42 66 C68 54 84 32 82 0 L94 92 L0 94 Z" fill="url(#htInk)" opacity=".5"/>
+        <path d="M-68 26 C-64 48 -46 66 -22 74" fill="none" stroke="#d0a06a" stroke-width="6" opacity=".65"/>
+        <path d="M-58 42 C-52 56 -42 68 -28 74 M-26 52 C-24 64 -18 76 -8 82 M2 60 L2 88 M36 52 C34 64 26 76 16 82 M66 36 C62 52 50 66 34 74" fill="none" stroke="#181411" stroke-width="4.5" opacity=".65"/>
+      </g>
+      <path d="M-82 0 C-86 52 -56 86 0 86 C56 86 86 52 82 0 Z" fill="none" stroke="#181411" stroke-width="9"/>
+
+      <!-- crown top -->
+      <ellipse cx="0" cy="0" rx="82" ry="58" fill="#b58652"/>
+      <g clip-path="url(#btnTop)">
+        <path d="M0 0 L82 0 L58 41 Z" fill="#cda06a"/>
+        <path d="M0 0 L58 41 L0 58 Z" fill="#8f8a52"/>
+        <path d="M0 0 L0 58 L-58 41 Z" fill="#c79a63"/>
+        <path d="M0 0 L-58 41 L-82 0 Z" fill="#8f8a52"/>
+        <path d="M0 0 L-82 0 L-58 -41 Z" fill="#b98c58"/>
+        <path d="M0 0 L-58 -41 L0 -58 Z" fill="#969058"/>
+        <path d="M0 0 L0 -58 L58 -41 Z" fill="#cda06a"/>
+        <path d="M0 0 L58 -41 L82 0 Z" fill="#8f8a52"/>
+        <path d="M34 58 C62 46 80 24 82 0 C84 24 64 50 34 58 Z" fill="#181411" opacity=".22"/>
+        <rect x="24" y="-70" width="70" height="140" fill="url(#htSoft)" opacity=".85"/>
+      </g>
+      <ellipse cx="0" cy="0" rx="82" ry="58" fill="none" stroke="#181411" stroke-width="9"/>
+
+      <!-- radial ribs -->
+      <g fill="none" stroke="#181411" stroke-width="5">
+        <path d="M0 0 Q45 8 82 0"/>
+        <path d="M0 0 Q36 24 58 41"/>
+        <path d="M0 0 Q4 38 0 58"/>
+        <path d="M0 0 Q-36 24 -58 41"/>
+        <path d="M0 0 Q-45 8 -82 0"/>
+        <path d="M0 0 Q-36 -24 -58 -41"/>
+        <path d="M0 0 Q-4 -38 0 -58"/>
+        <path d="M0 0 Q36 -24 58 -41"/>
+      </g>
+
+      <!-- fuzzy center areole -->
+      <g fill="none" stroke="#181411" stroke-width="4">
+        <path d="M0 -4 L-7 -19 M0 -5 L5 -21 M1 -3 L-15 -11 M2 -3 L15 -12 M1 -1 L-4 11 M2 -1 L6 11"/>
+      </g>
+      <ellipse cx="0" cy="0" rx="19" ry="14" fill="#e6d5aa" stroke="#181411" stroke-width="6"/>
+      <g fill="#181411">
+        <circle cx="-7" cy="-5" r="2.5"/>
+        <circle cx="6" cy="-6" r="2.5"/>
+        <circle cx="0" cy="4" r="2.5"/>
+        <circle cx="-9" cy="4" r="2.5"/>
+        <circle cx="9" cy="3" r="2.5"/>
+      </g>
+    </g>
+
+    <!-- small desert bloom -->
+    <g id="bloom">
+      <g fill="#f4dbd2" stroke="#181411" stroke-width="5">
+        <ellipse cx="0" cy="-14" rx="8" ry="13"/>
+        <ellipse cx="0" cy="-14" rx="8" ry="13" transform="rotate(72)"/>
+        <ellipse cx="0" cy="-14" rx="8" ry="13" transform="rotate(144)"/>
+        <ellipse cx="0" cy="-14" rx="8" ry="13" transform="rotate(216)"/>
+        <ellipse cx="0" cy="-14" rx="8" ry="13" transform="rotate(288)"/>
+      </g>
+      <circle r="8.5" fill="#e4b443" stroke="#181411" stroke-width="5"/>
+      <circle cx="-2" cy="-2" r="2.2" fill="#fff3cf"/>
+    </g>
+  </defs>
+
+  <g transform="translate(0 -20)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow -->
+    <ellipse cx="268" cy="440" rx="182" ry="26" fill="#181411"/>
+    <ellipse cx="250" cy="452" rx="112" ry="15" fill="#181411" opacity=".55"/>
+
+    <!-- cluster of peyote buttons -->
+    <use href="#button" transform="translate(252 180) rotate(-8) scale(.92)"/>
+    <use href="#bloom" transform="translate(252 154) scale(1.08)"/>
+    <use href="#button" transform="translate(372 242) rotate(16) scale(.58)"/>
+    <use href="#button" transform="translate(160 282) rotate(-14) scale(.9)"/>
+    <use href="#button" transform="translate(350 310) rotate(8) scale(.92)"/>
+    <use href="#button" transform="translate(248 356) rotate(2) scale(1)"/>
+
+    <!-- little stones -->
+    <circle cx="76" cy="428" r="6" fill="#8a5d36" stroke="#181411" stroke-width="4.5"/>
+    <path d="M430 404 L444 396 L454 408 L442 418 Z" fill="#b58652" stroke="#181411" stroke-width="5"/>
+    <circle cx="456" cy="426" r="4.5" fill="#8a5d36" stroke="#181411" stroke-width="4"/>
+  </g>
+</svg>

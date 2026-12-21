@@ -146,6 +146,8 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('src="./assets/splash-music.mp3"');
   expect(html).toContain('data:font/woff2;base64,');
   expect(html).toContain('data:image/jpeg;base64,');
+  expect(html).toContain('data:image/svg+xml;base64,');
+  expect(html).not.toContain('./assets/drug-icons/');
   expect(html).toContain('data:video/mp4;base64,');
   expect(html).toContain('data:audio/mpeg;base64,');
 
@@ -233,6 +235,13 @@ test('single-file export works from file:// with no network and keeps gameplay w
   const cashBefore = await page.evaluate(() => state.cash);
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
+  const iconStatus = await page.locator('#market-list [data-drug-icon="weed"]').evaluate(async img => {
+    if (!img.complete) await new Promise(resolve => { img.addEventListener('load', resolve, { once: true }); img.addEventListener('error', resolve, { once: true }); });
+    return { src: img.getAttribute('src'), complete: img.complete, width: img.naturalWidth };
+  });
+  expect(iconStatus.src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+  expect(iconStatus.complete).toBe(true);
+  expect(iconStatus.width).toBe(512);
   await page.locator('#market-list > div').filter({ hasText: 'LUDES' }).getByRole('button', { name: 'BUY', exact: true }).click();
   await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
   await expect(page.locator('#modal-action-btn')).toBeEnabled();

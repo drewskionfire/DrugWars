@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="bagClip">
+      <path d="M142 104 C112 164 104 262 128 350 C148 430 220 462 282 456 C350 450 402 405 406 330 C410 245 386 165 382 104 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-7 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <path d="M136 72 Q260 60 386 80 L390 116 Q262 98 136 114 Z" transform="translate(13 15)" fill="#181411"/>
+    <path d="M142 104 C112 164 104 262 128 350 C148 430 220 462 282 456 C350 450 402 405 406 330 C410 245 386 165 382 104 Z" transform="translate(13 15)" fill="#181411"/>
+
+    <!-- translucent baggie -->
+    <path d="M142 104 C112 164 104 262 128 350 C148 430 220 462 282 456 C350 450 402 405 406 330 C410 245 386 165 382 104 Z" fill="#d9e8e1" opacity=".9"/>
+
+    <g clip-path="url(#bagClip)">
+      <!-- soft print tone -->
+      <rect x="100" y="100" width="320" height="370" fill="#e8f0eb" opacity=".35"/>
+
+      <!-- powder mound -->
+      <path d="M150 360 C164 300 202 268 252 272 C306 260 356 300 378 354 C394 406 342 440 264 440 C202 442 148 412 150 360 Z" fill="#f7f0e1" stroke="#181411" stroke-width="10"/>
+      <path d="M336 332 C360 368 366 406 332 430 C302 444 254 440 226 434 C292 432 326 398 330 350 Z" fill="#cfc8b8" opacity=".8"/>
+      <path d="M340 328 C364 364 368 404 336 428 C304 446 254 442 224 436 C292 434 330 398 334 346 Z" fill="url(#htSoft)" opacity=".9"/>
+
+      <!-- powder ridge and lumps -->
+      <path d="M180 336 C212 300 250 300 282 314 C310 300 342 310 360 334" fill="none" stroke="#181411" stroke-width="7"/>
+      <path d="M204 378 C220 366 238 368 252 378 M276 360 C288 350 304 350 318 360" fill="none" stroke="#181411" stroke-width="5" opacity=".55"/>
+      <path d="M206 314 C222 300 244 302 262 310" fill="none" stroke="#fffdf7" stroke-width="8" opacity=".9"/>
+
+      <!-- powder flecks -->
+      <g fill="#181411" opacity=".55">
+        <circle cx="190" cy="396" r="4"/>
+        <circle cx="230" cy="412" r="5"/>
+        <circle cx="272" cy="398" r="3.5"/>
+        <circle cx="312" cy="382" r="4"/>
+        <circle cx="338" cy="400" r="5"/>
+        <circle cx="296" cy="418" r="4"/>
+        <circle cx="234" cy="360" r="3.5"/>
+        <circle cx="178" cy="372" r="3.5"/>
+      </g>
+      <g fill="#fffdf7">
+        <circle cx="248" cy="386" r="5"/>
+        <circle cx="292" cy="372" r="4"/>
+        <circle cx="318" cy="408" r="4.5"/>
+        <circle cx="208" cy="412" r="4"/>
+      </g>
+
+      <!-- right edge halftone over plastic and powder -->
+      <path d="M360 100 C392 160 416 250 398 340 C380 412 338 448 278 458 L516 458 L516 100 Z" fill="url(#htInk)" opacity=".36"/>
+
+      <!-- plastic highlights and fold lines -->
+      <path d="M150 164 C138 194 132 230 136 268" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".82"/>
+      <path d="M138 306 C136 334 142 362 154 388" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".72"/>
+      <path d="M374 154 C388 186 392 224 388 260" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".8"/>
+      <path d="M380 314 C376 342 366 368 350 390" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".68"/>
+      <path d="M158 182 L182 214 L162 244 L176 268" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M368 176 L344 208 L366 238 L352 264" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M174 132 L190 154" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".8"/>
+    </g>
+
+    <!-- bag outline -->
+    <path d="M142 104 C112 164 104 262 128 350 C148 430 220 462 282 456 C350 450 402 405 406 330 C410 245 386 165 382 104 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- zip top -->
+    <path d="M136 72 Q260 60 386 80 L390 116 Q262 98 136 114 Z" fill="#e4eee9" stroke="#181411" stroke-width="11"/>
+    <path d="M148 88 Q260 77 378 95" fill="none" stroke="#181411" stroke-width="6"/>
+    <path d="M144 104 Q260 90 384 108" fill="none" stroke="#181411" stroke-width="5" stroke-dasharray="11 7"/>
+    <path d="M152 82 Q196 77 238 79" fill="none" stroke="#fbf7ee" stroke-width="5"/>
+    <g transform="rotate(5 338 86)">
+      <rect x="320" y="70" width="38" height="30" rx="6" fill="#b9422e" stroke="#181411" stroke-width="8"/>
+      <circle cx="339" cy="85" r="5" fill="#181411"/>
+    </g>
+
+    <!-- spilled powder -->
+    <path d="M78 442 C90 424 106 424 118 434 C128 424 144 428 150 442 C130 452 98 452 78 442 Z" fill="#f7f0e1" stroke="#181411" stroke-width="8"/>
+    <circle cx="68" cy="448" r="5" fill="#f7f0e1" stroke="#181411" stroke-width="3.5"/>
+    <circle cx="160" cy="448" r="4" fill="#f7f0e1" stroke="#181411" stroke-width="3"/>
+    <circle cx="166" cy="466" r="3.5" fill="#f7f0e1" stroke="#181411" stroke-width="3"/>
+  </g>
+</svg>

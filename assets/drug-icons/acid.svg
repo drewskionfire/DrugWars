@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="dotsTeal" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+      <circle cx="3" cy="3" r="2.2" fill="#3a8a8c"/>
+    </pattern>
+    <pattern id="dotsPink" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+      <circle cx="3" cy="3" r="2.2" fill="#c96274"/>
+    </pattern>
+    <pattern id="dotsGold" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+      <circle cx="3" cy="3" r="2.2" fill="#d7a13c"/>
+    </pattern>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <clipPath id="paperClip">
+      <path d="M124 102 L388 114 Q404 116 404 132 L400 214 L406 230 L404 384 Q404 400 388 404 L128 394 Q112 392 112 376 L108 300 L104 286 L112 122 Q114 104 124 102 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="translate(0 -10) rotate(-6 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <path d="M124 102 L388 114 Q404 116 404 132 L400 214 L406 230 L404 384 Q404 400 388 404 L128 394 Q112 392 112 376 L108 300 L104 286 L112 122 Q114 104 124 102 Z" transform="translate(14 16)" fill="#181411"/>
+
+    <!-- paper tab -->
+    <path d="M124 102 L388 114 Q404 116 404 132 L400 214 L406 230 L404 384 Q404 400 388 404 L128 394 Q112 392 112 376 L108 300 L104 286 L112 122 Q114 104 124 102 Z" fill="#f3ead4"/>
+    <g clip-path="url(#paperClip)">
+      <rect x="96" y="90" width="88" height="330" fill="#3a8a8c" opacity=".13"/>
+      <rect x="96" y="90" width="88" height="330" fill="url(#dotsTeal)" opacity=".8"/>
+      <rect x="322" y="90" width="96" height="330" fill="#c43a2e" opacity=".1"/>
+      <rect x="322" y="90" width="96" height="330" fill="url(#dotsPink)" opacity=".75"/>
+      <polygon points="100,338 412,146 412,208 100,400" fill="url(#dotsGold)" opacity=".65"/>
+      <path d="M360 100 L414 100 L414 154 Z" fill="#d8c4a0" opacity=".75"/>
+    </g>
+    <path d="M124 102 L388 114 Q404 116 404 132 L400 214 L406 230 L404 384 Q404 400 388 404 L128 394 Q112 392 112 376 L108 300 L104 286 L112 122 Q114 104 124 102 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- perforation guide -->
+    <rect x="128" y="128" width="256" height="252" rx="6" fill="none" stroke="#181411" stroke-width="4" stroke-dasharray="2 12" opacity=".55"/>
+
+    <!-- little paper creases -->
+    <path d="M132 352 L150 344 M136 366 L148 360 M360 142 L374 150" fill="none" stroke="#181411" stroke-width="4" opacity=".55"/>
+
+    <!-- black smiley print -->
+    <g transform="rotate(-4 256 256)">
+      <circle cx="263" cy="259" r="98" fill="none" stroke="#c96274" stroke-width="8" opacity=".6"/>
+      <circle cx="256" cy="256" r="95" fill="#181411"/>
+      <!-- round left eye -->
+      <circle cx="224" cy="233" r="15" fill="#f3ead4"/>
+      <!-- X'd-out right eye -->
+      <path d="M281 218 L309 250 M309 218 L281 250" fill="none" stroke="#f3ead4" stroke-width="14"/>
+      <!-- grin -->
+      <path d="M200 276 Q255 340 312 276" fill="none" stroke="#f3ead4" stroke-width="17"/>
+    </g>
+  </g>
+</svg>
