@@ -1002,7 +1002,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. City starting prices are close together, so the daily swing can change the best buy and sell cities. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1412,24 +1412,26 @@ const STATE_NAMES = {
     GA: 'GEORGIA',
     TX: 'TEXAS'
 };
-// Each city has a starting price for every drug. Daily prices move around these
-// values, so cities in the same state can have different starting prices.
+// Each city has a starting price for every drug. The city gaps are kept close
+// (no drug starts more than 20% higher in one city than another) so the daily
+// swing can change the best buy and sell cities from day to day. Cities still
+// differ for each drug, and cities in the same state have their own prices.
 const CITY_START_PRICES = {
     'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800 },
-    'FT. LAUDERDALE': { cocaine: 21000, heroin: 8600, acid: 2100, weed: 600, speed: 150, ludes: 40, pcp: 500, peyote: 850 },
-    'WEST PALM BEACH': { cocaine: 19500, heroin: 9200, acid: 1900, weed: 520, speed: 170, ludes: 35, pcp: 540, peyote: 780 },
-    'KEY LARGO': { cocaine: 22500, heroin: 8400, acid: 2200, weed: 500, speed: 140, ludes: 30, pcp: 560, peyote: 900 },
-    'PALM BAY': { cocaine: 19000, heroin: 9500, acid: 1850, weed: 480, speed: 165, ludes: 35, pcp: 510, peyote: 760 },
-    'LAKE CITY': { cocaine: 18000, heroin: 8800, acid: 1750, weed: 460, speed: 175, ludes: 30, pcp: 490, peyote: 720 },
-    'TALLAHASSEE': { cocaine: 18500, heroin: 9300, acid: 1800, weed: 500, speed: 155, ludes: 35, pcp: 480, peyote: 750 },
-    'JACKSONVILLE': { cocaine: 21500, heroin: 8700, acid: 2050, weed: 580, speed: 150, ludes: 35, pcp: 550, peyote: 840 },
-    'GAINESVILLE': { cocaine: 17500, heroin: 9600, acid: 2150, weed: 450, speed: 165, ludes: 30, pcp: 470, peyote: 700 },
-    'PANAMA CITY': { cocaine: 20500, heroin: 8500, acid: 1950, weed: 530, speed: 145, ludes: 40, pcp: 520, peyote: 820 },
-    'ATLANTA': { cocaine: 17000, heroin: 9800, acid: 2200, weed: 620, speed: 180, ludes: 40, pcp: 570, peyote: 880 },
-    'SAVANNAH': { cocaine: 16500, heroin: 10200, acid: 2300, weed: 660, speed: 190, ludes: 40, pcp: 600, peyote: 920 },
-    'DALLAS': { cocaine: 23500, heroin: 9700, acid: 1900, weed: 520, speed: 135, ludes: 30, pcp: 450, peyote: 880 },
-    'HOUSTON': { cocaine: 24500, heroin: 10100, acid: 1850, weed: 500, speed: 130, ludes: 30, pcp: 430, peyote: 940 },
-    'AUSTIN': { cocaine: 22500, heroin: 9400, acid: 2000, weed: 480, speed: 140, ludes: 35, pcp: 470, peyote: 1000 }
+    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820 },
+    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795 },
+    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835 },
+    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785 },
+    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770 },
+    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785 },
+    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815 },
+    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765 },
+    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805 },
+    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830 },
+    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840 },
+    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830 },
+    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850 },
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870 }
 };
 const FACTIONS = [
     {

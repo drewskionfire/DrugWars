@@ -50,6 +50,99 @@ test('every city has a starting price for each drug', async ({ page }) => {
   expect(variants.size).toBe(florida.length);
 });
 
+test('city starting price gaps stay small enough for daily swings to move the best routes', async ({ page }) => {
+  const report = await page.evaluate(() => DRUG_DATA.map(drug => {
+    const rows = LOCATION_NAMES.map(loc => ({ loc, price: getStartingPrice(loc, drug.id) }));
+    const min = rows.reduce((a, b) => (b.price < a.price ? b : a));
+    const max = rows.reduce((a, b) => (b.price > a.price ? b : a));
+    return {
+      drug: drug.id,
+      min: min.price,
+      max: max.price,
+      lowCity: min.loc,
+      highCity: max.loc,
+      ratio: max.price / min.price,
+    };
+  }));
+  const maxAllowed = await page.evaluate(() => (1 + PRICE_SWING_BASE) / (1 - PRICE_SWING_BASE));
+  expect(report).toHaveLength(8);
+  for (const row of report) {
+    expect(row.max, `${row.drug} cities still differ`).toBeGreaterThan(row.min);
+    expect(row.ratio, `${row.drug} spread ${row.lowCity} ${row.min} to ${row.highCity} ${row.max}`).toBeLessThanOrEqual(maxAllowed);
+  }
+  // Cocaine no longer starts 48% higher in Houston than in Savannah.
+  const cocaine = report.find(row => row.drug === 'cocaine');
+  expect({ min: cocaine.min, lowCity: cocaine.lowCity, max: cocaine.max, highCity: cocaine.highCity })
+    .toEqual({ min: 18800, lowCity: 'SAVANNAH', max: 21600, highCity: 'HOUSTON' });
+});
+
+test('daily swings change the best buy and sell city for every drug', async ({ page }) => {
+  const report = await page.evaluate(() => {
+    const days = 60;
+    const ranks = [
+      { name: 'NOBODY', respect: 0 },
+      { name: 'KINGPIN', respect: RESPECT_RANKS[RESPECT_RANKS.length - 1].threshold },
+    ];
+    let seed = 0x5eed1234;
+    const nextRoll = () => {
+      seed = (seed + 0x6D2B79F5) >>> 0;
+      let value = seed;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+    state.mode = 'classic';
+    state.high = null;
+    state.comeDown = 0;
+    state.dangerSaleUsed = false;
+    state.currentEvent = null;
+    state.reputation = { FL: 0, GA: 0, TX: 0 };
+    state.location = 'MIAMI';
+    const result = {};
+    for (const rank of ranks) {
+      state.respect = rank.respect;
+      const buyCities = Object.fromEntries(DRUG_DATA.map(drug => [drug.id, new Set()]));
+      const sellCities = Object.fromEntries(DRUG_DATA.map(drug => [drug.id, new Set()]));
+      const routes = Object.fromEntries(DRUG_DATA.map(drug => [drug.id, new Set()]));
+      for (let day = 0; day < days; day += 1) {
+        let calls = 0;
+        Math.random = () => {
+          calls += 1;
+          return calls === 1 ? 0.9 : nextRoll();
+        };
+        generatePrices();
+        for (const drug of DRUG_DATA) {
+          let bestBuy = null;
+          let bestSell = null;
+          for (const loc of LOCATION_NAMES) {
+            // Use the city market price so faction discounts stay out of the gap check.
+            const price = state.locationPrices[loc][drug.id];
+            if (!bestBuy || price < bestBuy.price) bestBuy = { loc, price };
+            if (!bestSell || price > bestSell.price) bestSell = { loc, price };
+          }
+          buyCities[drug.id].add(bestBuy.loc);
+          sellCities[drug.id].add(bestSell.loc);
+          routes[drug.id].add(`${bestBuy.loc}>${bestSell.loc}`);
+        }
+      }
+      result[rank.name] = Object.fromEntries(DRUG_DATA.map(drug => [drug.id, {
+        buyCities: buyCities[drug.id].size,
+        sellCities: sellCities[drug.id].size,
+        routes: routes[drug.id].size,
+      }]));
+    }
+    Math.random = () => 0.5;
+    return result;
+  });
+  for (const [rank, drugs] of Object.entries(report)) {
+    for (const [drug, counts] of Object.entries(drugs)) {
+      expect(counts.buyCities, `${rank} ${drug} lowest-price city changes`).toBeGreaterThanOrEqual(3);
+      expect(counts.sellCities, `${rank} ${drug} highest-price city changes`).toBeGreaterThanOrEqual(3);
+      expect(counts.routes, `${rank} ${drug} best market route changes`).toBeGreaterThanOrEqual(3);
+    }
+  }
+});
+
 test('day 1 prices sit at each city starting price, and the trade sheet shows the start and swing', async ({ page }) => {
   const day1 = await page.evaluate(() => ({
     prices: { ...state.prices },

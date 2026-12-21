@@ -567,10 +567,10 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   expect(info.atlantaRaid).toBeCloseTo(0.30, 5);
   expect(info.savannahRaid).toBeCloseTo(0.15, 5);
   expect(info.miamiCocaine).toBe(20000);
-  // ATLANTA starts COCAINE at $17,000. The Georgia faction cuts 20%: $13,600.
-  expect(info.atlantaCocaine).toBe(13600);
+  // ATLANTA starts COCAINE at $19,000. The Georgia faction cuts 20%: $15,200.
+  expect(info.atlantaCocaine).toBe(15200);
   expect(info.miamiWeed).toBe(550);
-  expect(info.atlantaWeed).toBe(620);
+  expect(info.atlantaWeed).toBe(575);
 
   await setTravelRandom(page, 0.5, 0.99);
   await openTravel(page);
@@ -587,33 +587,33 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await page.locator('#nav-market').click();
   const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
   await expect(cocaineCard).toContainText('LOCAL SOURCE • 20% OFF');
-  await expect(cocaineCard).toContainText('$13,600');
+  await expect(cocaineCard).toContainText('$15,200');
 
   // Neutral Georgia sells cocaine at the same 20% lower price as the local buy.
   await page.evaluate(() => { state.cash = 50000; updateUI(); });
   await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$13,600');
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
   await page.locator('#trade-qty').fill('2');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   let s = await readState(page);
-  expect(s.cash).toBe(22800);
+  expect(s.cash).toBe(19600);
   expect(s.inventory.cocaine).toBe(2);
 
   // Buying cocaine starts the cocaine high (+20% sale prices in other cities for 3 days).
-  // ATLANTA started the high, so local sales pay the $13,600 buy price. The high
+  // ATLANTA started the high, so local sales pay the $15,200 buy price. The high
   // bonus and the danger bonus do not apply here, so there is no same-city profit.
   await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$13,600');
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
   await expect(page.locator('#modal-danger-line')).toHaveText('Sale-price high active here: local sales pay the city buy price.');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(36400);
+  expect(s.cash).toBe(34800);
 
   await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$13,600');
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
@@ -654,21 +654,21 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   })).toEqual({
     highPrices: {
       highCity: 'ATLANTA',
-      atlantaLocal: 13600,
-      ftLauderdale: 25200,
+      atlantaLocal: 15200,
+      ftLauderdale: 24480,
       miami: 27600,
     },
     neutral: {
-      atlantaBuy: 13600,
-      atlantaSellAfterDanger: 13600,
-      savannahBuy: 13200,
-      savannahSell: 13200,
+      atlantaBuy: 15200,
+      atlantaSellAfterDanger: 15200,
+      savannahBuy: 15040,
+      savannahSell: 15040,
       miamiBuy: 20000,
       miamiSell: 23000,
     },
     hostile: {
-      savannahBuy: 13200,
-      savannahSell: 13200,
+      savannahBuy: 15040,
+      savannahSell: 15040,
     },
   });
 });
@@ -819,7 +819,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
     buyWeed: getBuyPrice(state.prices.weed, 'weed', 'FT. LAUDERDALE'),
     sellWeed: getSellPrice(state.prices.weed, 'FT. LAUDERDALE', getHighModifiers(), 'weed'),
     sellSavannah: getSellPrice(state.locationPrices.SAVANNAH.weed, 'SAVANNAH', getHighModifiers(), 'weed'),
-  }))).toEqual({ buyWeed: 300, sellWeed: 300, sellSavannah: 660 });
+  }))).toEqual({ buyWeed: 285, sellWeed: 285, sellSavannah: 590 });
 
   // Safe friendly city: the exclusive drug sells for the same discounted price as the local buy.
   await page.locator('#nav-market').click();
@@ -842,7 +842,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
       buy: getBuyPrice(state.locationPrices.SAVANNAH.cocaine, 'cocaine', 'SAVANNAH'),
       sell: getSellPrice(state.locationPrices.SAVANNAH.cocaine, 'SAVANNAH', getHighModifiers(), 'cocaine'),
     };
-  })).toEqual({ status: 'Friendly', buy: 6600, sell: 6600 });
+  })).toEqual({ status: 'Friendly', buy: 7520, sell: 7520 });
 });
 
 test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {
@@ -1425,11 +1425,11 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   expectedCash -= 2 * 720;
   await check();
 
-  // Day 2 (roll 0.999): KEY LARGO (safe) starts PEYOTE at $900. Roll 0.999 adds 9.98%: $990.
+  // Day 2 (roll 0.999): KEY LARGO (safe) starts PEYOTE at $835. Roll 0.999 adds 9.98%: $918.
   await travelDay('KEY LARGO', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 990);
+  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 918);
   expect(trade.qty).toBe(2);
-  expectedCash += 2 * 990;
+  expectedCash += 2 * 918;
   await check();
 
   // Days 3-30: buy PEYOTE in GAINESVILLE at roll 0 and sell in KEY LARGO (safe) at roll 0.999.
@@ -1467,9 +1467,10 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   expectedDay += 1;
   expectedDebt = Math.floor(expectedDebt * 1.1);
   const expectedTotal = expectedCash + expectedBank - expectedDebt;
-  // Rank ups widen the price swing during the run, so the final score reaches the MAJOR DISTRIBUTOR band.
-  expect(expectedTotal).toBeGreaterThan(250000);
-  expect(expectedTotal).toBeLessThanOrEqual(1000000);
+  // City starting prices now sit close together, so this fixed city pair earns a
+  // smaller score than before. Rank ups still widen the daily price swing.
+  expect(expectedTotal).toBeGreaterThan(25000);
+  expect(expectedTotal).toBeLessThanOrEqual(250000);
   const finalState = await check();
   expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: expectedCash, bank: 0, debt: expectedDebt, health: 100 });
   const expectedRank = await page.evaluate(score => `RANK: ${getScoreRank(score)}`, expectedTotal);
