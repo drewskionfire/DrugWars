@@ -271,3 +271,139 @@ test('the danger bonus pays on the first sale in a dangerous city each day only'
     sell: getSellPrice(state.prices.ludes, 'WEST PALM BEACH'),
   }))).toEqual({ used: false, sell: 43 });
 });
+
+test('same-city sales are price-safe in every city, drug, faction, high, danger state, and event', async ({ page }) => {
+  const report = await page.evaluate(() => {
+    const failures = [];
+    let failureCount = 0;
+    let rows = 0;
+    const seen = {
+      cities: new Set(),
+      drugs: new Set(),
+      factions: new Set(),
+      highs: new Set(),
+      events: new Set(),
+      dangerStates: new Set(),
+    };
+    const fail = (label, message) => {
+      failureCount += 1;
+      if (failures.length < 20) failures.push(`${label}: ${message}`);
+    };
+    const statuses = [
+      { name: 'Hostile', rep: FACTION_MIN_REPUTATION },
+      { name: 'Neutral', rep: 0 },
+      { name: 'Friendly', rep: FACTION_MAX_REPUTATION },
+    ];
+    const highs = [{ id: 'no high', drugId: null }];
+    getAllDrugs().forEach(drug => {
+      for (let dose = 1; dose <= HIGH_MAX_DOSE; dose += 1) {
+        highs.push({ id: `${drug.id} dose ${dose}`, drugId: drug.id, dose, days: drug.high.days });
+      }
+    });
+    const events = [null, ...EVENTS];
+
+    for (const loc of LOCATION_NAMES) {
+      const faction = getFactionForLocation(loc);
+      const drugs = getAccountedDrugsForLocation(loc);
+      const otherCity = loc === 'MIAMI' ? 'FT. LAUDERDALE' : 'MIAMI';
+      state.location = loc;
+      state.comeDown = 0;
+      seen.cities.add(loc);
+      for (const status of statuses) {
+        state.reputation[faction.state] = status.rep;
+        seen.factions.add(status.name);
+        for (const event of events) {
+          state.currentEvent = event;
+          seen.events.add(event ? event.msg : 'no event');
+          for (const drug of drugs) {
+            seen.drugs.add(drug.id);
+            let basePrice = isFactionExclusiveDrug(drug.id)
+              ? faction.exclusiveDrug.price
+              : getStartingPrice(loc, drug.id);
+            if (event && event.drug === drug.id && (!event.targetLoc || event.targetLoc === loc)) {
+              basePrice = Math.floor(basePrice * event.factor);
+            }
+            for (const high of highs) {
+              const highCities = high.drugId ? [loc, otherCity] : [loc];
+              for (const highCity of highCities) {
+                state.high = high.drugId
+                  ? { drugId: high.drugId, remaining: high.days, dose: high.dose, city: highCity }
+                  : null;
+                seen.highs.add(`${high.id}@${highCity === loc ? 'here' : 'other'}`);
+                const mods = getHighModifiers();
+                const buy = getBuyPrice(basePrice, drug.id, loc, mods);
+                const locked = isHighPriceLockedAtLocation(loc, mods);
+                const offCitySaleHigh = mods.sellMult > 1 && Boolean(state.high) && state.high.city !== loc;
+                const label = `${loc} / ${drug.id} / ${status.name} / ${high.id} / high city ${highCity} / ${event ? event.msg : 'no event'}`;
+                for (const dangerUsed of [false, true]) {
+                  state.dangerSaleUsed = dangerUsed;
+                  seen.dangerStates.add(dangerUsed ? 'used' : 'ready');
+                  rows += 1;
+                  const rowLabel = `${label} / danger used ${dangerUsed}`;
+                  const sell = getSellPrice(basePrice, loc, mods, drug.id);
+                  if (locked && buy !== null) {
+                    // The danger bonus never lifts a locked local sale above the local buy price.
+                    if (sell !== buy) fail(rowLabel, `locked local sale is ${sell}, local buy is ${buy}`);
+                    continue;
+                  }
+                  const expectedSell = applySellBonuses(getLocalBaseSellPrice(basePrice, loc), loc, mods, drug.id);
+                  if (sell !== expectedSell) fail(rowLabel, `local sale is ${sell}, expected ${expectedSell}`);
+                  if (offCitySaleHigh) {
+                    // A sale-price high pays in other cities. A buy in this city starts
+                    // the high here, so local sales then pay the local buy price.
+                    const savedHigh = state.high;
+                    startDrugHigh(findDrug(high.drugId));
+                    const resetMods = getHighModifiers();
+                    const resetBuy = getBuyPrice(basePrice, drug.id, loc, resetMods);
+                    const resetSell = getSellPrice(basePrice, loc, resetMods, drug.id);
+                    if (!isHighPriceLockedAtLocation(loc, resetMods)) fail(rowLabel, 'a buy here did not lock local sales');
+                    if (resetBuy !== null && resetSell !== resetBuy) fail(rowLabel, `after a buy here, local sale is ${resetSell}, local buy is ${resetBuy}`);
+                    state.high = savedHigh;
+                    continue;
+                  }
+                  if (buy === null) continue; // Hostile faction exclusive drug: cannot buy it here.
+                  if (isDangerBonusAvailable(loc)) {
+                    if (sell > Math.ceil(buy * (1 + DANGER_SELL_BONUS))) {
+                      fail(rowLabel, `danger local sale ${sell} beats local buy ${buy} by more than the danger bonus`);
+                    }
+                  } else if (sell > buy) {
+                    fail(rowLabel, `local sale ${sell} beats local buy ${buy}`);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const checked = {
+      cities: seen.cities.size,
+      drugs: seen.drugs.size,
+      factions: seen.factions.size,
+      highs: seen.highs.size,
+      events: seen.events.size,
+      dangerStates: seen.dangerStates.size,
+    };
+    const expected = {
+      cities: LOCATION_NAMES.length,
+      drugs: getAllDrugs().length,
+      factions: Object.keys(FACTION_STATUS).length,
+      highs: 1 + getAllDrugs().length * HIGH_MAX_DOSE * 2,
+      events: EVENTS.length + 1,
+      dangerStates: 2,
+    };
+    state.high = null;
+    state.comeDown = 0;
+    state.dangerSaleUsed = false;
+    state.currentEvent = null;
+    state.location = 'MIAMI';
+    return { failures, failureCount, rows, checked, expected };
+  });
+
+  expect(report.failures).toEqual([]);
+  expect(report.failureCount).toBe(0);
+  expect(report.checked).toEqual(report.expected);
+  expect(report.expected).toEqual({ cities: 15, drugs: 11, factions: 3, highs: 67, events: 9, dangerStates: 2 });
+  expect(report.rows).toBeGreaterThan(100000);
+});

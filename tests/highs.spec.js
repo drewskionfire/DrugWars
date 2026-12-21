@@ -478,6 +478,72 @@ test('acid high cuts buy prices 20% and lowers fight odds 15%', async ({ page })
   expect(odds.faction).toBeCloseTo(0.0375, 5);
 });
 
+test('acid high cannot make a same-city resale loop in safe or dangerous cities', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 60000; updateUI(); });
+  // First buy pays full price ($2,000) and starts the acid high (buys cost 20% less).
+  await buyDrug(page, 'ACID (LSD)', 1);
+  let s = await readState(page);
+  expect(s.cash).toBe(58000);
+  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 1, city: 'MIAMI' });
+
+  // MIAMI is dangerous and the danger bonus is ready. The local acid buy is
+  // $1,600, so the local sale also pays $1,600. It does not pay $2,300.
+  await openMarket(page);
+  const card = page.locator('#market-list > div').filter({ hasText: 'ACID (LSD)' });
+  await card.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$1,600');
+  await page.locator('#tab-sell').click();
+  await expect(page.locator('#modal-title')).toHaveText('SELL ACID (LSD)');
+  await expect(page.locator('#modal-price')).toHaveText('$1,600');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Buy-price high active: local sales pay the city buy price.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  s = await readState(page);
+  expect(s.cash).toBe(59600);
+  expect(s.inventory.acid).toBe(0);
+
+  // Travel to another dangerous city. The acid high still cuts local buys by 20%.
+  await setTravelRandom(page, 0.5, 0.99);
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'WEST PALM BEACH' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.day).toBe(2);
+  expect(s.high).toEqual({ drugId: 'acid', remaining: 2, dose: 1, city: 'MIAMI' });
+
+  // WEST PALM BEACH acid starts at $1,900, so the buy is $1,520. The purchase
+  // starts the acid high here at dose 2: buys cost 10% less, so $1,710.
+  await openMarket(page);
+  const wpbCard = page.locator('#market-list > div').filter({ hasText: 'ACID (LSD)' });
+  await wpbCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$1,520');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  s = await readState(page);
+  expect(s.cash).toBe(58080);
+  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 2, city: 'WEST PALM BEACH' });
+
+  // The danger bonus is ready again on day 2, but the local acid sale pays the
+  // $1,710 local buy price. It does not pay the $2,185 danger sale price.
+  await openMarket(page);
+  await wpbCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$1,710');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Buy-price high active: local sales pay the city buy price.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  s = await readState(page);
+  expect(s.cash).toBe(59790);
+  expect(s.inventory.acid).toBe(0);
+});
+
 test('weed high raises fight odds 15% and police raid chance 5%', async ({ page }) => {
   await page.evaluate(() => { state.cash = 20000; updateUI(); });
   await buyDrug(page, 'WEED', 1);
