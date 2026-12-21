@@ -250,11 +250,11 @@ test('coat deals applies the current faction status instead of an old friendly b
     basis: state.costBasis.ludes,
   }))).toEqual({ price: 16, seenSell: 37, basis: 16 });
 
-  // Friendly now: floor(37 * 2.5) = $92. Profit is $92 - $16 = $76.
+  // Friendly now: floor(37 * 0.5) = $18. Profit is $18 - $16 = $2 (danger first-sale bonus only).
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: MIAMI $92/unit');
-  await expect(deal).toContainText('PROFIT +$76/UNIT');
+  await expect(deal).toContainText('Best sell: MIAMI $18/unit');
+  await expect(deal).toContainText('PROFIT +$2/UNIT');
   await closeCompare(page);
 
   // Drop to neutral and travel away. The old friendly bonus must not remain.
@@ -269,20 +269,21 @@ test('coat deals applies the current faction status instead of an old friendly b
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
   await expect(deal).toContainText('Best sell: FT. LAUDERDALE $38/unit');
   await expect(deal).toContainText('PROFIT +$22/UNIT');
-  await expect(deal).not.toContainText('$92');
+  await expect(deal).not.toContainText('$18');
   await closeCompare(page);
 
-  // Friendly again: the current bonus applies to every known city.
+  // Friendly again: the current discount applies to every known city.
   await page.evaluate(() => {
     adjustFactionReputation('FT. LAUDERDALE', 40);
     updateUI();
   });
   expect(await page.evaluate(() => getFactionStatusForLocation('FT. LAUDERDALE'))).toBe('Friendly');
   expect(await page.evaluate(() => state.priceNotebook['FT. LAUDERDALE'].sellPrices.ludes)).toBe(38);
+  // Friendly local sale: floor(38 * 0.5) = $19. Profit is $19 - $16 = $3.
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
-  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $95/unit');
-  await expect(deal).toContainText('PROFIT +$79/UNIT');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $19/unit');
+  await expect(deal).toContainText('PROFIT +$3/UNIT');
 });
 
 test('coat deals ignores old boosted sell prices from earlier saves', async ({ page }) => {

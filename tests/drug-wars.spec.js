@@ -660,7 +660,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-house-modal')).toBeHidden();
 });
 
-test('factions: friendly status removes attacks, halves buy prices, boosts sales, and discounts the exclusive drug', async ({ page }) => {
+test('factions: friendly status removes attacks, halves local buy and sell prices, and discounts the exclusive drug', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal')).toBeVisible();
@@ -674,6 +674,9 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await expect(page.locator('#faction-panel-status')).toHaveText('FRIENDLY');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$24,000 (25% off $32,000)');
   await expect(page.locator('#faction-effects')).toContainText('No enemy attacks in this state.');
+  await expect(page.locator('#faction-effects')).toContainText('Regular goods cost 50% less to buy and sell here.');
+  await expect(page.locator('#faction-effects')).toContainText('Sell goods in other states for full price.');
+  await expect(page.locator('#faction-effects')).toContainText('Exclusive drug is 25% off.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.evaluate(() => { state.cash = 50000; updateUI(); });
@@ -681,19 +684,29 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await expect(weedCard).toContainText('$275');
   await expect(weedCard).toContainText('FRIENDLY • 50% OFF');
-  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  await tradeInMarket(page, 'WEED', 'BUY', 2);
   s = await readState(page);
-  expect(s.cash).toBe(49725);
-  expect(s.inventory.weed).toBe(1);
+  expect(s.cash).toBe(49450);
+  expect(s.inventory.weed).toBe(2);
 
-  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then 2.5x friendly sales: $1,580.
+  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then the friendly price halves it: $316.
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$1,580');
+  await expect(page.locator('#modal-price')).toHaveText('$316');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(51305);
+  expect(s.cash).toBe(49766);
+
+  // Same-city resale loop is gone: the next sale pays $275, the same price as the local buy.
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$275');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(50041);
+  expect(s.inventory.weed).toBe(0);
 
   const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
   await expect(exclusiveCard).toContainText('$24,000');
@@ -704,7 +717,7 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(27305);
+  expect(s.cash).toBe(26041);
   expect(s.inventory.flake).toBe(1);
   // Buying the exclusive drug builds reputation: 40 + 8 = 48, still Friendly.
   expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(48);
@@ -717,20 +730,37 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 27305 });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 26041 });
 
-  // Safe city: friendly sale of the exclusive drug is 2.5x high retail ($32,000 -> $80,000).
+  // Friendly local prices match, and other states still pay full price.
+  expect(await page.evaluate(() => ({
+    buyWeed: getBuyPrice(state.prices.weed, 'weed', 'FT. LAUDERDALE'),
+    sellWeed: getSellPrice(state.prices.weed, 'FT. LAUDERDALE', getHighModifiers(), 'weed'),
+    sellSavannah: getSellPrice(state.locationPrices.SAVANNAH.weed, 'SAVANNAH', getHighModifiers(), 'weed'),
+  }))).toEqual({ buyWeed: 300, sellWeed: 300, sellSavannah: 660 });
+
+  // Safe friendly city: the exclusive drug sells for the same discounted price as the local buy.
   await page.locator('#nav-market').click();
   const safeExclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
   await safeExclusiveCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$80,000');
+  await expect(page.locator('#modal-price')).toHaveText('$24,000');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(107305);
+  expect(s.cash).toBe(50041);
   expect(s.inventory.flake).toBe(0);
   await closeMarket(page);
+
+  // Friendly Georgia stacks its cocaine source discount on both local buy and sell prices.
+  expect(await page.evaluate(() => {
+    adjustFactionReputation('SAVANNAH', 40);
+    return {
+      status: getFactionStatusForLocation('SAVANNAH'),
+      buy: getBuyPrice(state.locationPrices.SAVANNAH.cocaine, 'cocaine', 'SAVANNAH'),
+      sell: getSellPrice(state.locationPrices.SAVANNAH.cocaine, 'SAVANNAH', getHighModifiers(), 'cocaine'),
+    };
+  })).toEqual({ status: 'Friendly', buy: 6600, sell: 6600 });
 });
 
 test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {

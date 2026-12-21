@@ -51,8 +51,10 @@ const FACTION_EXCLUSIVE_BUY_GAIN = 8;
 const FACTION_POLICE_RUN_PENALTY = 10;
 const FACTION_POLICE_FIGHT_PENALTY = 15;
 const FACTION_TOUGHNESS = 2;
+// Friendly cities charge the same discounted price for local buys and sales.
+// This stops the same-city resale loop. Goods still sell for full price outside
+// the friendly state.
 const FRIENDLY_BUY_DISCOUNT = 0.5;
-const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const DEFAULT_RUN_MODE = 'classic';
 const NEW_RUN_MODES = ['classic', 'hard'];
@@ -540,6 +542,16 @@ function adjustFactionReputation(loc, delta) {
     state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
 }
 
+function getFriendlyDiscount(drugId) {
+    return isFactionExclusiveDrug(drugId) ? FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT : FRIENDLY_BUY_DISCOUNT;
+}
+
+function getSourceDiscountForLocation(drugId, loc) {
+    if (isFactionExclusiveDrug(drugId)) return 0;
+    const faction = getFactionForLocation(loc);
+    return faction && faction.sourceDiscounts ? (faction.sourceDiscounts[drugId] || 0) : 0;
+}
+
 function getAccountedDrugsForLocation(loc) {
     const faction = getFactionForLocation(loc);
     if (!faction) return [...DRUG_DATA];
@@ -624,7 +636,7 @@ function getExclusiveDrugPrice(faction, loc) {
     const status = getFactionStatusForLocation(loc);
     if (status === FACTION_STATUS.HOSTILE) return null;
     if (status === FACTION_STATUS.FRIENDLY) {
-        return Math.floor(faction.exclusiveDrug.price * (1 - FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT));
+        return Math.floor(faction.exclusiveDrug.price * (1 - getFriendlyDiscount(faction.exclusiveDrug.id)));
     }
     return faction.exclusiveDrug.price;
 }
@@ -638,10 +650,9 @@ function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
         if (price === null) return null;
     } else {
         price = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
-            ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
+            ? Math.floor(basePrice * (1 - getFriendlyDiscount(drugId)))
             : basePrice;
-        const localFaction = getFactionForLocation(loc);
-        const sourceDiscount = localFaction && localFaction.sourceDiscounts ? (localFaction.sourceDiscounts[drugId] || 0) : 0;
+        const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
         if (sourceDiscount > 0) price = Math.floor(price * (1 - sourceDiscount));
     }
     const buyMult = mods.buyMult;
@@ -664,17 +675,21 @@ function getLocalBaseSellPrice(price, loc) {
     return isDangerBonusAvailable(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
 }
 
-function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers()) {
+function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId = null) {
     let sellPrice = baseSellPrice;
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
-        sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
+        // Friendly local sales pay the same discounted price as friendly local buys.
+        // The same-city resale loop is gone. Sell outside the state for full price.
+        sellPrice = Math.floor(sellPrice * (1 - getFriendlyDiscount(drugId)));
+        const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
+        if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     }
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
 
-function getSellPrice(price, loc, mods = getHighModifiers()) {
-    return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods);
+function getSellPrice(price, loc, mods = getHighModifiers(), drugId = null) {
+    return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods, drugId);
 }
 
 const EVENTS = [
@@ -1671,7 +1686,7 @@ function getLiveBasePrice(drugId, loc) {
 
 function getKnownSellPrice(loc, drugId) {
     if (!getAccountedDrugsForLocation(loc).some(drug => drug.id === drugId)) return null;
-    if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc);
+    if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc, getHighModifiers(), drugId);
     const entry = state.priceNotebook[loc];
     if (!entry) return null;
     const seenSell = entry.sellPricesBase ? entry.sellPrices?.[drugId] : null;
@@ -1685,7 +1700,7 @@ function getKnownSellPrice(loc, drugId) {
         }
     }
     if (baseSellPrice === null) return null;
-    return applySellBonuses(baseSellPrice, loc);
+    return applySellBonuses(baseSellPrice, loc, getHighModifiers(), drugId);
 }
 
 function getOwnedDrugDeals() {
@@ -2161,7 +2176,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     const basePrice = state.prices[drug.id] ?? 0;
     const isBuy = state.tradeMode === 'BUY';
     const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
-    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location);
+    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const owned = state.inventory[drug.id] ?? 0;
     const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
 
@@ -2254,7 +2269,7 @@ function getHighNumberRows(drug) {
 
     if (changed('sellMult')) {
         const basePrice = state.prices[drug.id] ?? 0;
-        rows.push(['Sale price here', `${formatMoney(getSellPrice(basePrice, state.location, now))} → ${formatMoney(getSellPrice(basePrice, state.location, high))}`]);
+        rows.push(['Sale price here', `${formatMoney(getSellPrice(basePrice, state.location, now, drug.id))} → ${formatMoney(getSellPrice(basePrice, state.location, high, drug.id))}`]);
     }
     if (changed('buyMult')) {
         const basePrice = state.prices[drug.id] ?? 0;
@@ -2402,7 +2417,7 @@ function executeTrade() {
         return;
     }
     const isSale = state.tradeMode === 'SELL';
-    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
+    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const total = qty * price;
 
     if (state.tradeMode === 'BUY') {
@@ -3083,7 +3098,7 @@ function renderFactionState() {
         const statusRules = status === FACTION_STATUS.HOSTILE
             ? ['They attack you on arrival.', 'Faction fights are 2x tougher than police fights.', 'Exclusive drug sales are locked.']
             : status === FACTION_STATUS.FRIENDLY
-                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less.', 'Sales pay 2.5x the normal price.', 'Exclusive drug is 25% off.']
+                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
         effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
             const item = document.createElement('li');
