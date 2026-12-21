@@ -600,32 +600,39 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   expect(s.cash).toBe(22800);
   expect(s.inventory.cocaine).toBe(2);
 
-  // Buying cocaine starts the cocaine high (+20% sale prices for 3 days).
-  // ATLANTA is dangerous: the first sale adds +15%, then the source discount and high apply.
-  // floor(floor(17000 * 1.15) * 0.8 * 1.2) = $18,768.
+  // Buying cocaine starts the cocaine high (+20% sale prices in other cities for 3 days).
+  // ATLANTA started the high, so local sales pay the $13,600 buy price. The high
+  // bonus and the danger bonus do not apply here, so there is no same-city profit.
   await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$18,768');
+  await expect(page.locator('#modal-price')).toHaveText('$13,600');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Sale-price high active here: local sales pay the city buy price.');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(41568);
+  expect(s.cash).toBe(36400);
 
-  // The next same-city sale pays the 20% lower local price with only the high added:
-  // floor(17000 * 0.8 * 1.2) = $16,320. Without the high it pays the $13,600 buy price.
   await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$16,320');
+  await expect(page.locator('#modal-price')).toHaveText('$13,600');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(57888);
+  expect(s.cash).toBe(50000);
   expect(s.inventory.cocaine).toBe(0);
   await closeMarket(page);
 
-  // Neutral and hostile Georgia match local buy and sell when no high is active.
-  // Other states keep full price and only add their danger bonus.
+  // The high pays outside ATLANTA. Neutral and hostile Georgia match local buy
+  // and sell when no high is active. Other states keep full price and only add
+  // their danger bonus.
   expect(await page.evaluate(() => {
+    const highMods = getHighModifiers();
+    const highPrices = {
+      highCity: state.high && state.high.city,
+      atlantaLocal: getSellPrice(state.prices.cocaine, 'ATLANTA', highMods, 'cocaine'),
+      ftLauderdale: getSellPrice(state.locationPrices['FT. LAUDERDALE'].cocaine, 'FT. LAUDERDALE', highMods, 'cocaine'),
+      miami: getSellPrice(state.locationPrices.MIAMI.cocaine, 'MIAMI', highMods, 'cocaine'),
+    };
     const mods = { buyMult: 1, sellMult: 1 };
     const buy = (loc, drugId) => getBuyPrice(state.locationPrices[loc][drugId], drugId, loc, mods);
     const sell = (loc, drugId) => getSellPrice(state.locationPrices[loc][drugId], loc, mods, drugId);
@@ -643,8 +650,14 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
       savannahBuy: buy('SAVANNAH', 'cocaine'),
       savannahSell: sell('SAVANNAH', 'cocaine'),
     };
-    return { neutral, hostile };
+    return { highPrices, neutral, hostile };
   })).toEqual({
+    highPrices: {
+      highCity: 'ATLANTA',
+      atlantaLocal: 13600,
+      ftLauderdale: 25200,
+      miami: 27600,
+    },
     neutral: {
       atlantaBuy: 13600,
       atlantaSellAfterDanger: 13600,

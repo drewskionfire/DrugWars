@@ -196,6 +196,7 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
     price: state.prices.cocaine,
     high: state.high && state.high.drugId,
     remaining: state.high && state.high.remaining,
+    highCity: state.high && state.high.city,
     seenSell: state.priceNotebook.MIAMI.sellPrices.cocaine,
     seenBase: state.priceNotebook.MIAMI.sellPricesBase,
     liveSell: getSellPrice(state.prices.cocaine, 'MIAMI'),
@@ -203,21 +204,29 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
     price: 21960,
     high: 'cocaine',
     remaining: 3,
+    highCity: 'MIAMI',
     seenSell: 25253,
     seenBase: true,
-    liveSell: 30303,
+    liveSell: 21960,
   });
 
-  // While the high is active, the +20% sale bonus applies to the known cities.
+  // The high started in MIAMI, so local sales pay the buy price: no same-city loop.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
-  await expect(deal).toContainText('Best sell: MIAMI $30,303/unit');
-  await expect(deal).toContainText('PROFIT +$8,343/UNIT');
+  await expect(deal).toContainText('Best sell: MIAMI $21,960/unit');
+  await expect(deal).toContainText('BREAK EVEN $0/UNIT');
   await closeCompare(page);
 
-  // Three travel days end the cocaine high. The old +20% bonus must be gone.
+  // In another city the high still adds +20%. FT. LAUDERDALE cocaine is $21,000: sell $25,200.
   await travelTo(page, 'FT. LAUDERDALE', 0.5);
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await openCompare(page);
+  deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
+  await expect(deal).toContainText('Best sell: FT. LAUDERDALE $25,200/unit');
+  await expect(deal).toContainText('PROFIT +$3,240/UNIT');
+  await closeCompare(page);
+
+  // Two more travel days end the cocaine high. The old +20% bonus must be gone.
   await travelTo(page, 'KEY LARGO', 0.5);
   await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
   await travelTo(page, 'PALM BAY', 0.5);

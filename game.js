@@ -214,7 +214,7 @@ const state = {
 // Each drug high lasts a number of days (one day per travel) and has one bonus
 // and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
+    { id: 'cocaine', name: 'COCAINE', icon: '❄️', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
     { id: 'heroin', name: 'HEROIN', icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
     { id: 'acid', name: 'ACID (LSD)', icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
     { id: 'weed', name: 'WEED', icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
@@ -465,7 +465,9 @@ function startDrugHigh(drug) {
     const active = getActiveHigh();
     const isRepeat = active && active.drug.id === drug.id;
     const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
-    state.high = { drugId: drug.id, remaining: drug.high.days, dose };
+    // The starting city keeps the high's sale bonus out, so buying and selling
+    // in the same city never makes a resale loop.
+    state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
 
@@ -691,7 +693,18 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
 
+// A sale-price high pays in other cities only. In the city where the high
+// started, sales pay the local buy price, so the high cannot make a same-city
+// resale loop.
+function isHighPriceLockedAtLocation(loc, mods = getHighModifiers()) {
+    return mods.sellMult > 1 && Boolean(state.high) && state.high.city === loc;
+}
+
 function getSellPrice(price, loc, mods = getHighModifiers(), drugId = null) {
+    if (isHighPriceLockedAtLocation(loc, mods)) {
+        const localBuyPrice = getBuyPrice(price, drugId, loc, mods);
+        if (localBuyPrice !== null) return localBuyPrice;
+    }
     return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods, drugId);
 }
 
@@ -1310,7 +1323,14 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.high.remaining) || data.high.remaining < 1 || data.high.remaining > highDrug.high.days) return null;
         const dose = data.version < 3 ? 1 : data.high.dose;
         if (!Number.isInteger(dose) || dose < 1 || dose > HIGH_MAX_DOSE) return null;
-        high = { drugId: highDrug.id, remaining: data.high.remaining, dose };
+        // Older saves have no high city. Use the saved city so old highs cannot
+        // make a same-city resale loop.
+        let city = data.location;
+        if (data.high.city !== undefined && data.high.city !== null) {
+            if (!LOCATION_NAMES.includes(data.high.city)) return null;
+            city = data.high.city;
+        }
+        high = { drugId: highDrug.id, remaining: data.high.remaining, dose, city };
     }
     let comeDown = 0;
     if (data.version >= 3) {
@@ -1703,7 +1723,12 @@ function getKnownSellPrice(loc, drugId) {
         }
     }
     if (baseSellPrice === null) return null;
-    return applySellBonuses(baseSellPrice, loc, getHighModifiers(), drugId);
+    const mods = getHighModifiers();
+    if (isHighPriceLockedAtLocation(loc, mods)) {
+        const localBuyPrice = getBuyPrice(getLiveBasePrice(drugId, loc), drugId, loc, mods);
+        if (localBuyPrice !== null) return localBuyPrice;
+    }
+    return applySellBonuses(baseSellPrice, loc, mods, drugId);
 }
 
 function getOwnedDrugDeals() {
@@ -2210,7 +2235,11 @@ function updateTradeModalUI(preserveQtyInput = false) {
     }
     const dangerLine = document.getElementById('modal-danger-line');
     if (dangerLine) {
-        if (!isDangerousLocation(state.location)) {
+        if (isHighPriceLockedAtLocation(state.location, getHighModifiers())) {
+            dangerLine.classList.remove('hidden');
+            dangerLine.className = 'text-[10px] text-slate-300';
+            dangerLine.textContent = 'Sale-price high active here: local sales pay the city buy price.';
+        } else if (!isDangerousLocation(state.location)) {
             dangerLine.classList.add('hidden');
         } else {
             dangerLine.classList.remove('hidden');
@@ -2271,8 +2300,7 @@ function getHighNumberRows(drug) {
     const rows = [];
 
     if (changed('sellMult')) {
-        const basePrice = state.prices[drug.id] ?? 0;
-        rows.push(['Sale price here', `${formatMoney(getSellPrice(basePrice, state.location, now, drug.id))} → ${formatMoney(getSellPrice(basePrice, state.location, high, drug.id))}`]);
+        rows.push(['Sale prices in other cities', `×${now.sellMult} → ×${high.sellMult}`]);
     }
     if (changed('buyMult')) {
         const basePrice = state.prices[drug.id] ?? 0;

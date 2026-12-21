@@ -137,7 +137,7 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   await buyDrug(page, 'WEED', 1);
 
   let s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
   await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatar-stoned-128.png');
   await expect(page.locator('#high-status-row')).toBeVisible();
@@ -167,7 +167,7 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
 
   await travelWithoutRaid(page, 'FT. LAUDERDALE');
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 1, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 1, dose: 1, city: 'MIAMI' });
   await expect(page.locator('#stat-high-days')).toHaveText('1 DAY LEFT');
   await expect(page.locator('#high-chip-days')).toHaveText('1 DAY LEFT');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
@@ -224,13 +224,13 @@ test('trade sheet shows the high duration, bonus, and downside before you buy', 
   await expect(page.locator('#modal-high-title')).toHaveText('HIGH — 3 DAYS (STARTS WHEN YOU BUY)');
   await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 1–3 • ENDS ON DAY 4');
   await expect(page.locator('#modal-high-tolerance')).toBeHidden();
-  await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +20% sale prices');
+  await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +20% sale prices in other cities');
   await expect(page.locator('#modal-high-downside')).toHaveText('Downside: -6 health each day');
-  // MIAMI sale price: floor(20000 * 1.15) = 23000; cocaine high adds 20%: 27600.
+  // The cocaine high pays in other cities, not in the city where the high starts.
   const cocaineRows = page.locator('#modal-high-numbers p');
   await expect(cocaineRows).toHaveCount(2);
-  await expect(cocaineRows.nth(0)).toContainText('Sale price here');
-  await expect(cocaineRows.nth(0)).toContainText('$23,000 → $27,600');
+  await expect(cocaineRows.nth(0)).toContainText('Sale prices in other cities');
+  await expect(cocaineRows.nth(0)).toContainText('×1 → ×1.2');
   await expect(cocaineRows.nth(1)).toContainText('Health each day');
   await expect(cocaineRows.nth(1)).toContainText('0 → -6');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
@@ -264,14 +264,11 @@ test('trade sheet high numbers show the day range and update while an active hig
   await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 2–4 • ENDS ON DAY 5');
   await expect(page.locator('#modal-high-tolerance')).toBeHidden();
-  // WEED has no sale bonus. FT. LAUDERDALE is safe: price, then +20% from the cocaine high.
-  const saleExpected = await page.evaluate(() => {
-    const price = state.prices.cocaine;
-    return `${formatMoney(price)} → ${formatMoney(Math.floor(price * 1.2))}`;
-  });
+  // WEED has no sale bonus. The cocaine high adds 20% to sale prices in other cities.
   const cocaineRows = page.locator('#modal-high-numbers p');
   await expect(cocaineRows).toHaveCount(2);
-  await expect(cocaineRows.nth(0)).toContainText(saleExpected);
+  await expect(cocaineRows.nth(0)).toContainText('Sale prices in other cities');
+  await expect(cocaineRows.nth(0)).toContainText('×1 → ×1.2');
   await expect(cocaineRows.nth(1)).toContainText('0 → -6');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
 
@@ -399,34 +396,47 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   expect(row.text).toContain('2 DAYS LEFT');
 });
 
-test('cocaine high raises sale prices 20% and costs 6 health each day', async ({ page }) => {
+test('cocaine high raises sale prices 20% in other cities and costs 6 health each day', async ({ page }) => {
   await page.evaluate(() => { state.cash = 60000; updateUI(); });
-  await buyDrug(page, 'COCAINE', 1);
+  await buyDrug(page, 'COCAINE', 2);
   let s = await readState(page);
-  expect(s.cash).toBe(40000);
-  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1 });
+  expect(s.cash).toBe(20000);
+  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1, city: 'MIAMI' });
 
-  // MIAMI danger sale: floor(20000 * 1.15) = 23000. Cocaine high adds 20%: 27600.
+  // MIAMI started the high, so a same-city sale pays the local buy price, not the high bonus.
   await openMarket(page);
   const card = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
   await card.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$27,600');
+  await expect(page.locator('#modal-price')).toHaveText('$20,000');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   await closeMarket(page);
   s = await readState(page);
-  expect(s.cash).toBe(67600);
+  expect(s.cash).toBe(40000);
 
   await travelWithoutRaid(page, 'FT. LAUDERDALE');
   s = await readState(page);
   expect(s.health).toBe(94);
-  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 2, dose: 1, city: 'MIAMI' });
+
+  // The high still lifts sale prices in other cities. FT. LAUDERDALE is safe:
+  // floor(21000 * 1.098) = 23058, then +20% = 27669.
+  await openMarket(page);
+  const ftlCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
+  await ftlCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$27,669');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  s = await readState(page);
+  expect(s.cash).toBe(67669);
 
   await travelWithoutRaid(page, 'KEY LARGO');
   s = await readState(page);
   expect(s.health).toBe(88);
-  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 1, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 1, dose: 1, city: 'MIAMI' });
 
   await travelWithoutRaid(page, 'PALM BAY');
   s = await readState(page);
@@ -443,7 +453,7 @@ test('acid high cuts buy prices 20% and lowers fight odds 15%', async ({ page })
   await buyDrug(page, 'ACID (LSD)', 1);
   let s = await readState(page);
   expect(s.cash).toBe(58000);
-  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 1, city: 'MIAMI' });
 
   // Middle acid price is $2,000. The acid high cuts the next buy to $1,600.
   await openMarket(page);
@@ -458,7 +468,7 @@ test('acid high cuts buy prices 20% and lowers fight odds 15%', async ({ page })
   expect(s.cash).toBe(56400);
 
   // The second acid buy is a repeat dose, so tolerance cuts its effect to 50%.
-  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 2 });
+  expect(s.high).toEqual({ drugId: 'acid', remaining: 3, dose: 2, city: 'MIAMI' });
   const odds = await page.evaluate(() => ({
     police: getPoliceFightOdds(),
     faction: getFactionFightOdds(),
@@ -494,7 +504,7 @@ test('ludes high lowers fines 20% and escape chance 15%', async ({ page }) => {
   await buyDrug(page, 'LUDES', 1);
   let s = await readState(page);
   expect(s.cash).toBe(19965);
-  expect(s.high).toEqual({ drugId: 'ludes', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'ludes', remaining: 2, dose: 1, city: 'MIAMI' });
 
   const odds = await page.evaluate(() => ({
     fine: getFineMultiplier(),
@@ -522,7 +532,7 @@ test('speed high raises escape chance 15% and costs 4 health each day', async ({
   await buyDrug(page, 'SPEED', 1);
   let s = await readState(page);
   expect(s.cash).toBe(19840);
-  expect(s.high).toEqual({ drugId: 'speed', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'speed', remaining: 2, dose: 1, city: 'MIAMI' });
 
   const odds = await page.evaluate(() => ({
     safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
@@ -539,7 +549,7 @@ test('speed high raises escape chance 15% and costs 4 health each day', async ({
   await expect(page.locator('#police-modal')).toBeHidden();
   s = await readState(page);
   expect(s.health).toBe(96);
-  expect(s.high).toEqual({ drugId: 'speed', remaining: 1, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'speed', remaining: 1, dose: 1, city: 'MIAMI' });
 
   await travelWithoutRaid(page, 'KEY LARGO');
   s = await readState(page);
@@ -552,7 +562,7 @@ test('heroin high lowers fines 30% and costs 5 health each day over 4 days', asy
   await buyDrug(page, 'HEROIN', 1);
   let s = await readState(page);
   expect(s.cash).toBe(11000);
-  expect(s.high).toEqual({ drugId: 'heroin', remaining: 4, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'heroin', remaining: 4, dose: 1, city: 'MIAMI' });
   expect(await page.evaluate(() => getFineMultiplier())).toBeCloseTo(0.7, 5);
 
   const stops = [
@@ -592,7 +602,7 @@ test('peyote high adds 25% respect from sales and raises police raid chance 5%',
   // Buying peyote last sets the peyote high, then the weed is sold while high.
   await buyDrug(page, 'PEYOTE', 1);
   let s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1, city: 'MIAMI' });
 
   await openMarket(page);
   await tradeInMarket(page, 'WEED', 'SELL', 50);
@@ -614,7 +624,7 @@ test('pure flake high raises fight odds 25%, adds raid chance 10%, and raises fi
   await buyDrug(page, 'PURE FLAKE', 1);
   let s = await readState(page);
   expect(s.cash).toBe(18000);
-  expect(s.high).toEqual({ drugId: 'flake', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'flake', remaining: 3, dose: 1, city: 'MIAMI' });
 
   const odds = await page.evaluate(() => ({
     fight: getPoliceFightOdds(),
@@ -663,20 +673,20 @@ test('a new drug replaces the old high, the high survives a reload, and Play Aga
   await buyDrug(page, 'WEED', 1);
   await buyDrug(page, 'PEYOTE', 1);
   let s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1, city: 'MIAMI' });
 
   await travelWithoutRaid(page, 'FT. LAUDERDALE');
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1, city: 'MIAMI' });
 
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
   expect(saved.version).toBe(3);
-  expect(saved.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1 });
+  expect(saved.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1, city: 'MIAMI' });
 
   await page.reload();
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'peyote', remaining: 2, dose: 1, city: 'MIAMI' });
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
   await expect(page.locator('#stat-high-drug')).toHaveText('PEYOTE');
   await expect(page.locator('#stat-high-days')).toHaveText('2 DAYS LEFT');
@@ -697,14 +707,14 @@ test('repeat doses of the same drug have tolerance, and a different drug resets 
   await page.evaluate(() => { state.cash = 60000; updateUI(); });
   await buyDrug(page, 'WEED', 1);
   let s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.30, 5);
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.45, 5);
 
   // Second dose: half effect. Fight 15% + 7.5% = 22.5%; raid 40% + 2.5% = 42.5%.
   await buyDrug(page, 'WEED', 1);
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 2 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 2, city: 'MIAMI' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.225, 5);
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.425, 5);
   await expect(page.locator('#stat-high-effects')).toHaveText('Tolerance: 50% effect. Bonus: +15% fight odds. Downside: +5% police raid chance.');
@@ -713,7 +723,7 @@ test('repeat doses of the same drug have tolerance, and a different drug resets 
   await buyDrug(page, 'WEED', 1);
   await buyDrug(page, 'WEED', 1);
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 3 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 3, city: 'MIAMI' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.1875, 5);
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.4125, 5);
   await expect(page.locator('#stat-high-effects')).toHaveText('Tolerance: 25% effect. Bonus: +15% fight odds. Downside: +5% police raid chance.');
@@ -721,7 +731,7 @@ test('repeat doses of the same drug have tolerance, and a different drug resets 
   // A different drug starts again at dose 1 with full effect. Peyote: raid +5% => 45%.
   await buyDrug(page, 'PEYOTE', 1);
   s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'peyote', remaining: 3, dose: 1, city: 'MIAMI' });
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.45, 5);
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.15, 5);
 });
@@ -786,7 +796,7 @@ test('a high ending starts a one-day come-down that lowers fight and run odds, a
   await buyDrug(page, 'COCAINE', 1);
   s = await readState(page);
   expect(s.comeDown).toBe(0);
-  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1, city: 'JACKSONVILLE' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.15, 5);
   await expect(page.locator('#come-down-row')).toBeHidden();
 });
@@ -848,7 +858,7 @@ test('a version 2 save loads with a full first-dose high and no come-down', asyn
   await page.reload();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   const s = await readState(page);
-  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1 });
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
   expect(s.comeDown).toBe(0);
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.30, 5);
 });
