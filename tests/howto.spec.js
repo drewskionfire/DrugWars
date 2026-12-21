@@ -57,6 +57,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('local sales pay the same low price as local buys');
   await expect(modal).toContainText('Sell goods in other states for full price.');
   await expect(modal).toContainText('At -30 rep they become Hostile');
+  await expect(modal).toContainText('Sale-price highs pay in other cities, not in the city where the high started.');
+  await expect(modal).toContainText('Local sales never pay more than the local buy price while that high lasts.');
 
   // A reload before Start Playing does not save the run, so the panel returns.
   await page.reload();
