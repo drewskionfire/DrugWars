@@ -357,6 +357,7 @@
                             <h3 id="modal-title" class="text-base font-bold text-slate-100 uppercase tracking-wide">BUY COCAINE</h3>
                             <p id="modal-subtitle" class="text-[11px] text-slate-400">Market Price: <span id="modal-price" class="text-emerald-400 font-bold">$16,200</span></p>
                             <p id="modal-start-line" class="text-[10px] text-slate-400">Start price here: <span id="modal-start-price" class="text-slate-200 font-bold">$20,000</span> <span id="modal-swing-note" class="text-slate-500">• ±10% daily swing</span></p>
+                            <p id="modal-danger-line" class="hidden text-[10px]"></p>
                         </div>
                     </div>
                     <button onclick="closeTradeModal()" aria-label="Close Trade Sheet" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -997,7 +998,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±30% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Danger Bonus</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Dangerous cities pay 15% more on your first sale there each day. Later sales that day pay the normal city price. Police raid more often in dangerous cities.</p>
                     </section>
 
                     <section id="howto-run-mode-section" class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

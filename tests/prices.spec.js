@@ -83,7 +83,7 @@ test('day 1 prices sit at each city starting price, and the trade sheet shows th
   await page.evaluate(() => { state.respect = 600; updateUI(); });
   await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-start-price')).toHaveText('$550');
-  await expect(page.locator('#modal-swing-note')).toHaveText('• ±30% daily swing');
+  await expect(page.locator('#modal-swing-note')).toHaveText('• ±20% daily swing');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
   await expect(page.locator('#street-market-modal')).toBeHidden();
@@ -109,11 +109,11 @@ test('the price swing grows with respect rank', async ({ page }) => {
   // WEED starts at $550. At roll 0 the low is 550 * (1 - swing); at roll 0.999 the high is 550 * (1 + 0.998 * swing).
   expect(rows).toEqual([
     { name: 'NOBODY', swing: 10, low: 495, high: 605 },
-    { name: 'SMALL TIME', swing: 14, low: 473, high: 627 },
-    { name: 'HUSTLER', swing: 18, low: 451, high: 649 },
-    { name: 'CONNECT', swing: 22, low: 429, high: 671 },
-    { name: 'HEAVY HITTER', swing: 26, low: 407, high: 693 },
-    { name: 'KINGPIN', swing: 30, low: 385, high: 715 },
+    { name: 'SMALL TIME', swing: 12, low: 484, high: 616 },
+    { name: 'HUSTLER', swing: 14, low: 473, high: 627 },
+    { name: 'CONNECT', swing: 16, low: 462, high: 638 },
+    { name: 'HEAVY HITTER', swing: 18, low: 451, high: 649 },
+    { name: 'KINGPIN', swing: 20, low: 440, high: 660 },
   ]);
 });
 
@@ -207,4 +207,67 @@ test('the start of a run always has an affordable first sale that can earn $50',
   expect(report.failures).toEqual([]);
   // Default day 1 market: the cheapest way to reach $50 profit is 10 LUDES at $35, sold at $40.
   expect(report.sample).toEqual({ drug: 'ludes', qty: 10, buy: 35, sell: 40, profit: 50, cost: 350 });
+});
+
+test('the danger bonus pays on the first sale in a dangerous city each day only', async ({ page }) => {
+  // Day 1 MIAMI at roll 0.5: WEED costs $550 and sells for $632 with the danger bonus.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
+  await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-danger-line')).toHaveText('Danger bonus: +15% on your first sale here today.');
+  await page.locator('#trade-qty').fill('2');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+
+  // First sale: 1 WEED at $632. The danger bonus is now used for the day.
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$632');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({ cash: state.cash, used: state.dangerSaleUsed }))).toEqual({ cash: 1532, used: true });
+
+  // Second sale in the same city and day: the sale pays the city base price of $550.
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$550');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Danger bonus used here today. Sales pay the normal city price.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+
+  // The same-day resale loop is gone: buy 59 LUDES at $35 and sell them at $35.
+  const ludesCard = page.locator('#market-list > div').filter({ hasText: 'LUDES' });
+  await ludesCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$35');
+  await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({ cash: state.cash, ludes: state.inventory.ludes }))).toEqual({ cash: 17, ludes: 59 });
+  await ludesCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$35');
+  await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({ cash: state.cash, ludes: state.inventory.ludes }))).toEqual({ cash: 2082, ludes: 0 });
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+
+  // A reload keeps the bonus used for the day.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => ({
+    used: state.dangerSaleUsed,
+    sell: getSellPrice(state.prices.weed, 'MIAMI'),
+    saved: JSON.parse(localStorage.getItem('drugWarsSave')).dangerSaleUsed,
+  }))).toEqual({ used: true, sell: 550, saved: true });
+
+  // A new day resets the bonus in the next dangerous city.
+  await page.evaluate(() => { Math.random = () => 0.99; travelTo('WEST PALM BEACH'); });
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  expect(await page.evaluate(() => ({
+    used: state.dangerSaleUsed,
+    sell: getSellPrice(state.prices.ludes, 'WEST PALM BEACH'),
+  }))).toEqual({ used: false, sell: 43 });
 });
