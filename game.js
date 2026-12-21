@@ -465,8 +465,9 @@ function startDrugHigh(drug) {
     const active = getActiveHigh();
     const isRepeat = active && active.drug.id === drug.id;
     const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
-    // The starting city keeps the high's sale bonus out, so buying and selling
-    // in the same city never makes a resale loop.
+    // The starting city keeps the high's sale bonus out. Every purchase starts
+    // or restarts the high here, so buying and selling in the same city never
+    // makes a resale loop.
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
@@ -695,8 +696,11 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
 
 // A sale-price high pays in other cities only. In the city where the high
 // started, sales pay the local buy price, so the high cannot make a same-city
-// resale loop.
+// resale loop. A buy-price high cuts buy prices in every city, so local sales
+// pay the local buy price there too. The danger bonus does not apply to a
+// locked local sale.
 function isHighPriceLockedAtLocation(loc, mods = getHighModifiers()) {
+    if (mods.buyMult < 1) return true;
     return mods.sellMult > 1 && Boolean(state.high) && state.high.city === loc;
 }
 
@@ -2235,10 +2239,13 @@ function updateTradeModalUI(preserveQtyInput = false) {
     }
     const dangerLine = document.getElementById('modal-danger-line');
     if (dangerLine) {
-        if (isHighPriceLockedAtLocation(state.location, getHighModifiers())) {
+        const highMods = getHighModifiers();
+        if (isHighPriceLockedAtLocation(state.location, highMods)) {
             dangerLine.classList.remove('hidden');
             dangerLine.className = 'text-[10px] text-slate-300';
-            dangerLine.textContent = 'Sale-price high active here: local sales pay the city buy price.';
+            dangerLine.textContent = highMods.buyMult < 1
+                ? 'Buy-price high active: local sales pay the city buy price.'
+                : 'Sale-price high active here: local sales pay the city buy price.';
         } else if (!isDangerousLocation(state.location)) {
             dangerLine.classList.add('hidden');
         } else {

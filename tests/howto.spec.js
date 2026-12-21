@@ -58,7 +58,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Sell goods in other states for full price.');
   await expect(modal).toContainText('At -30 rep they become Hostile');
   await expect(modal).toContainText('Sale-price highs pay in other cities, not in the city where the high started.');
-  await expect(modal).toContainText('Local sales never pay more than the local buy price while that high lasts.');
+  await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
+  await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');
 
   // A reload before Start Playing does not save the run, so the panel returns.
   await page.reload();
