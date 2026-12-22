@@ -8,6 +8,8 @@ const START_COAT_CAPACITY = 100;
 const MAX_COAT_CAPACITY = 150;
 const COAT_UPGRADE_COST = 3000;
 const COAT_UPGRADE_AMOUNT = 50;
+const SCENT_SPRAY_COST = 100;
+const SCENT_SPRAY_UNITS_PER_KG = 1000;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
@@ -173,6 +175,8 @@ const MODAL_IDS = [
     'faction-modal',
     'faction-attack-modal',
     'trap-house-modal',
+    'transit-modal',
+    'buyback-modal',
     'gameover-modal',
     'restart-confirm-modal'
 ];
@@ -208,7 +212,11 @@ const state = {
     activeTradeDrug: null,
     tradeMode: 'BUY',
     tradeQty: 0,
-    maxTrade: 0
+    maxTrade: 0,
+    scentSpray: 0,
+    pendingTravelDestination: null,
+    transitScentApplied: false,
+    seizedInventory: null
 };
 
 // Each drug high lasts a number of days (one day per travel) and has one bonus
@@ -853,6 +861,7 @@ function getSaveSnapshot() {
         comeDown: state.comeDown,
         dangerSaleUsed: state.dangerSaleUsed === true,
         respect: state.respect,
+        scentSpray: state.scentSpray,
         costBasis: { ...state.costBasis },
         guide: state.guide ? { ...state.guide } : null,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
@@ -1474,6 +1483,7 @@ function resumeSavedGame() {
     state.priceNotebook = saved.priceNotebook;
     state.reputation = saved.reputation;
     state.respect = saved.respect;
+    state.scentSpray = Number.isFinite(saved.scentSpray) ? saved.scentSpray : 0;
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
@@ -1485,6 +1495,9 @@ function resumeSavedGame() {
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
     state.maxTrade = 0;
+    state.pendingTravelDestination = null;
+    state.transitScentApplied = false;
+    state.seizedInventory = null;
     currentRunSummary = null;
 
     updateUI();
@@ -1543,6 +1556,10 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
     state.maxTrade = 0;
+    state.scentSpray = 0;
+    state.pendingTravelDestination = null;
+    state.transitScentApplied = false;
+    state.seizedInventory = null;
     currentRunSummary = null;
     selectedRunMode = mode.id === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
 
@@ -2587,7 +2604,36 @@ function closeTravelModal() {
     highlightNav('market');
 }
 
+function getTotalDrugUnits() {
+    return getAllDrugs().reduce((sum, drug) => sum + (state.inventory[drug.id] ?? 0), 0);
+}
+
+function getScentSprayNeeded(units = getTotalDrugUnits()) {
+    if (units <= 0) return 0;
+    return Math.max(1, Math.ceil(units / SCENT_SPRAY_UNITS_PER_KG));
+}
+
+function getLocationStateCode(loc) {
+    const entry = LOCATIONS.find(item => item.name === loc);
+    return entry ? entry.state : null;
+}
+
+function isCrossStateTravel(loc) {
+    return getLocationStateCode(loc) !== null && getLocationStateCode(loc) !== getLocationStateCode(state.location);
+}
+
 function travelTo(loc) {
+    if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
+
+    if (isCrossStateTravel(loc) && getTotalDrugUnits() > 0) {
+        openTransitModal(loc);
+        return;
+    }
+
+    performTravel(loc);
+}
+
+function performTravel(loc) {
     if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
     state.location = loc;
@@ -2618,6 +2664,184 @@ function travelTo(loc) {
         triggerPoliceRaid();
         return;
     }
+    saveGame();
+}
+
+function openTransitModal(dest) {
+    state.pendingTravelDestination = dest;
+    state.transitScentApplied = false;
+    hideAllPopups();
+    const needed = getScentSprayNeeded();
+    const summary = document.getElementById('transit-inventory-summary');
+    if (summary) {
+        summary.textContent = `Carrying ${getTotalDrugUnits()} units. Scent spray needed: ${needed} unit(s). You have ${state.scentSpray}.`;
+    }
+    const scentStatus = document.getElementById('transit-scent-status');
+    if (scentStatus) scentStatus.textContent = state.transitScentApplied ? 'Scent spray applied.' : 'No scent spray applied.';
+    const scentBtn = document.getElementById('transit-scent-btn');
+    if (scentBtn) {
+        scentBtn.disabled = state.scentSpray < needed;
+        scentBtn.textContent = state.transitScentApplied ? 'SCENT SPRAY APPLIED' : 'USE SCENT SPRAY';
+    }
+    const container = document.getElementById('transit-shipping-options');
+    if (container) {
+        container.replaceChildren();
+        const large = getAllDrugs().some(drug => (state.inventory[drug.id] ?? 0) >= 10000);
+        const options = large
+            ? [
+                { key: 'boat', label: 'SHIP BY BOAT', desc: 'Cheap, less reliable' },
+                { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Guaranteed 100%' }
+            ]
+            : [
+                { key: 'courier', label: 'COURIER', desc: 'Cheap, risky' },
+                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Expensive, guaranteed' }
+            ];
+        options.forEach(option => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn-3d btn-3d-cyan w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase';
+            button.textContent = option.label;
+            button.title = option.desc;
+            button.onclick = () => chooseShipping(option.key);
+            container.appendChild(button);
+        });
+    }
+    document.getElementById('transit-modal').classList.remove('hidden');
+}
+
+function closeTransitModal() {
+    document.getElementById('transit-modal').classList.add('hidden');
+}
+
+function cancelTransit() {
+    state.pendingTravelDestination = null;
+    state.transitScentApplied = false;
+    closeTransitModal();
+    updateUI();
+    saveGame();
+}
+
+function useScentSpray() {
+    if (state.transitScentApplied) return;
+    const needed = getScentSprayNeeded();
+    if (state.scentSpray < needed) {
+        showGameMessage('Not enough scent spray.', 'danger');
+        return;
+    }
+    state.scentSpray -= needed;
+    state.transitScentApplied = true;
+    const scentStatus = document.getElementById('transit-scent-status');
+    if (scentStatus) scentStatus.textContent = 'Scent spray applied.';
+    const scentBtn = document.getElementById('transit-scent-btn');
+    if (scentBtn) {
+        scentBtn.disabled = true;
+        scentBtn.textContent = 'SCENT SPRAY APPLIED';
+    }
+    const summary = document.getElementById('transit-inventory-summary');
+    if (summary) {
+        summary.textContent = `Carrying ${getTotalDrugUnits()} units. Scent spray needed: ${needed} unit(s). You have ${state.scentSpray}.`;
+    }
+    playGameSound('buy');
+    updateUI();
+    saveGame();
+}
+
+function chooseShipping(method) {
+    if (!state.pendingTravelDestination) return;
+    const dest = state.pendingTravelDestination;
+    const cheap = method === 'courier' || method === 'boat';
+    let success = true;
+    if (cheap) {
+        if (state.transitScentApplied) {
+            success = true;
+        } else if (method === 'courier') {
+            success = gameRandom() < 0.6;
+        } else {
+            success = gameRandom() < 0.75;
+        }
+    }
+    state.pendingTravelDestination = null;
+    state.transitScentApplied = false;
+    closeTransitModal();
+
+    if (success) {
+        showGameMessage('Your shipment arrived safely.', 'success');
+    } else {
+        const police = gameRandom() < 0.5;
+        if (police) {
+            const seized = {};
+            getAllDrugs().forEach(drug => {
+                seized[drug.id] = state.inventory[drug.id] ?? 0;
+                state.inventory[drug.id] = 0;
+                state.costBasis[drug.id] = 0;
+            });
+            state.seizedInventory = seized;
+            showGameMessage('Police seized your shipment in transit!', 'danger');
+        } else {
+            getAllDrugs().forEach(drug => {
+                const owned = state.inventory[drug.id] ?? 0;
+                if (owned > 0) {
+                    const keep = Math.floor(owned * (0.25 + 0.5 * gameRandom()));
+                    const basis = state.costBasis[drug.id] ?? 0;
+                    state.costBasis[drug.id] = owned > 0 ? Math.round((basis * keep) / owned) : 0;
+                    state.inventory[drug.id] = keep;
+                }
+            });
+            showGameMessage('Rivals robbed part of your shipment in transit!', 'danger');
+        }
+    }
+
+    performTravel(dest);
+
+    if (!success && state.seizedInventory && document.getElementById('police-modal').classList.contains('hidden')) {
+        openBuybackModal(state.seizedInventory);
+    }
+    updateUI();
+    saveGame();
+}
+
+function openBuybackModal(seized) {
+    state.seizedInventory = seized;
+    const cost = Object.entries(seized).reduce((sum, [drugId, qty]) => {
+        const price = state.prices && state.prices[drugId] ? state.prices[drugId] : 0;
+        return sum + price * qty;
+    }, 0);
+    const costEl = document.getElementById('buyback-cost');
+    if (costEl) costEl.textContent = formatMoney(cost);
+    document.getElementById('buyback-modal').classList.remove('hidden');
+}
+
+function closeBuybackModal() {
+    document.getElementById('buyback-modal').classList.add('hidden');
+}
+
+function buybackStash() {
+    if (!state.seizedInventory) return;
+    const seized = state.seizedInventory;
+    const cost = Object.entries(seized).reduce((sum, [drugId, qty]) => {
+        const price = state.prices && state.prices[drugId] ? state.prices[drugId] : 0;
+        return sum + price * qty;
+    }, 0);
+    if (state.cash < cost) {
+        showGameMessage('Not enough cash to buy back your stash.', 'danger');
+        return;
+    }
+    state.cash -= cost;
+    Object.entries(seized).forEach(([drugId, qty]) => {
+        state.inventory[drugId] = (state.inventory[drugId] ?? 0) + qty;
+    });
+    state.seizedInventory = null;
+    closeBuybackModal();
+    playGameSound('buy');
+    updateUI();
+    saveGame();
+    showGameMessage('You bought back your seized stash.', 'success');
+}
+
+function declineBuyback() {
+    state.seizedInventory = null;
+    closeBuybackModal();
+    updateUI();
     saveGame();
 }
 
@@ -2969,6 +3193,11 @@ function renderWeaponShopState() {
         coatBtn.textContent = coatMaxed ? 'MAXED' : 'BUY';
         coatBtn.disabled = coatMaxed || state.cash < COAT_UPGRADE_COST;
     }
+
+    const scentBtn = document.getElementById('scent-spray-btn');
+    if (scentBtn) {
+        scentBtn.disabled = state.cash < SCENT_SPRAY_COST;
+    }
 }
 
 function buyWeapon(name) {
@@ -3031,6 +3260,22 @@ function buyCoatUpgrade() {
     playGameSound('buy');
     showGameMessage(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`, 'success');
     closeGunShopModal();
+    updateUI();
+    saveGame();
+}
+
+function buyScentSpray(units = 1) {
+    const amount = Math.max(1, Math.floor(units));
+    const cost = SCENT_SPRAY_COST * amount;
+    if (state.cash < cost) {
+        showGameMessage('Not enough cash!', 'danger');
+        return;
+    }
+    state.cash -= cost;
+    state.scentSpray += amount;
+    playGameSound('buy');
+    showGameMessage(`Purchased ${amount} unit(s) of scent spray.`, 'success');
+    renderWeaponShopState();
     updateUI();
     saveGame();
 }
@@ -4461,3 +4706,4 @@ initSplashMusic();
 initIntroKeyAudio();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
+
