@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.6.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.7.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -132,6 +132,32 @@
                 <div id="guide-progress-bar" class="bg-gradient-to-r from-amber-500 to-accentYellow h-full transition-all duration-300" style="width: 0%"></div>
             </div>
             <ul id="guide-goal-list" class="mt-1.5 space-y-1"></ul>
+        </section>
+
+        <!-- Street Job (one active mid-run job after the first-run guide) -->
+        <section id="street-job" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-cyan-700/50" aria-labelledby="job-title">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                <span class="text-accentCyan flex items-center gap-1 min-w-0">
+                    <svg class="icon w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#i-briefcase"></use></svg>
+                    <span class="truncate">STREET JOB • <span id="job-giver-name">MOE</span></span>
+                </span>
+                <span id="job-deadline" class="shrink-0 text-slate-400">DUE DAY 7</span>
+            </div>
+            <div class="flex items-start justify-between gap-2 mt-1">
+                <div class="min-w-0">
+                    <h3 id="job-title" class="text-xs font-extrabold text-slate-100 uppercase tracking-wide">MOE'S FIRST CALL</h3>
+                    <p id="job-desc" class="text-[10px] text-slate-400 leading-snug mt-0.5">Moe wants $1,500 paid toward your debt.</p>
+                </div>
+                <span id="job-days-left" class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border bg-cyan-500/15 text-cyan-300 border-cyan-500/40">4 DAYS LEFT</span>
+            </div>
+            <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                <div id="job-progress-bar" class="bg-gradient-to-r from-cyan-500 to-accentCyan h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+                <span id="job-progress-text" class="text-[10px] font-bold text-slate-300">$0 / $1,500</span>
+                <span id="job-reward" class="text-[9px] font-bold text-emerald-400 uppercase text-right">REWARD $400 + 8 RESP</span>
+            </div>
+            <button id="job-action-btn" type="button" class="btn-3d w-full mt-2 py-2 rounded-lg text-[10px] font-black tracking-wider uppercase btn-3d-cyan text-slate-950">PAY MOE</button>
         </section>
 
         <!-- Game Top Stats Panel -->
@@ -1089,6 +1115,11 @@
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
                         <p id="howto-mode-desc" class="text-[11px] text-slate-300 mt-1.5 leading-snug">The standard 30-day run. Start with $2,000 cash and $5,500 debt.</p>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Daily gives everyone the same setup each day and one scored run. Free Play unlocks after you finish day 30.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Street Jobs</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">From day 4 you get one short job at a time with a deadline. Pay jobs count payments you make to Moe. Delivery jobs pay when you bring the listed goods to the listed city and tap DELIVER. Rewards pay cash and respect. Miss a deadline and you lose the reward; a new job replaces it. Jobs do not use random rolls, so Daily runs stay fair.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

@@ -1124,15 +1124,18 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await expect(page.locator('#shark-cash-display')).toHaveText('$4,315');
   await expect(page.locator('#pay-shark-label')).toHaveText('PAY $4,315');
   await page.locator('#pay-shark-btn').click();
+  // Day 4 starts Moe's first street job. This payment completes it and pays $400.
+  await expect(page.locator('#game-message-text')).toHaveText("Job complete: MOE'S FIRST CALL! +$400 and +8 respect.");
   s = await readState(page);
-  expect(s.cash).toBe(0);
+  expect(s.cash).toBe(400);
   expect(s.debt).toBe(5005);
+  expect(await page.evaluate(() => state.respect)).toBe(8);
   await expect(page.locator('#shark-debt-display')).toHaveText('$5,005');
-  await expect(page.locator('#shark-cash-display')).toHaveText('$0');
-  await expect(page.locator('#pay-shark-label')).toHaveText('NO CASH');
-  await expect(page.locator('#pay-shark-btn')).toBeDisabled();
+  await expect(page.locator('#shark-cash-display')).toHaveText('$400');
+  await expect(page.locator('#pay-shark-label')).toHaveText('PAY $400');
+  await expect(page.locator('#pay-shark-btn')).toBeEnabled();
   expect(await readTopBar(page)).toMatchObject({
-    cash: '$0', debt: '$5,005', bank: '$0', day: 'DAY 4 / 30', location: 'KEY LARGO',
+    cash: '$400', debt: '$5,005', bank: '$0', day: 'DAY 4 / 30', location: 'KEY LARGO',
   });
   await closeShark(page);
   await expectNoModals(page);

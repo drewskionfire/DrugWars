@@ -159,6 +159,19 @@ const FIRST_RUN_GUIDE_DAYS = 3;
 const FIRST_RUN_GUIDE_BUY_GOAL = 2;
 const FIRST_RUN_GUIDE_PROFIT_GOAL = 50;
 const FIRST_RUN_GUIDE_DEBT_GOAL = 500;
+// Street jobs take over after the first-run guide and keep later days focused.
+const JOB_START_DAY = 4;
+const JOB_MIN_PAYMENT = 250;
+const STREET_JOB_POOL = [
+    { id: 'moe-first', type: 'pay', giver: 'MOE', title: "MOE'S FIRST CALL", amount: 1500, days: 4, rewardCash: 400, rewardRespect: 8 },
+    { id: 'club-run', type: 'deliver', giver: "RICO'S CLUB", title: 'CLUB RUN', drugId: 'ludes', quantity: 4, destination: 'FT. LAUDERDALE', days: 4, rewardCash: 550, rewardRespect: 8 },
+    { id: 'speed-drop', type: 'deliver', giver: 'THE TRUCKER', title: 'SPEED DROP', drugId: 'speed', quantity: 4, destination: 'WEST PALM BEACH', days: 4, rewardCash: 1150, rewardRespect: 10 },
+    { id: 'moe-second', type: 'pay', giver: 'MOE', title: "MOE'S SECOND CALL", amount: 2500, days: 5, rewardCash: 700, rewardRespect: 12 },
+    { id: 'garden-run', type: 'deliver', giver: 'THE BOTANIST', title: 'GARDEN RUN', drugId: 'weed', quantity: 3, destination: 'GAINESVILLE', days: 4, rewardCash: 2300, rewardRespect: 10 },
+    { id: 'acid-trip', type: 'deliver', giver: 'THE CHEMIST', title: 'ACID TEST', drugId: 'acid', quantity: 1, destination: 'TALLAHASSEE', days: 5, rewardCash: 2800, rewardRespect: 12 },
+    { id: 'moe-big', type: 'pay', giver: 'MOE', title: "MOE'S BIG CALL", amount: 5000, days: 6, rewardCash: 1400, rewardRespect: 16 },
+    { id: 'desert-drop', type: 'deliver', giver: 'THE COWBOY', title: 'DESERT DROP', drugId: 'peyote', quantity: 3, destination: 'DALLAS', days: 5, rewardCash: 3500, rewardRespect: 15 }
+];
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -167,6 +180,7 @@ let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
 let firstRunGuidePending = false;
+let pendingJobMessage = null;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -214,6 +228,8 @@ const state = {
     comeDown: 0,
     dangerSaleUsed: false,
     guide: null,
+    job: null,
+    jobIndex: 0,
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -554,6 +570,7 @@ function advanceDay() {
     state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
     state.dangerSaleUsed = false;
     advanceHighDay();
+    advanceJobDay();
 }
 
 function formatHighEffects(high) {
@@ -881,6 +898,14 @@ function getSaveSnapshot() {
         scentSpray: state.scentSpray,
         costBasis: { ...state.costBasis },
         guide: state.guide ? { ...state.guide } : null,
+        job: state.job ? {
+            index: state.job.index,
+            progress: state.job.progress,
+            deadlineDay: state.job.deadlineDay,
+            destination: state.job.type === 'deliver' ? state.job.destination : null,
+            amount: state.job.type === 'pay' ? state.job.amount : null
+        } : null,
+        jobIndex: state.jobIndex,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
     };
 }
@@ -1437,6 +1462,41 @@ function parseSavedGame(raw) {
             done: data.guide.done
         };
     }
+    // Older version 3 saves have no job data. They start without a job and
+    // get one on the next new day after day 4.
+    let job = null;
+    let jobIndex = 0;
+    if (data.version >= 3) {
+        if (data.jobIndex !== undefined && data.jobIndex !== null) {
+            if (!Number.isInteger(data.jobIndex) || data.jobIndex < 0) return null;
+            jobIndex = data.jobIndex % STREET_JOB_POOL.length;
+        }
+        if (data.job !== undefined && data.job !== null) {
+            if (typeof data.job !== 'object' || Array.isArray(data.job)) return null;
+            const index = data.job.index;
+            if (!Number.isInteger(index) || index < 0 || index >= STREET_JOB_POOL.length) return null;
+            if (!Number.isInteger(data.job.deadlineDay) || data.job.deadlineDay < 1 || data.job.deadlineDay > maxAllowedDay) return null;
+            if (!Number.isInteger(data.job.progress) || data.job.progress < 0) return null;
+            const template = STREET_JOB_POOL[index];
+            if (template.type === 'pay') {
+                if (!Number.isInteger(data.job.amount) || data.job.amount < 1) return null;
+                if (data.job.progress > data.job.amount) return null;
+                job = buildJob(index, {
+                    deadlineDay: data.job.deadlineDay,
+                    progress: data.job.progress,
+                    amount: data.job.amount
+                });
+            } else {
+                if (data.job.progress !== 0) return null;
+                if (!LOCATION_NAMES.includes(data.job.destination)) return null;
+                job = buildJob(index, {
+                    deadlineDay: data.job.deadlineDay,
+                    progress: 0,
+                    destination: data.job.destination
+                });
+            }
+        }
+    }
     return {
         mode: mode.id,
         dailyDate,
@@ -1463,6 +1523,8 @@ function parseSavedGame(raw) {
         comeDown,
         dangerSaleUsed,
         guide,
+        job,
+        jobIndex,
         currentEvent
     };
 }
@@ -1506,6 +1568,8 @@ function resumeSavedGame() {
     state.comeDown = saved.comeDown;
     state.dangerSaleUsed = saved.dangerSaleUsed;
     state.guide = saved.guide;
+    state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
+    state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
     state.activeTradeDrug = null;
@@ -1516,6 +1580,7 @@ function resumeSavedGame() {
     state.transitScentApplied = false;
     state.seizedInventory = null;
     currentRunSummary = null;
+    pendingJobMessage = null;
 
     updateUI();
     updateTicker(state.mode === DAILY_MODE_ID
@@ -1568,6 +1633,8 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.comeDown = 0;
     state.dangerSaleUsed = false;
     state.guide = guidedFirstRun ? createFirstRunGuide() : null;
+    state.job = null;
+    state.jobIndex = 0;
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -1578,6 +1645,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.transitScentApplied = false;
     state.seizedInventory = null;
     currentRunSummary = null;
+    pendingJobMessage = null;
     selectedRunMode = mode.id === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
 
     generatePrices();
@@ -1750,6 +1818,210 @@ function renderFirstRunGuide() {
         item.append(mark, label, progress);
         return item;
     }));
+}
+
+function getJobDestination(destination, currentLocation) {
+    if (destination !== currentLocation) return destination;
+    const index = LOCATION_NAMES.indexOf(destination);
+    return LOCATION_NAMES[(index + 1) % LOCATION_NAMES.length];
+}
+
+function getJobDeadline(days) {
+    let deadline = state.day + days - 1;
+    if (hasDayLimit()) deadline = Math.min(deadline, state.maxDays);
+    return Math.max(state.day, deadline);
+}
+
+function buildJob(index, { deadlineDay, progress = 0, destination = null, amount = null }) {
+    const template = STREET_JOB_POOL[index];
+    const job = {
+        index,
+        id: template.id,
+        type: template.type,
+        giver: template.giver,
+        title: template.title,
+        days: template.days,
+        rewardCash: template.rewardCash,
+        rewardRespect: template.rewardRespect,
+        deadlineDay,
+        progress
+    };
+    if (template.type === 'pay') {
+        job.amount = amount;
+        job.destination = null;
+        job.drugId = null;
+        job.quantity = 0;
+    } else {
+        job.amount = null;
+        job.destination = destination;
+        job.drugId = template.drugId;
+        job.quantity = template.quantity;
+        job.progress = 0;
+    }
+    return job;
+}
+
+function ensureActiveJob() {
+    if (state.job || isPlayerDead) return;
+    if (state.day < JOB_START_DAY) return;
+    if (hasDayLimit() && state.day > state.maxDays) return;
+    for (let step = 0; step < STREET_JOB_POOL.length; step++) {
+        const index = (state.jobIndex + step) % STREET_JOB_POOL.length;
+        const template = STREET_JOB_POOL[index];
+        if (template.type === 'pay' && state.debt < JOB_MIN_PAYMENT) continue;
+        state.job = buildJob(index, {
+            deadlineDay: getJobDeadline(template.days),
+            amount: template.type === 'pay' ? Math.min(template.amount, Math.floor(state.debt)) : null,
+            destination: template.type === 'deliver' ? getJobDestination(template.destination, state.location) : null
+        });
+        state.jobIndex = (index + 1) % STREET_JOB_POOL.length;
+        return;
+    }
+}
+
+function advanceJobDay() {
+    if (isPlayerDead) return;
+    if (hasDayLimit() && state.day > state.maxDays) return;
+    if (state.job && state.day > state.job.deadlineDay) {
+        const missed = state.job;
+        state.job = null;
+        pendingJobMessage = {
+            type: 'danger',
+            message: `Job missed: ${missed.title}. ${missed.giver} found someone else.`
+        };
+    }
+    ensureActiveJob();
+}
+
+function getJobDaysLeft(job) {
+    return Math.max(0, job.deadlineDay - state.day + 1);
+}
+
+function getJobDescription(job) {
+    if (job.type === 'pay') return `Moe wants ${formatMoney(job.amount)} paid toward your debt.`;
+    const drug = findDrug(job.drugId);
+    return `Deliver ${job.quantity} ${drug ? drug.name : 'units'} to ${job.destination}.`;
+}
+
+function settleJobCompletion() {
+    const job = state.job;
+    if (!job) return null;
+    state.job = null;
+    state.cash += job.rewardCash;
+    addRespect(job.rewardRespect);
+    const message = `Job complete: ${job.title}! +${formatMoney(job.rewardCash)} and +${job.rewardRespect} respect.`;
+    pendingJobMessage = { type: 'success', message };
+    return message;
+}
+
+function deliverJob() {
+    const job = state.job;
+    if (!job || job.type !== 'deliver' || isPlayerDead) return;
+    if (state.day > job.deadlineDay) {
+        showGameMessage('This job has expired.', 'danger');
+        return;
+    }
+    if (state.location !== job.destination) {
+        showGameMessage(`Take the goods to ${job.destination} first.`, 'danger');
+        return;
+    }
+    const owned = state.inventory[job.drugId] ?? 0;
+    const drug = findDrug(job.drugId);
+    if (owned < job.quantity) {
+        showGameMessage(`You need ${job.quantity} ${drug ? drug.name : 'units'} to finish this job.`, 'danger');
+        return;
+    }
+    const basisBefore = state.costBasis[job.drugId] ?? 0;
+    const costRemoved = owned > 0 ? Math.round((basisBefore * job.quantity) / owned) : 0;
+    state.inventory[job.drugId] = owned - job.quantity;
+    state.costBasis[job.drugId] = Math.max(0, basisBefore - costRemoved);
+    settleJobCompletion();
+    playGameSound('sell');
+    triggerAvatarReaction('happy');
+    updateUI();
+    saveGame();
+}
+
+function renderStreetJob() {
+    const wrap = document.getElementById('street-job');
+    if (!wrap) return;
+    const job = state.job;
+    const visible = Boolean(job) && !isPlayerDead && state.day >= JOB_START_DAY;
+    wrap.classList.toggle('hidden', !visible);
+    if (!visible) return;
+
+    const daysLeft = getJobDaysLeft(job);
+    const expired = daysLeft <= 0;
+    const drug = job.type === 'deliver' ? findDrug(job.drugId) : null;
+    const owned = drug ? (state.inventory[drug.id] ?? 0) : 0;
+    const progressValue = job.type === 'pay' ? clamp(job.progress, 0, job.amount) : Math.min(owned, job.quantity);
+    const progressMax = job.type === 'pay' ? job.amount : job.quantity;
+    const progressPercent = progressMax > 0 ? clamp((progressValue / progressMax) * 100, 0, 100) : 0;
+
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    setText('job-giver-name', job.giver);
+    setText('job-title', job.title);
+    setText('job-desc', getJobDescription(job));
+    setText('job-deadline', `DUE DAY ${job.deadlineDay}`);
+    setText('job-progress-text', job.type === 'pay'
+        ? `${formatMoney(progressValue)} / ${formatMoney(job.amount)}`
+        : `Owned ${owned} / ${job.quantity} ${drug ? drug.name : 'units'}`);
+    setText('job-reward', `REWARD ${formatMoney(job.rewardCash)} + ${job.rewardRespect} RESP`);
+    const barEl = document.getElementById('job-progress-bar');
+    if (barEl) barEl.style.width = `${progressPercent}%`;
+    const daysEl = document.getElementById('job-days-left');
+    if (daysEl) {
+        daysEl.textContent = expired ? 'EXPIRED' : daysLeft === 1 ? 'LAST DAY' : `${daysLeft} DAYS LEFT`;
+        daysEl.className = `shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${
+            expired
+                ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                : daysLeft <= 1
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                    : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+        }`;
+    }
+
+    const actionBtn = document.getElementById('job-action-btn');
+    if (!actionBtn) return;
+    const baseClass = 'btn-3d w-full mt-2 py-2 rounded-lg text-[10px] font-black tracking-wider uppercase';
+    actionBtn.disabled = false;
+    actionBtn.onclick = null;
+    if (expired) {
+        actionBtn.textContent = 'EXPIRED';
+        actionBtn.className = `${baseClass} btn-3d-slate text-slate-400`;
+        actionBtn.disabled = true;
+        actionBtn.dataset.jobAction = 'expired';
+    } else if (job.type === 'pay') {
+        if (state.debt <= 0) {
+            actionBtn.textContent = 'DEBT PAID';
+            actionBtn.className = `${baseClass} btn-3d-slate text-slate-400`;
+            actionBtn.disabled = true;
+            actionBtn.dataset.jobAction = 'blocked';
+        } else {
+            actionBtn.textContent = 'PAY MOE';
+            actionBtn.className = `${baseClass} btn-3d-cyan text-slate-950`;
+            actionBtn.onclick = openLoanSharkModal;
+            actionBtn.dataset.jobAction = 'pay';
+        }
+    } else if (state.location !== job.destination) {
+        actionBtn.textContent = `TRAVEL TO ${job.destination}`;
+        actionBtn.className = `${baseClass} btn-3d-cyan text-slate-950`;
+        actionBtn.onclick = openTravelModal;
+        actionBtn.dataset.jobAction = 'travel';
+    } else if (owned < job.quantity) {
+        actionBtn.textContent = `NEED ${job.quantity} ${drug ? drug.name : 'UNITS'}`;
+        actionBtn.className = `${baseClass} btn-3d-slate text-slate-400`;
+        actionBtn.disabled = true;
+        actionBtn.dataset.jobAction = 'blocked';
+    } else {
+        actionBtn.textContent = `DELIVER FOR ${formatMoney(job.rewardCash)}`;
+        actionBtn.className = `${baseClass} btn-3d-emerald text-slate-950`;
+        actionBtn.onclick = deliverJob;
+        actionBtn.dataset.jobAction = 'deliver';
+    }
 }
 
 // The price notebook keeps the last buy price the player saw in each visited
@@ -2000,6 +2272,12 @@ function updateUI() {
     renderTrapHouse();
     renderRespectState();
     renderFirstRunGuide();
+    renderStreetJob();
+    if (pendingJobMessage) {
+        const notice = pendingJobMessage;
+        pendingJobMessage = null;
+        showGameMessage(notice.message, notice.type);
+    }
 }
 
 function renderHighState() {
@@ -3083,6 +3361,10 @@ function payLoanShark() {
     state.cash -= payment;
     state.debt -= payment;
     if (state.guide) state.guide.debtPaid += payment;
+    if (state.job && state.job.type === 'pay') {
+        state.job.progress = Math.min(state.job.amount, state.job.progress + payment);
+        if (state.job.progress >= state.job.amount) settleJobCompletion();
+    }
     const clearedDebt = state.debt <= 0;
     playGameSound('pay');
     updateUI();
