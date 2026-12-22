@@ -41,14 +41,12 @@
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
         <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
         <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
-        <symbol id="i-cup-soda" viewBox="0 0 24 24"><path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/></symbol>
-        <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     </svg>
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
     <div id="app-backdrop" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <img id="app-backdrop-bg" src="./assets/main-app-bg.jpg" alt="" width="1920" height="1080" draggable="false" class="absolute inset-0 h-full w-full object-cover object-center">
+        <img id="app-backdrop-bg" src="./assets/media/main-app-bg.jpg" alt="" width="1920" height="1080" draggable="false" class="absolute inset-0 h-full w-full object-cover object-center">
         <div class="absolute inset-0 bg-gradient-to-b from-[#060913]/20 via-[#060913]/35 to-[#060913]/65"></div>
     </div>
 
@@ -73,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.5.2</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.6.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -106,7 +104,7 @@
             </div>
             <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none mx-auto">
                 <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                <img id="player-avatar" src="./assets/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
             </span>
             <div class="flex flex-col gap-0.5 shrink-0">
                 <button id="sound-btn" type="button" onclick="toggleSound()" aria-label="Mute sound" title="Mute sound" class="btn-3d btn-3d-slate w-10 h-7 flex items-center justify-center rounded-lg text-slate-200 hover:text-white">
@@ -736,7 +734,7 @@
                 <div class="card-3d rounded-xl p-3.5 flex items-center justify-between gap-3">
                     <div>
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Faction Exclusive</p>
-                        <p id="faction-exclusive-name" class="text-sm font-extrabold text-slate-100 mt-0.5">💎 PURE FLAKE</p>
+                        <p id="faction-exclusive-name" class="text-sm font-extrabold text-slate-100 mt-0.5">PURE FLAKE</p>
                         <p id="faction-exclusive-price" class="text-xs font-bold text-emerald-400 mt-0.5">$32,000 high retail</p>
                     </div>
                 </div>
@@ -1067,6 +1065,11 @@
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Drug Availability</h3>
+                        <p id="howto-availability-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The Street Market sells only the drugs in stock in your city.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Danger Bonus</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Dangerous cities pay 15% more on your first sale there each day. Later sales that day pay the normal city price. Police raid more often in dangerous cities.</p>
                     </section>
@@ -1177,7 +1180,7 @@
 
             <!-- Splash / Loading Screen -->
             <div id="splash-screen" class="absolute inset-0 hidden bg-[#070312]">
-                <video id="splash-video" src="./assets/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
+                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/85" aria-hidden="true"></div>
                 <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-5 pb-7 pt-10">
                     <div id="loading-log" class="h-5 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 [text-shadow:0_0_8px_rgba(34,211,238,0.65)]" aria-live="off">&gt; initializing night drive systems...</div>
@@ -1199,7 +1202,7 @@
                 </div>
             </div>
             <!-- Splash music loop -->
-            <audio id="splash-music" src="./assets/splash-music.mp3" preload="auto" loop playsinline></audio>
+            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
         </div>
 
     </div>

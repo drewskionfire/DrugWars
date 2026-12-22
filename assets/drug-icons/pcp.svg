@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="vialClip">
+      <path d="M221 94 L221 132 C204 144 188 160 188 188 L188 390 C188 426 216 448 256 448 C296 448 324 426 324 390 L324 188 C324 160 308 144 291 132 L291 94 Z"/>
+    </clipPath>
+    <clipPath id="corkClip">
+      <path d="M226 94 L226 54 Q226 34 246 34 L266 34 Q286 34 286 54 L286 94 Z"/>
+    </clipPath>
+    <clipPath id="liquidClip">
+      <path d="M194 298 L318 298 L318 390 C318 420 292 440 256 440 C220 440 194 420 194 390 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-4 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow and hard offset shadow -->
+    <ellipse cx="274" cy="450" rx="118" ry="20" fill="#181411"/>
+    <path d="M221 94 L221 132 C204 144 188 160 188 188 L188 390 C188 426 216 448 256 448 C296 448 324 426 324 390 L324 188 C324 160 308 144 291 132 L291 94 Z" transform="translate(12 14)" fill="#181411"/>
+
+    <!-- cork stopper -->
+    <path d="M226 94 L226 54 Q226 34 246 34 L266 34 Q286 34 286 54 L286 94 Z" fill="#b78754"/>
+    <g clip-path="url(#corkClip)">
+      <rect x="266" y="30" width="26" height="70" fill="#8a6038" opacity=".55"/>
+      <rect x="262" y="30" width="30" height="70" fill="url(#htSoft)" opacity=".9"/>
+      <g fill="#6f4c2c">
+        <ellipse cx="240" cy="50" rx="4" ry="3"/>
+        <ellipse cx="254" cy="44" rx="3.5" ry="5"/>
+        <ellipse cx="270" cy="58" rx="4" ry="3"/>
+        <ellipse cx="244" cy="70" rx="5" ry="3.5"/>
+        <ellipse cx="260" cy="82" rx="4" ry="3"/>
+        <ellipse cx="274" cy="72" rx="3" ry="4"/>
+        <ellipse cx="236" cy="61" rx="3" ry="2.5"/>
+        <ellipse cx="268" cy="38" rx="2.5" ry="3"/>
+      </g>
+      <path d="M236 44 Q236 38 244 38" fill="none" stroke="#edc58d" stroke-width="5" opacity=".8"/>
+    </g>
+    <path d="M226 94 L226 54 Q226 34 246 34 L266 34 Q286 34 286 54 L286 94 Z" fill="none" stroke="#181411" stroke-width="10"/>
+
+    <!-- glass vial -->
+    <path d="M221 94 L221 132 C204 144 188 160 188 188 L188 390 C188 426 216 448 256 448 C296 448 324 426 324 390 L324 188 C324 160 308 144 291 132 L291 94 Z" fill="#d7e8e3"/>
+
+    <g clip-path="url(#vialClip)">
+      <!-- glass tone -->
+      <rect x="186" y="94" width="140" height="360" fill="#eaf3ef" opacity=".35"/>
+
+      <!-- amber liquid, half full -->
+      <path d="M194 298 L318 298 L318 390 C318 420 292 440 256 440 C220 440 194 420 194 390 Z" fill="#d9ae3f"/>
+      <g clip-path="url(#liquidClip)">
+        <path d="M198 382 C214 422 246 436 282 434 C302 432 316 420 322 400 L322 446 L194 446 Z" fill="#9a7123" opacity=".62"/>
+        <path d="M208 382 C226 414 256 426 288 422 C306 418 318 408 322 394 L322 446 L198 446 Z" fill="url(#htInk)" opacity=".48"/>
+        <path d="M208 316 C205 344 205 372 211 396" fill="none" stroke="#fff1b8" stroke-width="7" opacity=".78"/>
+        <circle cx="282" cy="350" r="6" fill="#f3d574" opacity=".9"/>
+        <circle cx="272" cy="384" r="4" fill="#f3d574" opacity=".85"/>
+        <circle cx="294" cy="400" r="4.5" fill="#f3d574" opacity=".8"/>
+        <circle cx="298" cy="372" r="3" fill="#f3d574" opacity=".8"/>
+      </g>
+      <!-- liquid surface -->
+      <ellipse cx="256" cy="298" rx="62" ry="11" fill="#f3d574" stroke="#181411" stroke-width="7"/>
+      <path d="M206 298 Q232 290 258 293" fill="none" stroke="#fff6cf" stroke-width="4" opacity=".85"/>
+
+      <!-- glass highlights and halftone -->
+      <path d="M306 144 C322 210 324 340 304 438 L338 438 L338 144 Z" fill="url(#htSoft)" opacity=".8"/>
+      <path d="M204 186 C198 220 196 250 196 280" fill="none" stroke="#fbf7ee" stroke-width="10" opacity=".85"/>
+      <path d="M204 362 C204 386 212 408 228 424" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".72"/>
+      <path d="M310 220 C314 248 314 268 312 286" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".65"/>
+      <path d="M212 166 Q224 150 238 144" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".7"/>
+      <path d="M202 164 L202 178 M195 171 L209 171" fill="none" stroke="#fffdf7" stroke-width="5" opacity=".9"/>
+    </g>
+
+    <path d="M221 94 L221 132 C204 144 188 160 188 188 L188 390 C188 426 216 448 256 448 C296 448 324 426 324 390 L324 188 C324 160 308 144 291 132 L291 94 Z" fill="none" stroke="#181411" stroke-width="11"/>
+    <path d="M231 108 L231 128" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".8"/>
+
+    <!-- rolled glass lip -->
+    <rect x="206" y="82" width="100" height="22" rx="9" fill="#d9e9e4" stroke="#181411" stroke-width="10"/>
+    <path d="M218 89 L278 89" fill="none" stroke="#fbf7ee" stroke-width="5" opacity=".82"/>
+    <path d="M276 96 L294 96" fill="none" stroke="#181411" stroke-width="4" opacity=".35"/>
+  </g>
+</svg>

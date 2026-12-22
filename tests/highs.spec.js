@@ -111,7 +111,8 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   })));
 
   expect(drugs.map(drug => drug.id)).toEqual([
-    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote', 'flake', 'syrup', 'redrock',
+    'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote',
+    'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock',
   ]);
 
   for (const drug of drugs) {
@@ -139,7 +140,7 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   let s = await readState(page);
   expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatar-stoned-128.png');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-stoned-128.png');
   await expect(page.locator('#high-status-row')).toBeVisible();
   await expect(page.locator('#stat-high-drug')).toHaveText('WEED');
   await expect(page.locator('#stat-high-days')).toHaveText('2 DAYS LEFT');
@@ -335,17 +336,23 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   await openMarket(page);
 
   const marketLayout = await page.evaluate(() => {
+    const xOverflow = el => {
+      const cs = getComputedStyle(el);
+      const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+      const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+      return el.scrollWidth > el.clientWidth + scrollbar;
+    };
     const list = document.getElementById('market-list');
     return {
-      listOverflow: list.scrollWidth > list.clientWidth,
+      listOverflow: xOverflow(list),
       cards: [...list.children].map(card => ({
         name: card.querySelector('.font-bold.text-xs')?.textContent,
-        overflowX: card.scrollWidth > card.clientWidth,
+        overflowX: xOverflow(card),
       })),
     };
   });
   expect(marketLayout.listOverflow).toBe(false);
-  expect(marketLayout.cards).toHaveLength(9);
+  expect(marketLayout.cards).toHaveLength(11);
   for (const card of marketLayout.cards) {
     expect(card.overflowX, `${card.name} market card overflow`).toBe(false);
   }
@@ -357,11 +364,17 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
     await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
 
     const layout = await page.evaluate(() => {
+      const xOverflow = el => {
+        const cs = getComputedStyle(el);
+        const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+        const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+        return el.scrollWidth > el.clientWidth + scrollbar;
+      };
       const modal = document.getElementById('trade-modal');
       const info = document.getElementById('modal-high-info');
       return {
-        modalOverflowX: modal.scrollWidth > modal.clientWidth,
-        infoOverflowX: info.scrollWidth > info.clientWidth,
+        modalOverflowX: xOverflow(modal),
+        infoOverflowX: xOverflow(info),
         clippedLines: [...info.children]
           .filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1)
           .map(el => el.id || el.textContent.trim()),
@@ -381,7 +394,12 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-high-replace-warning')).toBeVisible();
   await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
-  expect(await page.locator('#modal-high-replace-warning').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false);
+  expect(await page.locator('#modal-high-replace-warning').evaluate(el => {
+    const cs = getComputedStyle(el);
+    const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+    const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+    return el.scrollWidth > el.clientWidth + scrollbar;
+  })).toBe(false);
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await closeMarket(page);
 
@@ -389,7 +407,10 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   const row = await page.evaluate(() => {
     const el = document.getElementById('high-status-row');
     el.scrollIntoView({ block: 'center' });
-    return { overflowX: el.scrollWidth > el.clientWidth, text: el.innerText.replace(/\s+/g, ' ') };
+    const cs = getComputedStyle(el);
+    const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+    const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+    return { overflowX: el.scrollWidth > el.clientWidth + scrollbar, text: el.innerText.replace(/\s+/g, ' ') };
   });
   expect(row.overflowX).toBe(false);
   expect(row.text).toContain('HIGH: WEED');
@@ -865,6 +886,71 @@ test('a high ending starts a one-day come-down that lowers fight and run odds, a
   expect(s.high).toEqual({ drugId: 'cocaine', remaining: 3, dose: 1, city: 'JACKSONVILLE' });
   expect(await page.evaluate(() => getPoliceFightOdds())).toBeCloseTo(0.15, 5);
   await expect(page.locator('#come-down-row')).toBeHidden();
+});
+
+test('painkillers heal over 3 days and cut escape odds 10%', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 5000; state.health = 80; updateUI(); });
+  await buyDrug(page, 'PAINKILLERS', 1);
+  let s = await readState(page);
+  expect(s.cash).toBe(4740);
+  expect(s.high).toEqual({ drugId: 'painkillers', remaining: 3, dose: 1, city: 'MIAMI' });
+  const odds = await page.evaluate(() => ({
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+    healthPerDay: getHighModifiers().healthPerDay,
+  }));
+  expect(odds.safeEscape).toBeCloseTo(0.50, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.35, 5);
+  expect(odds.healthPerDay).toBe(5);
+
+  const stops = [
+    { destination: 'FT. LAUDERDALE', remaining: 2, health: 85 },
+    { destination: 'KEY LARGO', remaining: 1, health: 90 },
+    { destination: 'TALLAHASSEE', remaining: null, health: 95 },
+  ];
+  for (const stop of stops) {
+    await travelWithoutRaid(page, stop.destination);
+    s = await readState(page);
+    expect(s.health).toBe(stop.health);
+    expect(s.high ? s.high.remaining : null).toBe(stop.remaining);
+  }
+});
+
+test('morphine heals 8 health each day and cuts escape odds 20%', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 6000; updateUI(); });
+  await buyDrug(page, 'MORPHINE', 1);
+  const s = await readState(page);
+  expect(s.cash).toBe(1800);
+  expect(s.high).toEqual({ drugId: 'morphine', remaining: 3, dose: 1, city: 'MIAMI' });
+  const odds = await page.evaluate(() => ({
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+    healthPerDay: getHighModifiers().healthPerDay,
+  }));
+  expect(odds.safeEscape).toBeCloseTo(0.40, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.25, 5);
+  expect(odds.healthPerDay).toBe(8);
+});
+
+test('crystal meth raises escape and fight odds and costs 6 health each day', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 5000; state.health = 80; updateUI(); });
+  await travelWithoutRaid(page, 'LAKE CITY');
+  await buyDrug(page, 'CRYSTAL METH', 1);
+  let s = await readState(page);
+  expect(s.high).toEqual({ drugId: 'crystal-meth', remaining: 3, dose: 1, city: 'LAKE CITY' });
+  const odds = await page.evaluate(() => ({
+    fight: getPoliceFightOdds(),
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+  }));
+  expect(odds.fight).toBeCloseTo(0.25, 5);
+  expect(odds.safeEscape).toBeCloseTo(0.75, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.60, 5);
+
+  await travelWithoutRaid(page, 'GAINESVILLE');
+  s = await readState(page);
+  expect(s.health).toBe(74);
+  expect(s.high).toEqual({ drugId: 'crystal-meth', remaining: 2, dose: 1, city: 'LAKE CITY' });
 });
 
 test('balance: high downsides, police raid chance, and event factors stay in fair bounds', async ({ page }) => {

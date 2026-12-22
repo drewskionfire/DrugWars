@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="cupClip">
+      <path d="M122 146 C128 252 148 356 172 434 Q256 474 340 434 C364 356 384 252 390 146 Z"/>
+    </clipPath>
+    <clipPath id="strawClip">
+      <polygon points="342.8,41.6 365.2,50.4 317.2,172.4 294.8,163.6"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-3 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow and offset rim shadow -->
+    <ellipse cx="274" cy="458" rx="132" ry="18" fill="#181411"/>
+    <ellipse cx="268" cy="160" rx="136" ry="36" fill="#181411"/>
+    <path d="M122 146 C128 252 148 356 172 434 Q256 474 340 434 C364 356 384 252 390 146 Z" transform="translate(12 14)" fill="#181411"/>
+
+    <!-- white paper cup -->
+    <path d="M122 146 C128 252 148 356 172 434 Q256 474 340 434 C364 356 384 252 390 146 Z" fill="#f3ead8"/>
+    <g clip-path="url(#cupClip)">
+      <rect x="116" y="140" width="284" height="336" fill="#f3ead8"/>
+
+      <!-- shaded right side -->
+      <path d="M336 146 C342 250 322 350 300 452 L384 472 L424 140 Z" fill="#e1d2b8"/>
+      <path d="M330 146 C336 250 318 350 296 456 L412 472 L426 140 Z" fill="url(#htSoft)" opacity=".72"/>
+
+      <!-- cup highlight -->
+      <path d="M148 206 C154 280 164 350 182 416" fill="none" stroke="#fffaf0" stroke-width="14" opacity=".8"/>
+      <path d="M140 180 C142 200 144 218 147 238" fill="none" stroke="#fffaf0" stroke-width="9" opacity=".72"/>
+
+      <!-- bold red stripe -->
+      <path d="M118 240 Q256 274 394 240 L384 310 Q256 342 130 310 Z" fill="#c43a2e"/>
+      <path d="M118 240 Q256 274 394 240" fill="none" stroke="#7d261e" stroke-width="7" opacity=".55"/>
+      <path d="M130 310 Q256 342 384 310" fill="none" stroke="#7d261e" stroke-width="7" opacity=".5"/>
+      <path d="M144 258 Q186 269 226 272" fill="none" stroke="#f3a28a" stroke-width="7" opacity=".8"/>
+      <path d="M300 252 Q342 246 380 236 L374 302 Q332 318 296 318 Z" fill="url(#htInk)" opacity=".42"/>
+
+      <!-- subtle halftone over the shaded side -->
+      <path d="M308 140 C322 232 314 328 286 470 L424 470 L424 140 Z" fill="url(#htSoft)" opacity=".3"/>
+
+      <!-- bottom seam -->
+      <path d="M176 428 Q256 462 336 428" fill="none" stroke="#181411" stroke-width="5" opacity=".35"/>
+    </g>
+    <path d="M122 146 C128 252 148 356 172 434 Q256 474 340 434 C364 356 384 252 390 146 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- striped straw -->
+    <polygon points="342.8,41.6 365.2,50.4 317.2,172.4 294.8,163.6" fill="#f3ead8"/>
+    <g clip-path="url(#strawClip)" stroke-linecap="butt">
+      <path d="M297.9 139.4 L331.4 152.6 M309.4 110.2 L342.9 123.4 M320.9 80.9 L354.4 94.1 M331.5 54.0 L365.0 67.2" fill="none" stroke="#c43a2e" stroke-width="14"/>
+      <path d="M341 53 L301 153" fill="none" stroke="#fffaf0" stroke-width="5" opacity=".8"/>
+    </g>
+    <polygon points="342.8,41.6 365.2,50.4 317.2,172.4 294.8,163.6" fill="none" stroke="#181411" stroke-width="10"/>
+
+    <!-- rolled cup rim -->
+    <ellipse cx="256" cy="146" rx="136" ry="36" fill="#e4d8bf" stroke="#181411" stroke-width="11"/>
+    <!-- inner wall -->
+    <ellipse cx="256" cy="148" rx="118" ry="25" fill="#5f2382" stroke="#181411" stroke-width="8"/>
+    <!-- bright purple liquid -->
+    <ellipse cx="256" cy="151" rx="109" ry="20" fill="#a852d6" stroke="#181411" stroke-width="7"/>
+
+    <!-- ice and surface detail -->
+    <g transform="rotate(-12 246 145)">
+      <rect x="232" y="134" width="28" height="22" rx="5" fill="#d6a4ee" stroke="#181411" stroke-width="5"/>
+      <path d="M239 141 L253 139" fill="none" stroke="#fbf7ee" stroke-width="3.5" opacity=".9"/>
+    </g>
+    <g transform="rotate(14 294 151)">
+      <rect x="283" y="143" width="22" height="16" rx="4" fill="#d6a4ee" stroke="#181411" stroke-width="4.5"/>
+      <path d="M288 147 L298 146" fill="none" stroke="#fbf7ee" stroke-width="3.5" opacity=".9"/>
+    </g>
+    <circle cx="322" cy="157" r="5" fill="#d48bf0" stroke="#181411" stroke-width="4"/>
+    <circle cx="194" cy="160" r="4" fill="#d48bf0" stroke="#181411" stroke-width="3.5"/>
+    <circle cx="310" cy="139" r="4" fill="#d48bf0" stroke="#181411" stroke-width="3.5"/>
+    <path d="M176 157 Q228 144 290 152" fill="none" stroke="#d48bf0" stroke-width="6" opacity=".95"/>
+    <path d="M206 164 Q250 168 300 158" fill="none" stroke="#d48bf0" stroke-width="4.5" opacity=".8"/>
+    <path d="M160 150 Q188 136 224 133" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".85"/>
+
+    <!-- front lip highlight -->
+    <path d="M140 161 Q182 178 236 179" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".8"/>
+
+    <!-- purple drip over the white cup -->
+    <path d="M334 162 C350 180 350 206 338 226 C330 238 318 230 322 216 C332 200 330 180 322 166 Z" fill="#a852d6" stroke="#181411" stroke-width="8"/>
+    <path d="M340 184 C342 196 340 206 334 216" fill="none" stroke="#d48bf0" stroke-width="5"/>
+  </g>
+</svg>

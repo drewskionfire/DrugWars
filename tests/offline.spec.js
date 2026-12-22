@@ -66,7 +66,7 @@ test('source app loads its fonts locally and makes no external network requests'
       errorCode: video.error ? video.error.code : null,
     };
   });
-  expect(splashVideo).toEqual({ src: './assets/splash-video.mp4', width: 1080, height: 1920, loop: true, muted: true, autoplay: true, playsInline: true, preload: 'auto', errorCode: null });
+  expect(splashVideo).toEqual({ src: './assets/media/splash-video.mp4', width: 1080, height: 1920, loop: true, muted: true, autoplay: true, playsInline: true, preload: 'auto', errorCode: null });
   const splashAudio = await page.evaluate(() => {
     const audio = document.getElementById('splash-music');
     return {
@@ -76,7 +76,7 @@ test('source app loads its fonts locally and makes no external network requests'
       hasSoundButton: Boolean(document.getElementById('splash-music-btn')),
     };
   });
-  expect(splashAudio).toEqual({ src: './assets/splash-music.mp3', loop: true, preload: 'auto', hasSoundButton: false });
+  expect(splashAudio).toEqual({ src: './assets/media/splash-music.mp3', loop: true, preload: 'auto', hasSoundButton: false });
   const appBackground = await page.evaluate(async () => {
     const img = document.getElementById('app-backdrop-bg');
     const backdrop = document.getElementById('app-backdrop');
@@ -89,7 +89,7 @@ test('source app loads its fonts locally and makes no external network requests'
       gameZ: getComputedStyle(document.getElementById('game-container')).zIndex,
     };
   });
-  expect(appBackground).toEqual({ src: './assets/main-app-bg.jpg', width: 1920, height: 1080, position: 'fixed', gameZ: '10' });
+  expect(appBackground).toEqual({ src: './assets/media/main-app-bg.jpg', width: 1920, height: 1080, position: 'fixed', gameZ: '10' });
 
   await page.evaluate(() => enterMiami());
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -141,11 +141,13 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('fonts.gstatic.com');
   expect(html).not.toContain('href="./styles.css"');
   expect(html).not.toContain('src="./game.js"');
-  expect(html).not.toContain('src="./assets/main-app-bg.jpg"');
-  expect(html).not.toContain('src="./assets/splash-video.mp4"');
-  expect(html).not.toContain('src="./assets/splash-music.mp3"');
+  expect(html).not.toContain('src="./assets/media/main-app-bg.jpg"');
+  expect(html).not.toContain('src="./assets/media/splash-video.mp4"');
+  expect(html).not.toContain('src="./assets/media/splash-music.mp3"');
   expect(html).toContain('data:font/woff2;base64,');
   expect(html).toContain('data:image/jpeg;base64,');
+  expect(html).toContain('data:image/svg+xml;base64,');
+  expect(html).not.toContain('./assets/drug-icons/');
   expect(html).toContain('data:video/mp4;base64,');
   expect(html).toContain('data:audio/mpeg;base64,');
 
@@ -233,6 +235,13 @@ test('single-file export works from file:// with no network and keeps gameplay w
   const cashBefore = await page.evaluate(() => state.cash);
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
+  const iconStatus = await page.locator('#market-list [data-drug-icon="weed"]').evaluate(async img => {
+    if (!img.complete) await new Promise(resolve => { img.addEventListener('load', resolve, { once: true }); img.addEventListener('error', resolve, { once: true }); });
+    return { src: img.getAttribute('src'), complete: img.complete, width: img.naturalWidth };
+  });
+  expect(iconStatus.src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+  expect(iconStatus.complete).toBe(true);
+  expect(iconStatus.width).toBe(512);
   await page.locator('#market-list > div').filter({ hasText: 'LUDES' }).getByRole('button', { name: 'BUY', exact: true }).click();
   await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
   await expect(page.locator('#modal-action-btn')).toBeEnabled();

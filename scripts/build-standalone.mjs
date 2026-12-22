@@ -44,83 +44,99 @@ html = replaceOnce(
     'favicon link in index.html'
 );
 
-const appBackgroundDataUrl = `data:image/jpeg;base64,${readBase64('assets/main-app-bg.jpg')}`;
+const appBackgroundDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/main-app-bg.jpg')}`;
 html = replaceOnce(
     html,
-    '<img id="app-backdrop-bg" src="./assets/main-app-bg.jpg"',
+    '<img id="app-backdrop-bg" src="./assets/media/main-app-bg.jpg"',
     `<img id="app-backdrop-bg" src="${appBackgroundDataUrl}"`,
     'main app background image in index.html'
 );
 
-const avatarNeutralDataUrl = `data:image/png;base64,${readBase64('assets/avatar-neutral-128.png')}`;
-const avatarHappyDataUrl = `data:image/png;base64,${readBase64('assets/avatar-happy-128.png')}`;
-const avatarWorriedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-worried-128.png')}`;
-const avatarAngryDataUrl = `data:image/png;base64,${readBase64('assets/avatar-angry-128.png')}`;
-const avatarDeadDataUrl = `data:image/png;base64,${readBase64('assets/avatar-dead-128.png')}`;
-const avatarStonedDataUrl = `data:image/png;base64,${readBase64('assets/avatar-stoned-128.png')}`;
-const avatarSickDataUrl = `data:image/png;base64,${readBase64('assets/avatar-sick-128.png')}`;
-const avatarShotDataUrl = `data:image/png;base64,${readBase64('assets/avatar-shot-128.png')}`;
+const avatarNeutralDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-neutral-128.png')}`;
+const avatarHappyDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-happy-128.png')}`;
+const avatarWorriedDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-worried-128.png')}`;
+const avatarAngryDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-angry-128.png')}`;
+const avatarDeadDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-dead-128.png')}`;
+const avatarStonedDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-stoned-128.png')}`;
+const avatarSickDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-sick-128.png')}`;
+const avatarShotDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-shot-128.png')}`;
 html = replaceOnce(
     html,
-    'src="./assets/avatar-neutral-128.png"',
+    'src="./assets/avatars/avatar-neutral-128.png"',
     `src="${avatarNeutralDataUrl}"`,
     'neutral avatar in index.html'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-happy-128.png'",
+    "'./assets/avatars/avatar-happy-128.png'",
     `'${avatarHappyDataUrl}'`,
     'happy avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-worried-128.png'",
+    "'./assets/avatars/avatar-worried-128.png'",
     `'${avatarWorriedDataUrl}'`,
     'worried avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-angry-128.png'",
+    "'./assets/avatars/avatar-angry-128.png'",
     `'${avatarAngryDataUrl}'`,
     'angry avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-dead-128.png'",
+    "'./assets/avatars/avatar-dead-128.png'",
     `'${avatarDeadDataUrl}'`,
     'dead avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-stoned-128.png'",
+    "'./assets/avatars/avatar-stoned-128.png'",
     `'${avatarStonedDataUrl}'`,
     'stoned avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-sick-128.png'",
+    "'./assets/avatars/avatar-sick-128.png'",
     `'${avatarSickDataUrl}'`,
     'sick avatar in game.js'
 );
 js = replaceOnce(
     js,
-    "'./assets/avatar-shot-128.png'",
+    "'./assets/avatars/avatar-shot-128.png'",
     `'${avatarShotDataUrl}'`,
     'shot avatar in game.js'
 );
 
-const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/splash-video.mp4')}`;
+const drugIconDataUrls = new Map();
+js = js.replace(/'(\.\/assets\/drug-icons\/[^']+)'/g, (match, iconPath) => {
+    const iconFile = path.join(root, iconPath);
+    if (!fs.existsSync(iconFile)) {
+        throw new Error(`Missing drug icon file: ${iconPath}`);
+    }
+    if (!drugIconDataUrls.has(iconPath)) {
+        drugIconDataUrls.set(iconPath, `data:image/svg+xml;base64,${readBase64(iconPath)}`);
+    }
+    return `'${drugIconDataUrls.get(iconPath)}'`;
+});
+
+if (drugIconDataUrls.size === 0 || js.includes('./assets/drug-icons/')) {
+    throw new Error('Drug icon URLs were not fully embedded from game.js');
+}
+
+const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/media/splash-video.mp4')}`;
 html = replaceOnce(
     html,
-    '<video id="splash-video" src="./assets/splash-video.mp4"',
+    '<video id="splash-video" src="./assets/media/splash-video.mp4"',
     `<video id="splash-video" src="${splashVideoDataUrl}"`,
     'splash background video in index.html'
 );
 
-const splashMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/splash-music.mp3')}`;
+const splashMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/media/splash-music.mp3')}`;
 html = replaceOnce(
     html,
-    '<audio id="splash-music" src="./assets/splash-music.mp3"',
+    '<audio id="splash-music" src="./assets/media/splash-music.mp3"',
     `<audio id="splash-music" src="${splashMusicDataUrl}"`,
     'splash music audio in index.html'
 );
@@ -137,7 +153,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/main-app-bg.jpg"', 'src="./assets/avatar-neutral-128.png"', './assets/avatar-neutral-128.png', './assets/avatar-happy-128.png', './assets/avatar-worried-128.png', './assets/avatar-angry-128.png', './assets/avatar-dead-128.png', './assets/avatar-stoned-128.png', './assets/avatar-sick-128.png', './assets/avatar-shot-128.png', 'src="./assets/splash-video.mp4"', 'src="./assets/splash-music.mp3"']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"', 'src="./assets/media/splash-music.mp3"', './assets/drug-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

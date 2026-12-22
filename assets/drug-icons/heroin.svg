@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="barrelClip">
+      <rect x="232" y="218" width="176" height="76" rx="17"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-42 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <g transform="translate(11 15)" fill="#181411">
+      <path d="M424 250 L482 256 L424 262 Z"/>
+      <path d="M476 260 C488 266 488 282 474 288 C458 292 450 276 460 264 Z"/>
+      <path d="M386 236 L416 240 L416 272 L386 276 Z"/>
+      <rect x="102" y="243" width="134" height="26" rx="3"/>
+      <rect x="60" y="208" width="44" height="96" rx="10"/>
+      <rect x="208" y="198" width="28" height="116" rx="9"/>
+      <rect x="232" y="218" width="176" height="76" rx="17"/>
+    </g>
+
+    <!-- needle -->
+    <path d="M406 247 L478 256 L406 265 Z" fill="#d9d8d0" stroke="#181411" stroke-width="7"/>
+    <path d="M416 252 L458 255" fill="none" stroke="#fbf7ee" stroke-width="3.5"/>
+
+    <!-- dark drop hanging from the tip -->
+    <path d="M476 258 C486 264 486 278 474 284 C460 288 452 274 460 264 C464 259 471 257 476 258 Z" fill="#3b2418" stroke="#181411" stroke-width="7"/>
+    <path d="M466 270 C464 274 465 278 468 280" fill="none" stroke="#c98f56" stroke-width="4"/>
+
+    <!-- needle hub -->
+    <path d="M386 236 L416 240 L416 272 L386 276 Z" fill="#68706e" stroke="#181411" stroke-width="9"/>
+    <path d="M398 239 L398 273 M408 240 L408 272" fill="none" stroke="#181411" stroke-width="4.5" opacity=".75"/>
+
+    <!-- plunger rod -->
+    <rect x="102" y="243" width="134" height="26" rx="3" fill="#c9c5b6" stroke="#181411" stroke-width="9"/>
+    <g fill="none" stroke="#181411" stroke-width="4" opacity=".65">
+      <path d="M124 246 L138 266 M144 246 L158 266 M164 246 L178 266 M184 246 L196 264"/>
+    </g>
+    <path d="M110 249 L196 249" fill="none" stroke="#fbf7ee" stroke-width="4" opacity=".75"/>
+
+    <!-- thumb rest -->
+    <rect x="60" y="208" width="44" height="96" rx="10" fill="#c9c5b6" stroke="#181411" stroke-width="11"/>
+    <path d="M70 276 L70 295 M81 276 L81 295 M92 276 L92 295" fill="none" stroke="#181411" stroke-width="5" opacity=".65"/>
+    <rect x="67" y="272" width="30" height="27" rx="4" fill="url(#htInk)" opacity=".35"/>
+    <path d="M71 220 C68 238 67 254 69 268" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".7"/>
+
+    <!-- finger flange -->
+    <rect x="208" y="198" width="28" height="116" rx="9" fill="#aab5b0" stroke="#181411" stroke-width="11"/>
+    <path d="M218 212 L218 250" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".75"/>
+    <path d="M218 268 L218 300" fill="none" stroke="#181411" stroke-width="5" opacity=".45"/>
+
+    <!-- glass barrel -->
+    <rect x="232" y="218" width="176" height="76" rx="17" fill="#dfe9e2"/>
+    <g clip-path="url(#barrelClip)">
+      <!-- air gap at hub end -->
+      <rect x="376" y="218" width="36" height="76" fill="#eef4ef"/>
+
+      <!-- dark brown-black liquid -->
+      <path d="M250 223 L376 223 Q386 238 380 256 Q386 272 377 289 L250 289 Z" fill="#3b2418" stroke="#181411" stroke-width="7"/>
+      <path d="M250 271 Q312 286 380 271 L380 289 L250 289 Z" fill="#1b100c" opacity=".7"/>
+      <path d="M264 235 Q312 229 360 234" fill="none" stroke="#a46c3a" stroke-width="6" opacity=".9"/>
+      <circle cx="310" cy="266" r="6" fill="#7b4c2b" stroke="#181411" stroke-width="3.5"/>
+      <circle cx="338" cy="250" r="4" fill="#7b4c2b" stroke="#181411" stroke-width="3"/>
+      <circle cx="286" cy="274" r="4.5" fill="#7b4c2b" stroke="#181411" stroke-width="3"/>
+
+      <!-- rubber stopper -->
+      <rect x="234" y="227" width="22" height="58" rx="5" fill="#25201d" stroke="#181411" stroke-width="6"/>
+      <path d="M241 235 L241 250" fill="none" stroke="#6f6a63" stroke-width="4" opacity=".7"/>
+
+      <!-- meniscus -->
+      <path d="M380 226 Q373 256 380 286" fill="none" stroke="#181411" stroke-width="5"/>
+
+      <!-- barrel ticks and glass shine -->
+      <path d="M280 251 L280 262 M304 251 L304 263 M328 251 L328 263 M352 251 L352 263" fill="none" stroke="#f6eedc" stroke-width="5" opacity=".85"/>
+      <path d="M264 229 Q312 224 358 228" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".85"/>
+      <path d="M244 234 L244 246" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".8"/>
+      <path d="M254 286 Q312 292 368 287" fill="none" stroke="#181411" stroke-width="4" opacity=".35"/>
+
+      <!-- glass halftone at bottom-right -->
+      <path d="M384 218 C402 242 400 274 378 294 L408 294 L408 218 Z" fill="url(#htSoft)" opacity=".8"/>
+    </g>
+    <rect x="232" y="218" width="176" height="76" rx="17" fill="none" stroke="#181411" stroke-width="11"/>
+    <path d="M394 232 L394 280" fill="none" stroke="#181411" stroke-width="4" opacity=".3"/>
+  </g>
+</svg>

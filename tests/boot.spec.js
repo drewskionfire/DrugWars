@@ -128,7 +128,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
 
   // The splash video starts looping right away.
   const initialVideo = await getVideoState();
-  expect(initialVideo.src).toBe('./assets/splash-video.mp4');
+  expect(initialVideo.src).toBe('./assets/media/splash-video.mp4');
   expect(initialVideo.loop).toBe(true);
   expect(initialVideo.muted).toBe(true);
   expect(initialVideo.autoplay).toBe(true);
@@ -150,7 +150,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
 
   // Splash music: the loop starts when the splash opens, or on the first tap if autoplay is blocked.
   const initialMusic = await getMusicState();
-  expect(initialMusic.src).toBe('./assets/splash-music.mp3');
+  expect(initialMusic.src).toBe('./assets/media/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
   expect(initialMusic.preload).toBe('auto');
   await expect.poll(
@@ -263,7 +263,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#howto-modal')).toBeHidden();
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
-  await expect(page.locator('#market-list > div')).toHaveCount(9);
+  await expect(page.locator('#market-list > div')).toHaveCount(11);
   await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
   await expect(page.locator('#street-market-modal')).toBeHidden();
 
@@ -323,7 +323,7 @@ async function holdAsset(page, pattern) {
 
 test('Enter Miami 1986 waits for slow splash music while the video is ready', async ({ page }) => {
   test.setTimeout(35_000);
-  const musicGate = await holdAsset(page, '**/assets/splash-music.mp3');
+  const musicGate = await holdAsset(page, '**/assets/media/splash-music.mp3');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect.poll(musicGate.wasRequested, { timeout: 2000 }).toBe(true);
@@ -356,7 +356,7 @@ test('Enter Miami 1986 waits for slow splash music while the video is ready', as
 
 test('Enter Miami 1986 waits for a slow splash video while the music is ready', async ({ page }) => {
   test.setTimeout(35_000);
-  const videoGate = await holdAsset(page, '**/assets/splash-video.mp4');
+  const videoGate = await holdAsset(page, '**/assets/media/splash-video.mp4');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect.poll(videoGate.wasRequested, { timeout: 2000 }).toBe(true);
@@ -399,13 +399,13 @@ test('Try again retries failed splash video and music without reloading the page
   page.on('framenavigated', frame => {
     if (frame === page.mainFrame()) mainNavigations += 1;
   });
-  await page.route('**/assets/splash-video.mp4', async route => {
+  await page.route('**/assets/media/splash-video.mp4', async route => {
     videoRequests += 1;
     if (videoRequests === 1) return route.abort();
     await retryGate;
     return route.continue();
   });
-  await page.route('**/assets/splash-music.mp3', async route => {
+  await page.route('**/assets/media/splash-music.mp3', async route => {
     musicRequests += 1;
     if (musicRequests === 1) return route.abort();
     await retryGate;

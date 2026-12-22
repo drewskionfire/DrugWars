@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="bagClip">
+      <path d="M150 104 C110 166 102 264 128 360 C148 438 206 470 264 466 C332 464 390 426 406 348 C422 262 396 166 368 106 Z"/>
+    </clipPath>
+
+    <!-- small red rock -->
+    <g id="rock">
+      <path d="M-40 -8 L-22 -34 L14 -40 L40 -18 L44 16 L20 38 L-18 36 L-38 18 Z" fill="currentColor"/>
+      <path d="M14 -40 L40 -18 L44 16 L20 38 L4 12 Z" fill="#181411" opacity=".32"/>
+      <path d="M20 38 L-18 36 L-38 18 L-8 10 L4 12 Z" fill="#181411" opacity=".2"/>
+      <path d="M-40 -8 L-22 -34 L14 -40 L-4 -12 Z" fill="#ffe3cf" opacity=".38"/>
+      <path d="M-22 -34 L-4 -12 L4 12 L20 38 M-40 -8 L-4 -12 L-8 10 L-38 18 M14 -40 L-4 -12 M4 12 L44 16" fill="none" stroke="#181411" stroke-width="4.5"/>
+      <path d="M-40 -8 L-22 -34 L14 -40 L40 -18 L44 16 L20 38 L-18 36 L-38 18 Z" fill="none" stroke="#181411" stroke-width="8"/>
+      <circle cx="-14" cy="-22" r="4.5" fill="#ffe9db" opacity=".9"/>
+    </g>
+  </defs>
+
+  <g transform="rotate(-5 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadows -->
+    <path d="M140 68 Q262 58 382 78 L386 112 Q260 96 138 110 Z" transform="translate(13 15)" fill="#181411"/>
+    <path d="M150 104 C110 166 102 264 128 360 C148 438 206 470 264 466 C332 464 390 426 406 348 C422 262 396 166 368 106 Z" transform="translate(13 15)" fill="#181411"/>
+
+    <!-- clear baggie -->
+    <path d="M150 104 C110 166 102 264 128 360 C148 438 206 470 264 466 C332 464 390 426 406 348 C422 262 396 166 368 106 Z" fill="#d9e8e1" opacity=".92"/>
+
+    <g clip-path="url(#bagClip)">
+      <rect x="100" y="100" width="330" height="380" fill="#e8f0eb" opacity=".35"/>
+
+      <!-- dark base of the rock pile -->
+      <path d="M150 392 C172 340 210 322 262 330 C322 318 364 346 386 388 C396 424 340 452 266 454 C204 454 156 434 150 392 Z" fill="#7b2b25" stroke="#181411" stroke-width="9"/>
+
+      <!-- red rocks, back to front -->
+      <use href="#rock" color="#d95643" transform="translate(278 294) rotate(40) scale(.42)"/>
+      <use href="#rock" color="#b22f2a" transform="translate(230 316) rotate(-12) scale(.78)"/>
+      <use href="#rock" color="#d65340" transform="translate(312 318) rotate(22) scale(.7)"/>
+      <use href="#rock" color="#c53a31" transform="translate(174 358) rotate(-20) scale(.68)"/>
+      <use href="#rock" color="#c53a31" transform="translate(266 362) rotate(6) scale(.88)"/>
+      <use href="#rock" color="#a92b2b" transform="translate(344 384) rotate(30) scale(.62)"/>
+      <use href="#rock" color="#d95643" transform="translate(156 406) rotate(10) scale(.6)"/>
+      <use href="#rock" color="#d95643" transform="translate(224 408) rotate(-8) scale(.72)"/>
+      <use href="#rock" color="#b22f2a" transform="translate(302 426) rotate(14) scale(.64)"/>
+      <use href="#rock" color="#e06a4f" transform="translate(252 438) rotate(4) scale(.5)"/>
+
+      <!-- red crumbs -->
+      <g fill="#d65340" stroke="#181411" stroke-width="4">
+        <circle cx="360" cy="432" r="5.5"/>
+        <circle cx="156" cy="442" r="5"/>
+        <circle cx="196" cy="450" r="4.5"/>
+        <circle cx="326" cy="452" r="4"/>
+        <circle cx="290" cy="362" r="4"/>
+      </g>
+
+      <!-- right edge halftone -->
+      <path d="M358 100 C390 160 416 254 398 346 C380 420 334 456 276 468 L516 468 L516 100 Z" fill="url(#htInk)" opacity=".32"/>
+
+      <!-- plastic highlights and fold lines -->
+      <path d="M148 166 C136 196 130 232 134 270" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".82"/>
+      <path d="M136 310 C134 336 140 362 150 386" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".7"/>
+      <path d="M372 156 C386 188 390 224 386 260" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".8"/>
+      <path d="M382 306 C378 334 368 360 352 382" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".68"/>
+      <path d="M156 182 L180 214 L160 244 L174 268" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M366 176 L342 208 L364 238 L350 264" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M170 130 L186 150" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".8"/>
+    </g>
+
+    <!-- bag outline -->
+    <path d="M150 104 C110 166 102 264 128 360 C148 438 206 470 264 466 C332 464 390 426 406 348 C422 262 396 166 368 106 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- zip top -->
+    <path d="M140 68 Q262 58 382 78 L386 112 Q260 96 138 110 Z" fill="#e4eee9" stroke="#181411" stroke-width="11"/>
+    <path d="M150 84 Q260 73 376 92" fill="none" stroke="#181411" stroke-width="6"/>
+    <path d="M144 100 Q260 86 381 104" fill="none" stroke="#181411" stroke-width="5" stroke-dasharray="11 7"/>
+    <path d="M154 78 Q198 73 240 75" fill="none" stroke="#fbf7ee" stroke-width="5"/>
+    <g transform="rotate(5 334 74)">
+      <rect x="316" y="59" width="38" height="30" rx="6" fill="#d7a13c" stroke="#181411" stroke-width="8"/>
+      <circle cx="335" cy="74" r="5" fill="#181411"/>
+    </g>
+
+    <!-- spilled red rocks -->
+    <use href="#rock" color="#d65340" transform="translate(96 446) rotate(18) scale(.36)"/>
+    <use href="#rock" color="#b22f2a" transform="translate(130 468) rotate(-12) scale(.27)"/>
+    <circle cx="158" cy="472" r="5" fill="#c53a31" stroke="#181411" stroke-width="3.5"/>
+    <circle cx="76" cy="468" r="4" fill="#d65340" stroke="#181411" stroke-width="3.5"/>
+  </g>
+</svg>

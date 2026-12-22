@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="bagClip">
+      <path d="M138 96 C100 150 92 236 108 322 C124 406 186 458 256 458 C334 460 396 418 412 332 C426 244 402 160 380 98 Z"/>
+    </clipPath>
+
+    <!-- chunky marijuana bud -->
+    <g id="bud">
+      <path d="M-72 4 C-84 -28 -62 -54 -32 -52 C-18 -74 22 -76 38 -54 C70 -58 92 -30 82 0 C100 26 78 54 48 56 C34 74 -2 78 -20 60 C-52 68 -82 42 -72 4 Z" fill="currentColor" stroke="#181411" stroke-width="9"/>
+      <path d="M54 -50 C82 -24 84 20 48 54 C28 72 -6 76 -26 62 C14 62 44 42 54 8 C60 -14 58 -34 54 -50 Z" fill="url(#htInk)" opacity=".75"/>
+      <path d="M60 -44 C86 -20 86 24 46 56 C74 38 82 6 70 -22 Z" fill="#181411" opacity=".5"/>
+      <path d="M-52 -22 Q-42 -36 -28 -32 M-8 -42 Q4 -50 16 -44 M-38 18 Q-26 8 -14 14" fill="none" stroke="#e8d79c" stroke-width="6" opacity=".75"/>
+      <path d="M-18 22 Q-6 10 2 22 Q12 12 20 24 M20 -18 Q28 -28 36 -20" fill="none" stroke="#c66b32" stroke-width="5"/>
+      <circle cx="-12" cy="-8" r="4" fill="#181411"/>
+      <circle cx="34" cy="22" r="4" fill="#181411"/>
+      <circle cx="62" cy="-10" r="3.5" fill="#181411"/>
+    </g>
+
+    <!-- five-blade leaf -->
+    <g id="leaf">
+      <g fill="currentColor" stroke="#181411" stroke-width="7">
+        <path d="M0 0 L-5 -10 L-12 -16 L-9 -24 L-16 -34 L-10 -40 L-13 -52 L-5 -54 L-4 -66 L0 -76 L4 -66 L5 -54 L13 -52 L10 -40 L16 -34 L9 -24 L12 -16 L5 -10 Z" transform="rotate(-62) scale(.9)"/>
+        <path d="M0 0 L-5 -10 L-12 -16 L-9 -24 L-16 -34 L-10 -40 L-13 -52 L-5 -54 L-4 -66 L0 -76 L4 -66 L5 -54 L13 -52 L10 -40 L16 -34 L9 -24 L12 -16 L5 -10 Z" transform="rotate(-31)"/>
+        <path d="M0 0 L-5 -10 L-12 -16 L-9 -24 L-16 -34 L-10 -40 L-13 -52 L-5 -54 L-4 -66 L0 -76 L4 -66 L5 -54 L13 -52 L10 -40 L16 -34 L9 -24 L12 -16 L5 -10 Z" transform="rotate(0) scale(1.08)"/>
+        <path d="M0 0 L-5 -10 L-12 -16 L-9 -24 L-16 -34 L-10 -40 L-13 -52 L-5 -54 L-4 -66 L0 -76 L4 -66 L5 -54 L13 -52 L10 -40 L16 -34 L9 -24 L12 -16 L5 -10 Z" transform="rotate(31)"/>
+        <path d="M0 0 L-5 -10 L-12 -16 L-9 -24 L-16 -34 L-10 -40 L-13 -52 L-5 -54 L-4 -66 L0 -76 L4 -66 L5 -54 L13 -52 L10 -40 L16 -34 L9 -24 L12 -16 L5 -10 Z" transform="rotate(62) scale(.9)"/>
+      </g>
+      <path d="M0 0 L0 -70 M0 -8 L-22 -58 M0 -8 L22 -58 M0 -8 L-42 -42 M0 -8 L42 -42" fill="none" stroke="#181411" stroke-width="3.5" opacity=".7"/>
+    </g>
+  </defs>
+
+  <g transform="rotate(6 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <path d="M136 62 Q260 50 386 72 L390 108 Q262 90 136 106 Z" transform="translate(13 15)" fill="#181411"/>
+    <path d="M138 96 C100 150 92 236 108 322 C124 406 186 458 256 458 C334 460 396 418 412 332 C426 244 402 160 380 98 Z" transform="translate(13 15)" fill="#181411"/>
+
+    <!-- translucent baggie -->
+    <path d="M138 96 C100 150 92 236 108 322 C124 406 186 458 256 458 C334 460 396 418 412 332 C426 244 402 160 380 98 Z" fill="#d9e8e1" opacity=".92"/>
+
+    <g clip-path="url(#bagClip)">
+      <rect x="90" y="90" width="340" height="380" fill="#e8f0eb" opacity=".28"/>
+
+      <!-- buds and leaf -->
+      <use href="#bud" color="#667c37" transform="translate(262 288) rotate(-6) scale(.9)"/>
+      <use href="#leaf" color="#95a553" transform="translate(188 252) rotate(-24) scale(.95)"/>
+      <use href="#bud" color="#8b9c4c" transform="translate(332 238) rotate(18) scale(.52)"/>
+      <use href="#bud" color="#7f9346" transform="translate(173 350) rotate(-16) scale(.72)"/>
+      <use href="#bud" color="#566b31" transform="translate(340 342) rotate(10) scale(.76)"/>
+      <use href="#bud" color="#8fa04f" transform="translate(256 402) rotate(3) scale(.66)"/>
+
+      <!-- right edge halftone -->
+      <path d="M362 96 C394 160 418 250 404 340 C386 414 340 450 280 462 L516 462 L516 96 Z" fill="url(#htInk)" opacity=".3"/>
+
+      <!-- plastic highlights and fold lines -->
+      <path d="M128 170 C114 200 108 236 112 272" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".8"/>
+      <path d="M126 314 C126 340 134 366 148 390" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".72"/>
+      <path d="M388 168 C402 198 406 234 402 268" fill="none" stroke="#fbf7ee" stroke-width="9" opacity=".78"/>
+      <path d="M396 310 C394 336 384 362 368 384" fill="none" stroke="#fbf7ee" stroke-width="8" opacity=".68"/>
+      <path d="M154 166 L178 196 L158 224 L172 246" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M366 160 L344 190 L364 216 L350 240" fill="none" stroke="#181411" stroke-width="6"/>
+      <path d="M156 408 C176 426 202 438 230 444" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".68"/>
+      <path d="M158 132 L178 150" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".8"/>
+    </g>
+
+    <!-- bag outline -->
+    <path d="M138 96 C100 150 92 236 108 322 C124 406 186 458 256 458 C334 460 396 418 412 332 C426 244 402 160 380 98 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- zip top -->
+    <path d="M136 62 Q260 50 386 72 L390 108 Q262 90 136 106 Z" fill="#e1ece7" stroke="#181411" stroke-width="11"/>
+    <path d="M148 78 Q260 66 378 86" fill="none" stroke="#181411" stroke-width="6"/>
+    <path d="M144 96 Q260 82 384 100" fill="none" stroke="#181411" stroke-width="5" stroke-dasharray="11 7"/>
+    <path d="M152 72 Q196 67 238 69" fill="none" stroke="#fbf7ee" stroke-width="5"/>
+    <g transform="rotate(6 337 80)">
+      <rect x="319" y="64" width="38" height="30" rx="6" fill="#2f7f86" stroke="#181411" stroke-width="8"/>
+      <circle cx="338" cy="79" r="5" fill="#181411"/>
+    </g>
+
+    <!-- stray leaf crumbs -->
+    <path d="M84 446 Q100 432 112 448 Q98 460 84 446 Z" fill="#8fa04f" stroke="#181411" stroke-width="7"/>
+    <circle cx="410" cy="454" r="7" fill="#667c37" stroke="#181411" stroke-width="5"/>
+    <circle cx="430" cy="438" r="4.5" fill="#8fa04f" stroke="#181411" stroke-width="4"/>
+  </g>
+</svg>

@@ -58,6 +58,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Sell goods in other states for full price.');
   await expect(modal).toContainText('At -30 rep they become Hostile');
   await expect(modal).toContainText('City starting prices are close together, so the daily swing can change the best buy and sell cities.');
+  await expect(modal).toContainText('The Street Market sells only the drugs in stock in your city.');
+  await expect(modal).toContainText('PAINKILLERS: FLORIDA (MIAMI, FT. LAUDERDALE, WEST PALM BEACH, TALLAHASSEE, JACKSONVILLE, GAINESVILLE), GEORGIA (ATLANTA, SAVANNAH), and TEXAS (DALLAS, HOUSTON, AUSTIN).');
+  await expect(modal).toContainText('MORPHINE: FLORIDA (MIAMI, FT. LAUDERDALE, JACKSONVILLE), GEORGIA (ATLANTA), and TEXAS (DALLAS, HOUSTON, AUSTIN).');
+  await expect(modal).toContainText('CRYSTAL METH: FLORIDA (PALM BAY, LAKE CITY, GAINESVILLE, PANAMA CITY), GEORGIA (SAVANNAH), and TEXAS (AUSTIN).');
+  await expect(modal).toContainText('Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.');
   await expect(modal).toContainText('Sale-price highs pay in other cities, not in the city where the high started.');
   await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
   await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');

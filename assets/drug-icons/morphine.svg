@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="barrelClip">
+      <rect x="86" y="218" width="200" height="76" rx="17"/>
+    </clipPath>
+  </defs>
+
+  <g transform="translate(10 2) rotate(42 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <g transform="translate(11 15)" fill="#181411">
+      <path d="M0 256 L58 247 L58 265 Z"/>
+      <path d="M58 236 L86 241 L86 271 L58 276 Z"/>
+      <rect x="280" y="245" width="142" height="22" rx="3"/>
+      <rect x="416" y="208" width="46" height="96" rx="10"/>
+      <rect x="280" y="198" width="28" height="116" rx="9"/>
+      <rect x="86" y="218" width="200" height="76" rx="17"/>
+    </g>
+
+    <!-- needle -->
+    <path d="M0 256 L58 247 L58 265 Z" fill="#dfe3e0" stroke="#181411" stroke-width="7"/>
+    <path d="M10 254 L44 252" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+
+    <!-- clear bluish drops -->
+    <path d="M4 258 C16 262 20 276 10 284 C0 290 -8 278 -2 266 C0 262 2 260 4 258 Z" fill="#8fd0e4" stroke="#181411" stroke-width="6"/>
+    <path d="M4 270 Q4 276 8 280" fill="none" stroke="#e9f8fc" stroke-width="3.5"/>
+    <path d="M36 300 C44 306 44 316 36 318 C28 316 28 306 36 300 Z" fill="#8fd0e4" stroke="#181411" stroke-width="5"/>
+    <circle cx="34" cy="310" r="2.5" fill="#e9f8fc"/>
+
+    <!-- needle hub -->
+    <path d="M58 236 L86 241 L86 271 L58 276 Z" fill="#5d8795" stroke="#181411" stroke-width="9"/>
+    <path d="M70 239 L70 273 M80 240 L80 272" fill="none" stroke="#181411" stroke-width="4.5" opacity=".75"/>
+    <path d="M64 243 L64 254" fill="none" stroke="#d8edf2" stroke-width="5" opacity=".75"/>
+
+    <!-- plunger rod -->
+    <rect x="280" y="245" width="142" height="22" rx="3" fill="#d7e0de" stroke="#181411" stroke-width="9"/>
+    <g fill="none" stroke="#181411" stroke-width="4" opacity=".6">
+      <path d="M306 248 L320 264 M326 248 L340 264 M346 248 L360 264 M366 248 L380 264"/>
+    </g>
+    <path d="M292 250 L394 250" fill="none" stroke="#fbf7ee" stroke-width="4" opacity=".8"/>
+
+    <!-- blue thumb rest -->
+    <rect x="416" y="208" width="46" height="96" rx="10" fill="#b7d3da" stroke="#181411" stroke-width="11"/>
+    <rect x="432" y="219" width="12" height="74" rx="6" fill="#4f9fbd" opacity=".88"/>
+    <path d="M424 220 Q421 238 422 256" fill="none" stroke="#f3fbfc" stroke-width="6" opacity=".75"/>
+    <path d="M425 280 L425 295 M436 280 L436 295 M447 280 L447 295" fill="none" stroke="#181411" stroke-width="4.5" opacity=".5"/>
+
+    <!-- finger flange -->
+    <rect x="280" y="198" width="28" height="116" rx="9" fill="#b7d3da" stroke="#181411" stroke-width="11"/>
+    <path d="M290 212 L290 250" fill="none" stroke="#f3fbfc" stroke-width="6" opacity=".8"/>
+    <path d="M290 268 L290 300" fill="none" stroke="#181411" stroke-width="5" opacity=".4"/>
+
+    <!-- clear glass barrel -->
+    <rect x="86" y="218" width="200" height="76" rx="17" fill="#e5f0f3"/>
+    <g clip-path="url(#barrelClip)">
+      <!-- air gap glass at the plunger end -->
+      <rect x="250" y="218" width="42" height="76" fill="#f2f8fa" opacity=".85"/>
+
+      <!-- clear bluish liquid -->
+      <path d="M92 224 L236 224 Q244 240 240 256 Q244 272 236 288 L92 288 Z" fill="#8fd0e4" stroke="#181411" stroke-width="7"/>
+      <path d="M94 276 Q168 288 240 274 L246 292 L90 292 Z" fill="#4f9fbd" opacity=".55"/>
+      <path d="M160 292 C204 292 232 280 246 258 L252 300 L140 300 Z" fill="url(#htInk)" opacity=".32"/>
+      <path d="M102 234 Q160 228 220 234" fill="none" stroke="#ddf5fb" stroke-width="7" opacity=".92"/>
+      <circle cx="168" cy="250" r="7" fill="#e9f8fc" stroke="#2e6f88" stroke-width="3.5"/>
+      <circle cx="196" cy="266" r="4.5" fill="#e9f8fc" stroke="#2e6f88" stroke-width="3"/>
+      <circle cx="142" cy="270" r="4" fill="#e9f8fc" stroke="#2e6f88" stroke-width="3"/>
+      <circle cx="214" cy="246" r="3.5" fill="#e9f8fc" stroke="#2e6f88" stroke-width="2.5"/>
+
+      <!-- rubber stopper -->
+      <rect x="234" y="227" width="22" height="58" rx="5" fill="#263b44" stroke="#181411" stroke-width="6"/>
+      <path d="M241 235 L241 250" fill="none" stroke="#6a8b97" stroke-width="4" opacity=".7"/>
+
+      <!-- glass shine in the air gap -->
+      <path d="M264 231 L264 244 M276 250 L276 268" fill="none" stroke="#ffffff" stroke-width="4.5" opacity=".8"/>
+
+      <!-- barrel ticks and glass highlight -->
+      <path d="M132 262 L132 276 M160 262 L160 276 M188 262 L188 276 M216 262 L216 276" fill="none" stroke="#fbf7ee" stroke-width="5" opacity=".9"/>
+      <path d="M112 228 Q166 223 220 227" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".88"/>
+      <path d="M96 232 L96 246" fill="none" stroke="#fbf7ee" stroke-width="6" opacity=".82"/>
+
+      <!-- glass halftone at bottom-right -->
+      <path d="M256 218 C276 238 274 278 250 294 L290 294 L290 218 Z" fill="url(#htSoft)" opacity=".75"/>
+    </g>
+    <rect x="86" y="218" width="200" height="76" rx="17" fill="none" stroke="#181411" stroke-width="11"/>
+    <path d="M272 230 L272 282" fill="none" stroke="#181411" stroke-width="4" opacity=".3"/>
+
+  </g>
+</svg>

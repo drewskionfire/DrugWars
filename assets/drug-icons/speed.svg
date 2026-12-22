@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <clipPath id="capsuleClip">
+      <rect x="86" y="176" width="340" height="160" rx="80"/>
+    </clipPath>
+    <clipPath id="pinkClip">
+      <path d="M164 174 C114 174 84 210 84 256 C84 302 114 338 164 338 L268 338 C290 338 300 318 296 296 L294 216 C292 192 284 174 262 174 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-34 256 254)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hard offset ink shadow -->
+    <rect x="86" y="176" width="340" height="160" rx="80" transform="translate(14 18)" fill="#181411"/>
+
+    <!-- cream-white half -->
+    <rect x="86" y="176" width="340" height="160" rx="80" fill="#f2e8d4"/>
+    <g clip-path="url(#capsuleClip)">
+      <path d="M300 336 C370 338 430 300 430 240 L430 344 L290 344 Z" fill="#181411" opacity=".16"/>
+      <path d="M306 300 C350 324 404 314 430 278 L432 344 L292 344 Z" fill="url(#htInk)" opacity=".55"/>
+      <path d="M324 212 C356 204 386 214 404 238" fill="none" stroke="#fffaf0" stroke-width="16" opacity=".95"/>
+      <circle cx="334" cy="198" r="6" fill="#fffaf0" opacity=".95"/>
+      <path d="M406 244 C410 250 411 258 409 264" fill="none" stroke="#fffaf0" stroke-width="9" opacity=".9"/>
+      <path d="M322 314 L344 322 M340 306 L360 314 M358 296 L376 304" fill="none" stroke="#181411" stroke-width="4.5" opacity=".55"/>
+    </g>
+
+    <!-- pink half, slightly oversized over the seam -->
+    <path d="M164 174 C114 174 84 210 84 256 C84 302 114 338 164 338 L268 338 C290 338 300 318 296 296 L294 216 C292 192 284 174 262 174 Z" fill="#d98b98"/>
+    <g clip-path="url(#pinkClip)">
+      <path d="M112 310 C150 332 236 326 290 286 L300 348 L92 348 Z" fill="#8f4659" opacity=".55"/>
+      <path d="M138 320 C190 326 250 312 290 282 L300 348 L112 348 Z" fill="url(#htInk)" opacity=".45"/>
+      <path d="M112 236 C122 202 152 188 194 188" fill="none" stroke="#f8d8dc" stroke-width="14" opacity=".95"/>
+      <path d="M106 258 C106 250 108 242 112 234" fill="none" stroke="#f8d8dc" stroke-width="10" opacity=".92"/>
+      <circle cx="124" cy="202" r="5" fill="#fff7f0" opacity=".95"/>
+      <path d="M228 312 L246 320 M244 304 L260 312" fill="none" stroke="#181411" stroke-width="4.5" opacity=".5"/>
+      <path d="M292 214 L296 298" fill="none" stroke="#181411" stroke-width="7" opacity=".35"/>
+    </g>
+    <path d="M164 174 C114 174 84 210 84 256 C84 302 114 338 164 338 L268 338 C290 338 300 318 296 296 L294 216 C292 192 284 174 262 174 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- capsule seam and outline -->
+    <path d="M296 212 C300 236 300 272 294 300" fill="none" stroke="#181411" stroke-width="8"/>
+    <rect x="86" y="176" width="340" height="160" rx="80" fill="none" stroke="#181411" stroke-width="11"/>
+
+  </g>
+</svg>

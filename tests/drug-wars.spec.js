@@ -423,7 +423,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'flake',
         name: 'PURE FLAKE',
         price: 32000,
-        icon: '💎',
+        icon: './assets/drug-icons/pure-flake.svg',
         high: {
           days: 3,
           bonus: '+25% fight odds',
@@ -439,7 +439,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'syrup',
         name: 'SYRUP',
         price: 9000,
-        icon: { symbol: 'i-cup-soda', className: 'text-amber-300' },
+        icon: './assets/drug-icons/syrup.svg',
         high: {
           days: 3,
           bonus: '+25% respect from sales',
@@ -455,7 +455,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'redrock',
         name: 'RED ROCK',
         price: 16000,
-        icon: { symbol: 'i-mountain', className: 'text-rose-400' },
+        icon: './assets/drug-icons/red-rock.svg',
         high: {
           days: 4,
           bonus: 'Fines 40% lower',
@@ -512,7 +512,8 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await expect(page.locator('#faction-modal-title')).toHaveText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#faction-modal-state')).toHaveText('GEORGIA STATE FACTION');
   await expect(page.locator('#faction-exclusive-name')).toContainText('SYRUP');
-  await expect(page.locator('#faction-exclusive-name svg use')).toHaveAttribute('href', '#i-cup-soda');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('src', './assets/drug-icons/syrup.svg');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('data-drug-icon', 'syrup');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$9,000 high retail');
   await page.locator('#faction-tribute-btn').click();
   expect(await page.evaluate(() => ({
@@ -523,15 +524,15 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
-  await expect(page.locator('#market-list > div')).toHaveCount(9);
+  await expect(page.locator('#market-list > div')).toHaveCount(11);
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
   await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
   await expect(syrupCard).toContainText('$9,000');
-  await expect(syrupCard.locator('svg use')).toHaveAttribute('href', '#i-cup-soda');
+  await expect(syrupCard.locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/syrup.svg');
   await expect(page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' })).toHaveCount(0);
   await syrupCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
-  await expect(page.locator('#modal-drug-icon svg use')).toHaveAttribute('href', '#i-cup-soda');
+  await expect(page.locator('#modal-drug-icon img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/syrup.svg');
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   await closeMarket(page);
@@ -544,13 +545,14 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal-state')).toHaveText('TEXAS STATE FACTION');
   await expect(page.locator('#faction-exclusive-name')).toContainText('RED ROCK');
-  await expect(page.locator('#faction-exclusive-name svg use')).toHaveAttribute('href', '#i-mountain');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('src', './assets/drug-icons/red-rock.svg');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('data-drug-icon', 'redrock');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$16,000 high retail');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
   const redrockCard = page.locator('#market-list > div').filter({ hasText: 'RED ROCK' });
-  await expect(redrockCard.locator('svg use')).toHaveAttribute('href', '#i-mountain');
+  await expect(redrockCard.locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/red-rock.svg');
   await closeMarket(page);
 });
 
@@ -699,8 +701,8 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-net-worth')).toHaveText('-$3,500');
   await expect(page.locator('#trap-perk')).toContainText('No perk yet');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
-  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('svg use')).toHaveAttribute('href', '#i-cup-soda');
-  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('svg use')).toHaveAttribute('href', '#i-mountain');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/syrup.svg');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/red-rock.svg');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
   await expect(page.locator('#trap-factions')).toContainText('SUNSHINE HARVEST MINISTRIES');
@@ -936,7 +938,7 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
 
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
-  await expect(page.locator('#market-list > div')).toHaveCount(9);
+  await expect(page.locator('#market-list > div')).toHaveCount(11);
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await expect(weedCard).toContainText('$550');
   await expect(weedCard).toContainText('Own: 0');
@@ -1272,7 +1274,7 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
   await clickPolice(page, 'FIGHT BACK');
   await expectGameMessage(page, 'You were outgunned! Caught 59 damage, lost $1,400, and lost some inventory!', 'danger');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: shot');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatar-shot-128.png');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-shot-128.png');
   expect(await page.evaluate(() => {
     const avatar = document.getElementById('player-avatar');
     return { complete: avatar.complete, width: avatar.naturalWidth, height: avatar.naturalHeight };
@@ -1364,7 +1366,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
     title: 'WASTED',
     subtitle: 'Officer Hardass got you. Game ended on Day 3',
     iconImgAlt: 'Player avatar: dead',
-    iconImgSrc: './assets/avatar-dead-128.png',
+    iconImgSrc: './assets/avatars/avatar-dead-128.png',
     cash: '$240',
     bank: '$2,205',
     debt: '$9,075',
