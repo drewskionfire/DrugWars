@@ -32,6 +32,96 @@ async function openTransitToAtlanta(page) {
   await expect(page.locator('#transit-modal')).toBeVisible();
 }
 
+test('travel with no drugs skips all checks and negative encounters', async ({ page }) => {
+  // All zero rolls: a courier check or a police raid would both fail.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    health: state.health,
+    cash: state.cash,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', health: 100, cash: 2000 });
+});
+
+test('travel with no drugs skips a hostile faction ambush', async ({ page }) => {
+  await page.evaluate(() => {
+    const faction = getFactionForLocation('MIAMI');
+    state.reputation[faction.state] = -40;
+    updateUI();
+  });
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'FT. LAUDERDALE' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    health: state.health,
+    factionStatus: getFactionStatusForLocation(state.location),
+  }));
+  expect(s).toEqual({ day: 2, location: 'FT. LAUDERDALE', health: 100, factionStatus: 'Hostile' });
+});
+
+test('travel with drugs in a Friendly state skips police raids and faction ambushes', async ({ page }) => {
+  await page.evaluate(() => {
+    const faction = getFactionForLocation('MIAMI');
+    state.reputation[faction.state] = 40;
+    state.inventory.cocaine = 1;
+    state.costBasis.cocaine = 0;
+    updateUI();
+  });
+  // A zero raid roll would start a police raid, and a Hostile faction would ambush.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'FT. LAUDERDALE' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    health: state.health,
+    factionStatus: getFactionStatusForLocation(state.location),
+    cocaine: state.inventory.cocaine,
+  }));
+  expect(s).toEqual({ day: 2, location: 'FT. LAUDERDALE', health: 100, factionStatus: 'Friendly', cocaine: 1 });
+});
+
+test('defying a faction with no drugs turns it Hostile without an ambush', async ({ page }) => {
+  await page.evaluate(() => {
+    const faction = getFactionForLocation('MIAMI');
+    state.reputation[faction.state] = -20;
+    updateUI();
+  });
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
+  await page.locator('#faction-defy-btn').click();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await expect(page.locator('#faction-modal-status')).toHaveText('Hostile');
+  await expect(page.locator('#faction-effects')).toContainText('They ambush you on every arrival while you carry drugs.');
+  const s = await page.evaluate(() => ({
+    reputation: getFactionReputation(getFactionForLocation('MIAMI')),
+    status: getFactionStatusForLocation('MIAMI'),
+    health: state.health,
+  }));
+  expect(s).toEqual({ reputation: -40, status: 'Hostile', health: 100 });
+});
+
 test('transit modal opens on cross-state travel with drugs', async ({ page }) => {
   await page.evaluate(() => {
     state.inventory.cocaine = 5;
@@ -147,10 +237,10 @@ test('buying back the seized stash restores inventory and costs cash', async ({ 
   expect(s).toEqual({ cash: 500000 - before.cost, cocaine: 5, seized: null });
 });
 
-test('large loads offer boat and aircraft delivery', async ({ page }) => {
+test('large loads of 50 units offer boat and aircraft delivery', async ({ page }) => {
   await page.evaluate(() => {
-    state.inventory.cocaine = 10000;
-    state.costBasis.cocaine = 10000;
+    state.inventory.cocaine = 50;
+    state.costBasis.cocaine = 50;
     updateUI();
   });
   await openTransitToAtlanta(page);
@@ -166,7 +256,20 @@ test('large loads offer boat and aircraft delivery', async ({ page }) => {
     location: state.location,
     cocaine: state.inventory.cocaine,
   }));
-  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 10000 });
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 50 });
+});
+
+test('less than 50 units of one drug still offers courier and stealth delivery', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 49;
+    state.costBasis.cocaine = 49;
+    updateUI();
+  });
+  await openTransitToAtlanta(page);
+  await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'SHIP BY BOAT', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toHaveCount(0);
 });
 
 test('scent spray makes a courier shipment arrive safely', async ({ page }) => {

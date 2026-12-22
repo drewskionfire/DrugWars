@@ -10,6 +10,9 @@ const COAT_UPGRADE_COST = 3000;
 const COAT_UPGRADE_AMOUNT = 50;
 const SCENT_SPRAY_COST = 100;
 const SCENT_SPRAY_UNITS_PER_KG = 1000;
+// A large load is 50 or more units of one drug. The coat holds at most 150
+// units, so normal play can reach this threshold.
+const LARGE_LOAD_UNITS = 50;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
@@ -2650,6 +2653,12 @@ function performTravel(loc) {
     generatePrices();
     updateUI();
 
+    // Traveling with no drugs has no checks and no negative encounters.
+    if (getTotalDrugUnits() === 0) {
+        saveGame();
+        return;
+    }
+
     const factionStatus = getFactionStatusForLocation(state.location);
     if (factionStatus === FACTION_STATUS.FRIENDLY) {
         saveGame();
@@ -2686,7 +2695,7 @@ function openTransitModal(dest) {
     const container = document.getElementById('transit-shipping-options');
     if (container) {
         container.replaceChildren();
-        const large = getAllDrugs().some(drug => (state.inventory[drug.id] ?? 0) >= 10000);
+        const large = getAllDrugs().some(drug => (state.inventory[drug.id] ?? 0) >= LARGE_LOAD_UNITS);
         const options = large
             ? [
                 { key: 'boat', label: 'SHIP BY BOAT', desc: 'Cheap, less reliable' },
@@ -3423,9 +3432,9 @@ function renderFactionState() {
     const effects = document.getElementById('faction-effects');
     if (effects) {
         const statusRules = status === FACTION_STATUS.HOSTILE
-            ? ['They attack you on arrival.', 'Faction fights are 2x tougher than police fights.', 'Exclusive drug sales are locked.']
+            ? ['They ambush you on every arrival while you carry drugs.', 'Faction fights are 2x tougher than police fights.', 'Their exclusive drug cannot be bought.']
             : status === FACTION_STATUS.FRIENDLY
-                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
+                ? ['No arrival checks in this state: no police raids and no faction ambushes.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
         effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
             const item = document.createElement('li');
@@ -3622,7 +3631,8 @@ function defyFaction() {
     const wasHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
     adjustFactionReputation(state.location, -FACTION_DEFY_PENALTY);
     const isHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
-    if (isHostile && !wasHostile) {
+    // Carrying no drugs has no negative encounters, the same as travel.
+    if (isHostile && !wasHostile && getTotalDrugUnits() > 0) {
         closeFactionModal();
         updateUI();
         triggerFactionAttack();
