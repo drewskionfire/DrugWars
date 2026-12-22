@@ -154,6 +154,7 @@ test('scent spray can be bought in the gun shop', async ({ page }) => {
   await page.evaluate(() => { state.cash = 5000; updateUI(); });
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
+  await expect(page.locator('#gun-modal')).toContainText('1 unit covers 50 drug units in transit');
   await page.locator('#scent-spray-btn').click();
   const spray = await page.evaluate(() => state.scentSpray);
   expect(spray).toBe(1);
@@ -304,6 +305,36 @@ test('scent spray makes a courier shipment arrive safely', async ({ page }) => {
     seized: state.seizedInventory,
   }));
   expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 5, costBasis: 1000, scentSpray: 0, seized: null });
+});
+
+test('scent spray covers 50 drug units, so a full coat needs 2 or 3 units', async ({ page }) => {
+  const needed = await page.evaluate(() => [0, 1, 50, 51, 100, 150].map(units => getScentSprayNeeded(units)));
+  expect(needed).toEqual([0, 1, 1, 2, 2, 3]);
+
+  // A full 150-slot coat needs 3 units. Two units are not enough.
+  await page.evaluate(() => {
+    state.coatMax = 150;
+    state.inventory.cocaine = 150;
+    state.costBasis.cocaine = 1500;
+    state.scentSpray = 2;
+    updateUI();
+  });
+  await openTransitToAtlanta(page);
+  await expect(page.locator('#transit-modal')).toContainText('1 unit covers 50 drug units. A 100-slot coat needs 2 units; a 150-slot coat needs 3.');
+  await expect(page.locator('#transit-inventory-summary')).toHaveText('Carrying 150 drug units. Scent spray needed: 3 unit(s) (50 drug units each). You have 2.');
+  await expect(page.locator('#transit-scent-btn')).toBeDisabled();
+  await page.locator('#transit-modal [aria-label="Cancel Transit"]').click();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+
+  // Three units cover the full coat and are all used.
+  await page.evaluate(() => { state.scentSpray = 3; updateUI(); });
+  await openTransitToAtlanta(page);
+  const scentBtn = page.locator('#transit-scent-btn');
+  await expect(scentBtn).toBeEnabled();
+  await scentBtn.click();
+  await expect(scentBtn).toBeDisabled();
+  await expect(page.locator('#transit-inventory-summary')).toHaveText('Carrying 150 drug units. Scent spray needed: 3 unit(s) (50 drug units each). You have 0.');
+  expect(await page.evaluate(() => state.scentSpray)).toBe(0);
 });
 
 test('declining the buy-back keeps the stash seized', async ({ page }) => {

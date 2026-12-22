@@ -1572,7 +1572,7 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
   expect(await readState(page)).toMatchObject({ day: 6, health: 100, cash: 500, bank: 1050, debt: 5500 });
 });
 
-test('clinic: checkup is blocked at full health, without enough cash, and on day 30', async ({ page }) => {
+test('clinic: checkup is blocked at full health and without enough cash, and ends the run on day 30', async ({ page }) => {
   await page.evaluate(() => { state.health = 100; state.cash = 2000; updateUI(); });
   await page.locator('#clinic-stat-btn').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
@@ -1593,13 +1593,20 @@ test('clinic: checkup is blocked at full health, without enough cash, and on day
   expect(await readState(page)).toMatchObject({ day: 2, health: 40, cash: 1499 });
   await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
 
+  // Day 30 uses the same rule as travel: the checkup spends the last day and
+  // the run ends after it.
   await page.evaluate(() => { state.health = 40; state.cash = 2000; state.day = 30; updateUI(); });
   await page.locator('#clinic-stat-btn').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
-  await expect(page.locator('#clinic-heal-label')).toHaveText('NO DAYS LEFT');
-  await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
-  await expect(page.locator('#clinic-note')).toHaveText('Today is the last day. There is no time for a checkup.');
-  await page.evaluate(() => useClinic());
-  expect(await readState(page)).toMatchObject({ day: 30, health: 40, cash: 2000 });
-  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#clinic-heal-label')).toHaveText('FULL CHECKUP — $1,500 + 1 DAY');
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+  await expect(page.locator('#clinic-note')).toHaveText('Today is the last day. The checkup heals you, spends the last day, and ends the run.');
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('30 DAYS COMPLETED!');
+  await expect(page.locator('#end-mode')).toHaveText('CLASSIC');
+  expect(await readState(page)).toMatchObject({ day: 31, health: 100, maxHealth: 100, cash: 500, bank: 0, debt: 6050 });
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsRunHistory')));
+  expect(history.runs[0]).toMatchObject({ mode: 'classic', day: 30, result: 'survived' });
 });

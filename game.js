@@ -9,7 +9,10 @@ const MAX_COAT_CAPACITY = 150;
 const COAT_UPGRADE_COST = 3000;
 const COAT_UPGRADE_AMOUNT = 50;
 const SCENT_SPRAY_COST = 100;
-const SCENT_SPRAY_UNITS_PER_KG = 1000;
+// One scent spray unit covers 50 drug units, the same size as one coat upgrade.
+// A full starting coat (100 slots) needs 2 units. A full upgraded coat (150
+// slots) needs 3 units.
+const SCENT_SPRAY_UNITS_COVERED = 50;
 // A large load is 50 or more units of one drug. The coat holds at most 150
 // units, so normal play can reach this threshold.
 const LARGE_LOAD_UNITS = 50;
@@ -341,6 +344,17 @@ function getRunMode(modeId = state.mode) {
 
 function hasDayLimit() {
     return state.maxDays !== null && state.maxDays !== undefined;
+}
+
+// Travel and the clinic both spend one day. The last day uses one rule for
+// both: the action still works, the day advances past the limit, and the run
+// ends after it.
+function isLastRunDay() {
+    return hasDayLimit() && state.day >= state.maxDays;
+}
+
+function isPastLastRunDay() {
+    return hasDayLimit() && state.day > state.maxDays;
 }
 
 function getRunModeRaidBonus() {
@@ -2613,7 +2627,11 @@ function getTotalDrugUnits() {
 
 function getScentSprayNeeded(units = getTotalDrugUnits()) {
     if (units <= 0) return 0;
-    return Math.max(1, Math.ceil(units / SCENT_SPRAY_UNITS_PER_KG));
+    return Math.max(1, Math.ceil(units / SCENT_SPRAY_UNITS_COVERED));
+}
+
+function getTransitScentSummary(needed) {
+    return `Carrying ${getTotalDrugUnits()} drug units. Scent spray needed: ${needed} unit(s) (${SCENT_SPRAY_UNITS_COVERED} drug units each). You have ${state.scentSpray}.`;
 }
 
 function getLocationStateCode(loc) {
@@ -2644,7 +2662,7 @@ function performTravel(loc) {
 
     closeTravelModal();
 
-    if (hasDayLimit() && state.day > state.maxDays) {
+    if (isPastLastRunDay()) {
         endGame();
         return;
     }
@@ -2683,7 +2701,7 @@ function openTransitModal(dest) {
     const needed = getScentSprayNeeded();
     const summary = document.getElementById('transit-inventory-summary');
     if (summary) {
-        summary.textContent = `Carrying ${getTotalDrugUnits()} units. Scent spray needed: ${needed} unit(s). You have ${state.scentSpray}.`;
+        summary.textContent = getTransitScentSummary(needed);
     }
     const scentStatus = document.getElementById('transit-scent-status');
     if (scentStatus) scentStatus.textContent = state.transitScentApplied ? 'Scent spray applied.' : 'No scent spray applied.';
@@ -2748,7 +2766,7 @@ function useScentSpray() {
     }
     const summary = document.getElementById('transit-inventory-summary');
     if (summary) {
-        summary.textContent = `Carrying ${getTotalDrugUnits()} units. Scent spray needed: ${needed} unit(s). You have ${state.scentSpray}.`;
+        summary.textContent = getTransitScentSummary(needed);
     }
     playGameSound('buy');
     updateUI();
@@ -3088,16 +3106,15 @@ function getClinicAvailability() {
     if (state.health >= state.maxHealth) {
         return { canUse: false, label: 'HEALTH IS FULL', note: 'Your health is already full. No checkup needed.' };
     }
-    if (hasDayLimit() && state.day >= state.maxDays) {
-        return { canUse: false, label: 'NO DAYS LEFT', note: 'Today is the last day. There is no time for a checkup.' };
-    }
     if (state.cash < CLINIC_COST) {
         return { canUse: false, label: 'NOT ENOUGH CASH', note: `You need ${formatMoney(CLINIC_COST)} in cash for a checkup.` };
     }
     return {
         canUse: true,
         label: `FULL CHECKUP — ${formatMoney(CLINIC_COST)} + 1 DAY`,
-        note: 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
+        note: isLastRunDay()
+            ? 'Today is the last day. The checkup heals you, spends the last day, and ends the run.'
+            : 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
     };
 }
 
@@ -3138,7 +3155,7 @@ function useClinic() {
     closeClinicModal();
     clearAvatarReaction();
     playGameSound('heal');
-    if (hasDayLimit() && state.day > state.maxDays) {
+    if (isPastLastRunDay()) {
         endGame();
         return;
     }
