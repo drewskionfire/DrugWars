@@ -775,7 +775,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
   await expect(page.locator('#faction-panel-status')).toHaveText('FRIENDLY');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$24,000 (25% off $32,000)');
-  await expect(page.locator('#faction-effects')).toContainText('No enemy attacks in this state.');
+  await expect(page.locator('#faction-effects')).toContainText('No arrival checks in this state: no police raids and no faction ambushes.');
   await expect(page.locator('#faction-effects')).toContainText('Regular goods cost 50% less to buy and sell here.');
   await expect(page.locator('#faction-effects')).toContainText('Sell goods in other states for full price.');
   await expect(page.locator('#faction-effects')).toContainText('Exclusive drug is 25% off.');
@@ -826,6 +826,8 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await closeMarket(page);
 
   // Friendly states have no police or faction attacks, even with a 0 raid roll.
+  // Carry a drug so arrival checks would run in any other state.
+  await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; updateUI(); });
   await setTravelRandom(page, 0.5, 0);
   await openTravel(page);
   await clickTravel(page, 'FT. LAUDERDALE');
@@ -871,10 +873,12 @@ test('factions: hostile status locks the exclusive drug, ambushes on arrival, an
   await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
   await expect(page.locator('#gun-modal')).toBeHidden();
 
-  // -20 reputation is still Neutral. Defying the faction pushes it to -40 (Hostile) and triggers an attack.
+  // -20 reputation is still Neutral. Carry a drug so defying to Hostile (-40) triggers an ambush.
   await page.evaluate(() => {
     const faction = getFactionForLocation('MIAMI');
     state.reputation[faction.state] = -20;
+    state.inventory.cocaine = 1;
+    state.costBasis.cocaine = 0;
     updateUI();
   });
   await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');

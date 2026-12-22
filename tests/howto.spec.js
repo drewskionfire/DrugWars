@@ -56,7 +56,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('regular goods cost 50% less to buy and sell in their cities');
   await expect(modal).toContainText('local sales pay the same low price as local buys');
   await expect(modal).toContainText('Sell goods in other states for full price.');
-  await expect(modal).toContainText('At -30 rep they become Hostile');
+  await expect(modal).toContainText('At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs.');
   await expect(modal).toContainText('City starting prices are close together, so the daily swing can change the best buy and sell cities.');
   await expect(modal).toContainText('The Street Market sells only the drugs in stock in your city.');
   await expect(modal).toContainText('PAINKILLERS: FLORIDA (MIAMI, FT. LAUDERDALE, WEST PALM BEACH, TALLAHASSEE, JACKSONVILLE, GAINESVILLE), GEORGIA (ATLANTA, SAVANNAH), and TEXAS (DALLAS, HOUSTON, AUSTIN).');
@@ -67,6 +67,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
   await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');
+  await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
+  await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');
 
   // A reload before Start Playing does not save the run, so the panel returns.
   await page.reload();

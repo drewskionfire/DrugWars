@@ -186,9 +186,12 @@ test('winning a faction fight adds 10 respect', async ({ page }) => {
   await page.goto('/');
 
   // Defying from -20 pushes the Florida Cartel to Hostile (-40) and starts an ambush.
+  // Carry a drug so the Hostile ambush applies.
   await page.evaluate(() => {
     const faction = getFactionForLocation('MIAMI');
     state.reputation[faction.state] = -20;
+    state.inventory.weed = 1;
+    state.costBasis.weed = 0;
     updateUI();
   });
   // The sticky main-screen launchers can cover this button, so open the modal directly.
