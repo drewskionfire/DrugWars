@@ -90,6 +90,8 @@ test('game actions play sounds and the mute button stops them until unmuted', as
   await expectSound(page, 'travel', 3);
 
   // A police raid on arrival uses the travel sound; getting caught plays the hurt sound.
+  // Carry a drug so the arrival raid check runs.
+  await page.evaluate(() => { state.inventory.weed = 1; state.costBasis.weed = 0; updateUI(); });
   await travelTo(page, 'WEST PALM BEACH', 0);
   await expect(page.locator('#police-modal')).toBeVisible();
   await expectSound(page, 'travel', 4);

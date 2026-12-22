@@ -2650,6 +2650,12 @@ function performTravel(loc) {
     generatePrices();
     updateUI();
 
+    // Traveling with no drugs has no checks and no negative encounters.
+    if (getTotalDrugUnits() === 0) {
+        saveGame();
+        return;
+    }
+
     const factionStatus = getFactionStatusForLocation(state.location);
     if (factionStatus === FACTION_STATUS.FRIENDLY) {
         saveGame();

@@ -154,6 +154,14 @@ async function travelWithoutRaid(page, destination) {
 }
 
 async function triggerRaid(page, destination) {
+  // Travel checks need at least one drug in the inventory.
+  await page.evaluate(() => {
+    if (getTotalDrugUnits() === 0) {
+      state.inventory.cocaine = 1;
+      state.costBasis.cocaine = 0;
+      updateUI();
+    }
+  });
   await setRandom(page, 0);
   await openTravel(page);
   await clickTravel(page, destination);
@@ -330,6 +338,8 @@ test('locations: starts in Miami with 15 cities across three states and hidden d
 test('danger: dangerous cities raid more often and stay unmarked in the travel list', async ({ page }) => {
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   let current = (await readState(page)).location;
+  // Carry one drug so every arrival runs its checks. Cross-state trips ship it by stealth delivery.
+  await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; updateUI(); });
 
   for (const loc of locations) {
     if (loc.name === current) continue;
@@ -337,7 +347,13 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
     await setTravelRandom(page, 0.5, 0.29);
     await openTravel(page);
     await expect(page.locator('#travel-list')).not.toContainText('*');
+    const crossState = await page.evaluate(dest => isCrossStateTravel(dest), loc.name);
     await clickTravel(page, loc.name);
+    if (crossState) {
+      await expect(page.locator('#transit-modal')).toBeVisible();
+      await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
+      await expect(page.locator('#transit-modal')).toBeHidden();
+    }
     current = loc.name;
 
     const modal = page.locator('#police-modal');
@@ -899,6 +915,8 @@ test('factions: hostile status locks the exclusive drug, ambushes on arrival, an
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   // Hostile arrival forces an ambush instead of a police roll. Safe city escape chance is 60% / 2 = 30%.
+  // Carry a drug so arrival checks run.
+  await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; updateUI(); });
   await setTravelRandom(page, 0.5, 0.99);
   await openTravel(page);
   await clickTravel(page, 'FT. LAUDERDALE');

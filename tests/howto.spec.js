@@ -66,6 +66,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Sale-price highs pay in other cities, not in the city where the high started.');
   await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
   await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');
+  await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');
 
   // A reload before Start Playing does not save the run, so the panel returns.
   await page.reload();

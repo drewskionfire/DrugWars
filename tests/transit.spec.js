@@ -32,6 +32,47 @@ async function openTransitToAtlanta(page) {
   await expect(page.locator('#transit-modal')).toBeVisible();
 }
 
+test('travel with no drugs skips all checks and negative encounters', async ({ page }) => {
+  // All zero rolls: a courier check or a police raid would both fail.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    health: state.health,
+    cash: state.cash,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', health: 100, cash: 2000 });
+});
+
+test('travel with no drugs skips a hostile faction ambush', async ({ page }) => {
+  await page.evaluate(() => {
+    const faction = getFactionForLocation('MIAMI');
+    state.reputation[faction.state] = -40;
+    updateUI();
+  });
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'FT. LAUDERDALE' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#faction-attack-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    health: state.health,
+    factionStatus: getFactionStatusForLocation(state.location),
+  }));
+  expect(s).toEqual({ day: 2, location: 'FT. LAUDERDALE', health: 100, factionStatus: 'Hostile' });
+});
+
 test('transit modal opens on cross-state travel with drugs', async ({ page }) => {
   await page.evaluate(() => {
     state.inventory.cocaine = 5;

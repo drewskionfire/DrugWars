@@ -90,6 +90,14 @@ async function travelTo(page, destination) {
 }
 
 async function triggerRaid(page, destination) {
+  // Travel checks need at least one drug in the inventory.
+  await page.evaluate(() => {
+    if (getTotalDrugUnits() === 0) {
+      state.inventory.cocaine = 1;
+      state.costBasis.cocaine = 0;
+      updateUI();
+    }
+  });
   await setRandom(page, 0);
   await travelTo(page, destination);
   await expect(page.locator('#police-modal')).toBeVisible();
