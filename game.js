@@ -134,13 +134,13 @@ const RESPECT_RANKS = [
 const initialAvatarSrc = document.getElementById('player-avatar')?.getAttribute('src') || '';
 const AVATAR_EMOTIONS = {
     neutral: initialAvatarSrc,
-    happy: './assets/avatar-happy-128.png',
-    worried: './assets/avatar-worried-128.png',
-    angry: './assets/avatar-angry-128.png',
-    dead: './assets/avatar-dead-128.png',
-    stoned: './assets/avatar-stoned-128.png',
-    sick: './assets/avatar-sick-128.png',
-    shot: './assets/avatar-shot-128.png'
+    happy: './assets/avatars/avatar-happy-128.png',
+    worried: './assets/avatars/avatar-worried-128.png',
+    angry: './assets/avatars/avatar-angry-128.png',
+    dead: './assets/avatars/avatar-dead-128.png',
+    stoned: './assets/avatars/avatar-stoned-128.png',
+    sick: './assets/avatars/avatar-sick-128.png',
+    shot: './assets/avatars/avatar-shot-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const GAME_MESSAGE_DURATION_MS = 6000;
@@ -322,6 +322,7 @@ const FACTIONS = [
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
+const ALL_DRUGS = [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug)];
 
 function getRunMode(modeId = state.mode) {
     return RUN_MODES[modeId] || RUN_MODES[DEFAULT_RUN_MODE];
@@ -434,7 +435,7 @@ function getDrugAvailabilityHelpText() {
 }
 
 function getAllDrugs() {
-    return [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug)];
+    return ALL_DRUGS;
 }
 
 function findDrug(drugId) {
@@ -443,11 +444,6 @@ function findDrug(drugId) {
 
 function isFactionExclusiveDrug(drugId) {
     return FACTIONS.some(faction => faction.exclusiveDrug.id === drugId);
-}
-
-function getDrugHigh(drugId) {
-    const drug = findDrug(drugId);
-    return drug && drug.high ? drug.high : null;
 }
 
 function getActiveHigh() {

@@ -140,7 +140,7 @@ test('buying a drug starts the high, keeps the stoned avatar for the full high, 
   let s = await readState(page);
   expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: stoned');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatar-stoned-128.png');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-stoned-128.png');
   await expect(page.locator('#high-status-row')).toBeVisible();
   await expect(page.locator('#stat-high-drug')).toHaveText('WEED');
   await expect(page.locator('#stat-high-days')).toHaveText('2 DAYS LEFT');

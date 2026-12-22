@@ -46,7 +46,7 @@
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
     <div id="app-backdrop" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <img id="app-backdrop-bg" src="./assets/main-app-bg.jpg" alt="" width="1920" height="1080" draggable="false" class="absolute inset-0 h-full w-full object-cover object-center">
+        <img id="app-backdrop-bg" src="./assets/media/main-app-bg.jpg" alt="" width="1920" height="1080" draggable="false" class="absolute inset-0 h-full w-full object-cover object-center">
         <div class="absolute inset-0 bg-gradient-to-b from-[#060913]/20 via-[#060913]/35 to-[#060913]/65"></div>
     </div>
 
@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.5.2</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.6.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -104,7 +104,7 @@
             </div>
             <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none mx-auto">
                 <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                <img id="player-avatar" src="./assets/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
             </span>
             <div class="flex flex-col gap-0.5 shrink-0">
                 <button id="sound-btn" type="button" onclick="toggleSound()" aria-label="Mute sound" title="Mute sound" class="btn-3d btn-3d-slate w-10 h-7 flex items-center justify-center rounded-lg text-slate-200 hover:text-white">
@@ -1115,7 +1115,7 @@
 
             <!-- Splash / Loading Screen -->
             <div id="splash-screen" class="absolute inset-0 hidden bg-[#070312]">
-                <video id="splash-video" src="./assets/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
+                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/85" aria-hidden="true"></div>
                 <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-5 pb-7 pt-10">
                     <div id="loading-log" class="h-5 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 [text-shadow:0_0_8px_rgba(34,211,238,0.65)]" aria-live="off">&gt; initializing night drive systems...</div>
@@ -1137,7 +1137,7 @@
                 </div>
             </div>
             <!-- Splash music loop -->
-            <audio id="splash-music" src="./assets/splash-music.mp3" preload="auto" loop playsinline></audio>
+            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
         </div>
 
     </div>

@@ -1272,7 +1272,7 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
   await clickPolice(page, 'FIGHT BACK');
   await expectGameMessage(page, 'You were outgunned! Caught 59 damage, lost $1,400, and lost some inventory!', 'danger');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: shot');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatar-shot-128.png');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-shot-128.png');
   expect(await page.evaluate(() => {
     const avatar = document.getElementById('player-avatar');
     return { complete: avatar.complete, width: avatar.naturalWidth, height: avatar.naturalHeight };
@@ -1364,7 +1364,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
     title: 'WASTED',
     subtitle: 'Officer Hardass got you. Game ended on Day 3',
     iconImgAlt: 'Player avatar: dead',
-    iconImgSrc: './assets/avatar-dead-128.png',
+    iconImgSrc: './assets/avatars/avatar-dead-128.png',
     cash: '$240',
     bank: '$2,205',
     debt: '$9,075',
