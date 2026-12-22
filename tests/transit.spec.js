@@ -18,6 +18,20 @@ test.afterEach(async ({ page }) => {
   expect(page._errors, 'browser errors').toEqual([]);
 });
 
+async function setRandomSequence(page, values) {
+  await page.evaluate(sequence => {
+    Math.random = () => (sequence.length ? sequence.shift() : 0.99);
+  }, values);
+}
+
+async function openTransitToAtlanta(page) {
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await expect(page.locator('#transit-modal')).toBeVisible();
+}
+
 test('transit modal opens on cross-state travel with drugs', async ({ page }) => {
   await page.evaluate(() => {
     state.inventory.cocaine = 5;
@@ -53,4 +67,104 @@ test('scent spray can be bought in the gun shop', async ({ page }) => {
   await page.locator('#scent-spray-btn').click();
   const spray = await page.evaluate(() => state.scentSpray);
   expect(spray).toBe(1);
+});
+
+test('courier failure lets rivals steal part of the stash', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    updateUI();
+  });
+  // 0.7 fails the courier (needs below 0.6), 0.6 keeps the police out of it,
+  // and 0.0 leaves 25% of the stash: floor(5 * 0.25) = 1.
+  await setRandomSequence(page, [0.7, 0.6, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Rivals robbed part of your shipment in transit!');
+  await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'danger');
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cocaine: state.inventory.cocaine,
+    costBasis: state.costBasis.cocaine,
+    seized: state.seizedInventory,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 1, costBasis: 200, seized: null });
+});
+
+test('police seizure opens the buy-back modal', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    state.cash = 500000;
+    updateUI();
+  });
+  // 0.7 fails the courier and 0.0 makes it a police seizure.
+  await setRandomSequence(page, [0.7, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeVisible();
+  await expect(page.locator('#game-message-text')).toHaveText('Police seized your shipment in transit!');
+  const s = await page.evaluate(() => ({
+    location: state.location,
+    cocaine: state.inventory.cocaine,
+    seizedCocaine: state.seizedInventory ? state.seizedInventory.cocaine : null,
+    cost: formatMoney(state.prices.cocaine * 5),
+  }));
+  expect(s.location).toBe('ATLANTA');
+  expect(s.cocaine).toBe(0);
+  expect(s.seizedCocaine).toBe(5);
+  await expect(page.locator('#buyback-cost')).toHaveText(s.cost);
+});
+
+test('buying back the seized stash restores inventory and costs cash', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    state.cash = 500000;
+    updateUI();
+  });
+  await setRandomSequence(page, [0.7, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeVisible();
+  const before = await page.evaluate(() => ({
+    cash: state.cash,
+    cost: state.prices.cocaine * 5,
+  }));
+  expect(before.cash).toBe(500000);
+  await page.locator('#buyback-modal').getByRole('button', { name: 'BUY BACK STASH', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('You bought back your seized stash.');
+  const s = await page.evaluate(() => ({
+    cash: state.cash,
+    cocaine: state.inventory.cocaine,
+    seized: state.seizedInventory,
+  }));
+  expect(s).toEqual({ cash: 500000 - before.cost, cocaine: 5, seized: null });
+});
+
+test('large loads offer boat and aircraft delivery', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 10000;
+    state.costBasis.cocaine = 10000;
+    updateUI();
+  });
+  await openTransitToAtlanta(page);
+  await expect(page.getByRole('button', { name: 'SHIP BY BOAT', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true }).click();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cocaine: state.inventory.cocaine,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 10000 });
 });
