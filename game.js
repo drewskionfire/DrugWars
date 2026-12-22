@@ -229,11 +229,7 @@ const DRUG_DATA = [
     { id: 'speed', name: 'SPEED', icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
     { id: 'ludes', name: 'LUDES', icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
     { id: 'pcp', name: 'PCP', icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } },
-    { id: 'crystalmeth', name: 'CRYSTAL METH', icon: '⚡', high: { days: 2, bonus: '+20% escape chance', downside: '-8 health each day', effects: { escapeBonus: 0.20, healthPerDay: -8 } } },
-    { id: 'morphine', name: 'MORPHINE', icon: '🩹', high: { days: 3, bonus: 'Fines 25% lower', downside: '-6 health each day', effects: { fineMult: 0.75, healthPerDay: -6 } } },
-    { id: 'painkillers', name: 'PAINKILLERS', icon: '💊', high: { days: 2, bonus: '+5% fight odds', downside: '-2 health each day', effects: { fightBonus: 0.05, healthPerDay: -2 } } },
-    { id: 'crack', name: 'CRACK', icon: '💥', high: { days: 2, bonus: '+25% fight odds', downside: '+10% police raid chance', effects: { fightBonus: 0.25, raidDelta: 0.10 } } }
+    { id: 'peyote', name: 'PEYOTE', icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -283,21 +279,21 @@ const STATE_NAMES = {
 // swing can change the best buy and sell cities from day to day. Cities still
 // differ for each drug, and cities in the same state have their own prices.
 const CITY_START_PRICES = {
-    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 },
-    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, crystalmeth: 110, morphine: 800, painkillers: 20, crack: 50 }
+    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800 },
+    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820 },
+    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795 },
+    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835 },
+    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785 },
+    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770 },
+    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785 },
+    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815 },
+    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765 },
+    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805 },
+    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830 },
+    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840 },
+    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830 },
+    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850 },
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870 }
 };
 const FACTIONS = [
     {
@@ -485,31 +481,6 @@ function startDrugHigh(drug) {
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
-
-function resolveDrug(drugOrId) {
-    if (!drugOrId) return null;
-    if (typeof drugOrId === 'string') return findDrug(drugOrId);
-    if (drugOrId.id) return findDrug(drugOrId.id) || drugOrId;
-    return drugOrId;
-}
-
-function ingestDrug(drugOrId) {
-    const drug = resolveDrug(drugOrId);
-    if (!drug || !drug.high) return false;
-    if ((state.inventory[drug.id] ?? 0) <= 0) {
-        showGameMessage(`You have no ${drug.name} to ingest.`, 'danger');
-        return false;
-    }
-    startDrugHigh(drug);
-    clearAvatarReaction();
-    updateUI();
-    saveGame();
-    return true;
-}
-
-function takeDrug(drugOrId) { return ingestDrug(drugOrId); }
-function useDrug(drugOrId) { return ingestDrug(drugOrId); }
-function consumeDrug(drugOrId) { return ingestDrug(drugOrId); }
 
 // Called once per new day (travel or clinic). Applies the per-day health change
 // for the high that was active on that day, then uses up one high day. Health
@@ -759,10 +730,7 @@ const EVENTS = [
     { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 2.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null },
-    { text: "Crack demand explodes on the streets of Miami!", drug: 'crack', factor: 2.5, msg: "CRACK PRICES SURGE!", targetLoc: 'MIAMI' },
-    { text: "A cheap Crack shipment floods Houston!", drug: 'crack', factor: 0.5, msg: "CRACK IS DIRT CHEAP!", targetLoc: 'HOUSTON' },
-    { text: "A meth lab bust cuts supply across the states!", drug: 'crystalmeth', factor: 2.0, msg: "METH PRICES SURGE!", targetLoc: null }
+    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
 ];
 
 const WEAPONS = [
@@ -1301,10 +1269,6 @@ function parseSavedGame(raw) {
         locationPrices[loc] = {};
         for (const drug of DRUG_DATA) {
             const price = prices[drug.id];
-            if (price === undefined) {
-                locationPrices[loc][drug.id] = Math.max(1, getStartingPrice(loc, drug.id) || 1);
-                continue;
-            }
             if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
             locationPrices[loc][drug.id] = Math.floor(price);
         }
@@ -1320,10 +1284,6 @@ function parseSavedGame(raw) {
             const prices = {};
             for (const drug of DRUG_DATA) {
                 const price = entry.prices[drug.id];
-                if (price === undefined) {
-                    prices[drug.id] = Math.max(1, getStartingPrice(loc, drug.id) || 1);
-                    continue;
-                }
                 if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
                 prices[drug.id] = Math.floor(price);
             }
@@ -2122,7 +2082,6 @@ function renderMarketList() {
             <div class="flex gap-2 shrink-0">
                 <button onclick="openTradeModal('${d.id}', 'BUY')" class="btn-3d btn-3d-emerald-soft px-3 py-1.5 text-emerald-300 font-extrabold text-[10.5px] rounded-lg" ${buyLocked ? 'disabled' : ''}>${buyLocked ? 'LOCKED' : 'BUY'}</button>
                 <button onclick="openTradeModal('${d.id}', 'SELL')" class="btn-3d btn-3d-rose-soft px-3 py-1.5 text-rose-300 font-extrabold text-[10.5px] rounded-lg ${owned > 0 ? '' : 'opacity-40'}" ${owned > 0 ? '' : 'disabled'}>SELL</button>
-                <button onclick="ingestDrug('${d.id}')" class="btn-3d btn-3d-amber-soft px-3 py-1.5 text-amber-300 font-extrabold text-[10.5px] rounded-lg ${owned > 0 ? '' : 'opacity-40'}" ${owned > 0 ? '' : 'disabled'}>INGEST</button>
             </div>
         `;
         marketList.appendChild(card);
@@ -2418,7 +2377,7 @@ function updateTradeHighInfo(drug) {
         if (numbers) numbers.classList.add('hidden');
         return;
     }
-    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU INGEST)`;
+    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
     if (range) range.textContent = getHighDayRangeText(drug.high.days);
     const active = getActiveHigh();
     if (toleranceEl) {
@@ -2555,6 +2514,7 @@ function executeTrade() {
     closeTradeModal();
     playGameSound(isSale ? 'sell' : 'buy');
     if (!isSale) {
+        startDrugHigh(drug);
         clearAvatarReaction();
     }
     updateUI();
@@ -3519,7 +3479,7 @@ function renderTrapHouse() {
     setText('trap-location', state.location);
     const activeHigh = getActiveHigh();
     setText('trap-high', activeHigh ? `${activeHigh.drug.name} — ${activeHigh.remaining} ${activeHigh.remaining === 1 ? 'day' : 'days'} left` : 'None');
-    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Ingest a drug to get high. Each high gives a bonus and a downside.');
+    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Buy a drug to get high. Each high gives a bonus and a downside.');
     setText('trap-cash', formatMoney(state.cash));
     setText('trap-bank', formatMoney(state.bank));
     setText('trap-debt', formatMoney(state.debt));
@@ -3554,16 +3514,7 @@ function renderTrapHouse() {
             const count = document.createElement('span');
             count.className = `text-xs font-extrabold ${amount > 0 ? 'text-accentCyan' : 'text-slate-500'}`;
             count.textContent = `x${amount}`;
-            if (amount > 0) {
-                const ingestBtn = document.createElement('button');
-                ingestBtn.type = 'button';
-                ingestBtn.className = 'btn-3d btn-3d-amber-soft px-2 py-1 text-amber-300 font-extrabold text-[9px] rounded-lg';
-                ingestBtn.textContent = 'INGEST';
-                ingestBtn.onclick = () => ingestDrug(drug.id);
-                row.append(count, ingestBtn);
-            } else {
-                row.append(count);
-            }
+            row.append(name, count);
             inventory.appendChild(row);
         });
     }
