@@ -114,6 +114,8 @@ test('defying a faction with no drugs turns it Hostile without an ambush', async
   await expect(page.locator('#faction-modal')).toBeVisible();
   await expect(page.locator('#faction-modal-status')).toHaveText('Hostile');
   await expect(page.locator('#faction-effects')).toContainText('They ambush you on every arrival while you carry drugs.');
+  await expect(page.locator('#faction-effects')).toContainText('Their exclusive drug cannot be bought.');
+  await expect(page.locator('#faction-effects')).not.toContainText('Exclusive drug sales are locked');
   const s = await page.evaluate(() => ({
     reputation: getFactionReputation(getFactionForLocation('MIAMI')),
     status: getFactionStatusForLocation('MIAMI'),

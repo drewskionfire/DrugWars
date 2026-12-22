@@ -97,7 +97,7 @@ const RUN_MODES = {
         startDebt: START_DEBT,
         dayLimit: MAX_DAYS,
         raidBonus: 0,
-        description: 'One scored run per day. Everyone gets the same markets, events, and rolls for the date.'
+        description: 'One scored run per day. Everyone gets the same start, and the same choices give the same results.'
     },
     freeplay: {
         id: 'freeplay',
@@ -1083,7 +1083,7 @@ function getRunModeDescription(modeId = selectedRunMode) {
     if (result) {
         return `Daily challenge complete for ${formatDailyDate(dateKey, true)}. Today's score: ${formatMoney(result.score)}. A new challenge starts tomorrow (UTC).`;
     }
-    return `One scored run per day. Everyone gets the same markets, events, and rolls on ${formatDailyDate(dateKey, true)} (UTC).`;
+    return `One scored run per day. Everyone gets the same start, and the same choices give the same results on ${formatDailyDate(dateKey, true)} (UTC).`;
 }
 
 function buildDailyShareLine(record) {
