@@ -13,6 +13,8 @@ const MODAL_IDS = [
   'faction-modal',
   'faction-attack-modal',
   'trap-house-modal',
+  'transit-modal',
+  'buyback-modal',
   'gameover-modal',
   'restart-confirm-modal',
 ];
