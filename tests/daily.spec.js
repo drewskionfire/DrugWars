@@ -110,8 +110,8 @@ test('daily picker starts a fixed daily run with the same setup for every player
   await expect(dailyBtn).toHaveAttribute('aria-pressed', 'false');
   await dailyBtn.click();
   await expect(dailyBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(first.page.locator('#howto-mode-desc')).toContainText('One scored run per day');
-  await expect(first.page.locator('#howto-mode-desc')).toContainText('DEC 20, 2026');
+  await expect(first.page.locator('#howto-mode-desc')).toHaveText('One scored run per day. Everyone gets the same start, and the same choices give the same results on DEC 20, 2026 (UTC).');
+  expect(await first.page.evaluate(() => RUN_MODES.daily.description)).toBe('One scored run per day. Everyone gets the same start, and the same choices give the same results.');
   await first.page.locator('#howto-start-btn').click();
   await expect(first.page.locator('#howto-modal')).toBeHidden();
 

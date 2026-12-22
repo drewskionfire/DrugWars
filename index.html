@@ -1056,12 +1056,12 @@
                 <div id="howto-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentYellow">30-Day Goal</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days. Your score is cash + bank - debt. Buy low, travel to sell high. Each trip uses 1 day.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days. Your score is cash + bank - debt. Buy low, travel to sell high. Each trip or checkup uses 1 day.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. City starting prices are close together, so the daily swing can change the best buy and sell cities. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. City starting prices are close together, so the daily swing can change the best buy and sell cities. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs always use a ±10% price swing, no matter your respect rank.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1079,6 +1079,11 @@
                         <p id="howto-travel-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Traveling with no drugs has no checks and no negative encounters. If you carry drugs, police can raid you on arrival. In a Hostile state, the faction ambushes you on every arrival while you carry drugs. Friendly states have no arrival checks: no police raids and no faction ambushes. Crossing state lines with drugs opens a shipping check.</p>
                     </section>
 
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Shipping &amp; Scent Spray</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Crossing a state line with drugs opens a shipping screen. Courier works 60% of the time. Stealth Delivery always works. A large load of 50 or more units of one drug uses Ship by Boat (75% success) or Aircraft Delivery (100% success). A failed shipment is seized by police (you can buy it back) or partly stolen by rivals (they leave 25% to 75%). Scent Spray costs $100 per unit in the Gun Shop. One unit covers 50 drug units. A full 100-slot coat needs 2 units; a full 150-slot coat needs 3 units. Using scent spray on a shipment spends the units needed and makes the shipment succeed.</p>
+                    </section>
+
                     <section id="howto-run-mode-section" class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Run Mode</h3>
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
@@ -1088,7 +1093,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Debt</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt to the loan shark. Debt grows 10% each day. Pay it down from the DEBT tile or the SHARK tab.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard. Debt grows 10% each day. Pay it down from the DEBT tile or the SHARK tab.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1097,19 +1102,34 @@
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Bank</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Deposit all your cash or withdraw all of it from the BANK tab. Money in the bank grows 5% each day. Cash in your pocket does not earn interest. Your bank balance counts toward your final score and your loan limit.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest and advances your high. On day 30, travel and a checkup both spend the last day and end the run.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police, Fines &amp; Bribes</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Respect Ranks</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Sell goods for profit or win fights to earn respect. Each rank unlocks a perk:</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You earn respect from sales and won fights: 1 respect for each $500 of profit on a sale (rounded down), +5 for a won police fight, and +10 for a won faction fight. Each rank unlocks a perk:</p>
                         <ul id="howto-respect-list" class="text-[11px] text-slate-300 mt-1.5 space-y-0.5 leading-snug"></ul>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each trip uses 1 high day. Your avatar stays stoned while the high lasts. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. A repeat dose of the same drug while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Gun Shop &amp; Gear</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, and Shotgun ($4,500) 75%. With no weapon, your chance is 15%. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
