@@ -76,13 +76,13 @@ async function progressWidth(page) {
   return page.locator('#guide-progress-bar').evaluate(el => el.style.width);
 }
 
-test('a new player sees short live first-run goals that track buying, profit, travel, tribute, and debt', async ({ page }) => {
+test('a new player sees short live first-run goals that fit 3 days and track buying, profit, travel, and debt', async ({ page }) => {
   await openNewPlayer(page);
   const guide = page.locator('#first-run-guide');
   await expect(guide).toBeVisible();
   await expect(page.locator('#guide-title')).toContainText('FIRST RUN GOALS');
   await expect(page.locator('#guide-day')).toHaveText('DAY 1 OF 3');
-  await expect(page.locator('#guide-goal-list [data-guide-goal]')).toHaveCount(5);
+  await expect(page.locator('#guide-goal-list [data-guide-goal]')).toHaveCount(4);
   await expect(goalRow(page, 'buy')).toContainText('Buy 2 units of any drug');
   await expect(goalRow(page, 'buy')).toContainText('0 / 2');
   await expect(goalRow(page, 'buy')).toHaveClass(/text-slate-100/);
@@ -90,12 +90,12 @@ test('a new player sees short live first-run goals that track buying, profit, tr
   await expect(goalRow(page, 'profit')).toContainText('$0 / $50');
   await expect(goalRow(page, 'travel')).toContainText('Travel to another city');
   await expect(goalRow(page, 'travel')).toContainText('1 / 2 cities');
-  await expect(goalRow(page, 'tribute')).toContainText('Pay $1,000 tribute to the local faction');
-  await expect(goalRow(page, 'tribute')).toContainText('$0 / $1,000');
   await expect(goalRow(page, 'debt')).toContainText('Pay Moe $500 toward your debt');
   await expect(goalRow(page, 'debt')).toContainText('$0 / $500');
+  // Tribute is not a first-run goal: it competes with the debt goal.
+  await expect(goalRow(page, 'tribute')).toHaveCount(0);
   expect(await progressWidth(page)).toBe('0%');
-  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 0, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false });
+  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false });
 
   // Day 1 prices at roll 0.5: WEED costs $550 in Miami and sells for $632 (+15% danger bonus).
   await tradeInMarket(page, 'WEED', 'BUY', 1);
@@ -106,7 +106,7 @@ test('a new player sees short live first-run goals that track buying, profit, tr
   await expect(goalRow(page, 'buy')).toContainText('DONE');
   await expect(goalRow(page, 'buy')).toHaveClass(/text-emerald-400/);
   await expect(goalRow(page, 'profit')).toHaveClass(/text-slate-100/);
-  expect(await progressWidth(page)).toBe('20%');
+  expect(await progressWidth(page)).toBe('25%');
   expect(await page.evaluate(() => ({ cash: state.cash, weed: state.inventory.weed, bought: state.guide.bought })))
     .toEqual({ cash: 900, weed: 2, bought: 2 });
 
@@ -114,62 +114,41 @@ test('a new player sees short live first-run goals that track buying, profit, tr
   await tradeInMarket(page, 'WEED', 'SELL', 1);
   await expect(goalRow(page, 'profit')).toContainText('DONE');
   await expect(goalRow(page, 'travel')).toHaveClass(/text-slate-100/);
-  expect(await progressWidth(page)).toBe('40%');
+  expect(await progressWidth(page)).toBe('50%');
   expect(await page.evaluate(() => ({ cash: state.cash, weed: state.inventory.weed, profit: state.guide.bestSaleProfit })))
     .toEqual({ cash: 1532, weed: 1, profit: 82 });
 
-  // The faction panel teaches factions: paying $1,000 tribute raises Florida Cartel rep.
-  await page.locator('#faction-panel-btn').click();
-  await expect(page.locator('#faction-modal')).toBeVisible();
-  await expect(page.locator('#faction-modal-title')).toHaveText('FLORIDA CARTEL');
-  await expect(page.locator('#faction-tribute-btn')).toContainText('PAY TRIBUTE ($1,000) +20 REP');
-  await page.locator('#faction-tribute-btn').click();
-  await expect(page.locator('#faction-rep-text')).toHaveText('20 / 100');
-  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
-  await expect(page.locator('#faction-modal')).toBeHidden();
-  await expect(goalRow(page, 'tribute')).toContainText('DONE');
-  await expect(goalRow(page, 'tribute')).toHaveClass(/text-emerald-400/);
-  await expect(goalRow(page, 'travel')).toHaveClass(/text-slate-100/);
-  expect(await progressWidth(page)).toBe('60%');
-  expect(await page.evaluate(() => ({
-    cash: state.cash,
-    rep: getFactionReputation(getFactionForLocation('MIAMI')),
-    guide: state.guide,
-  }))).toEqual({
-    cash: 532,
-    rep: 20,
-    guide: { bought: 2, bestSaleProfit: 82, debtPaid: 0, tributePaid: 1000, done: false },
+  // Pay Moe $500 of the $1,532 on hand. The loan shark takes a chosen amount.
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  await expect(page.locator('#shark-amount')).toHaveValue('1532');
+  await expect(page.locator('#pay-shark-btn')).toContainText('PAY $1,532');
+  await page.locator('#shark-amount').fill('500');
+  await expect(page.locator('#pay-shark-label')).toHaveText('PAY $500');
+  await page.locator('#pay-shark-btn').click();
+  expect(await page.evaluate(() => ({ cash: state.cash, debt: state.debt, guide: state.guide }))).toEqual({
+    cash: 1032,
+    debt: 5000,
+    guide: { bought: 2, bestSaleProfit: 82, debtPaid: 500, done: false },
   });
+  await page.locator('#shark-modal [aria-label="Close Loan Shark"]').click();
+  await expect(page.locator('#shark-modal')).toBeHidden();
+  await expect(goalRow(page, 'debt')).toContainText('DONE');
+  await expect(goalRow(page, 'debt')).toHaveClass(/text-emerald-400/);
+  await expect(goalRow(page, 'travel')).toHaveClass(/text-slate-100/);
+  expect(await progressWidth(page)).toBe('75%');
 
-  // Sell the second WEED to have enough cash for Moe. The danger bonus is used up,
-  // so this second sale today pays the Miami base price of $550.
-  await tradeInMarket(page, 'WEED', 'SELL', 1);
-  expect(await page.evaluate(() => ({ cash: state.cash, weed: state.inventory.weed }))).toEqual({ cash: 1082, weed: 0 });
-
+  // Travel on day 2 finishes the last goal, so the guide closes with a message.
   await travelTo(page, 'FT. LAUDERDALE');
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
-  await expect(page.locator('#guide-day')).toHaveText('DAY 2 OF 3');
-  await expect(goalRow(page, 'travel')).toContainText('DONE');
-  await expect(goalRow(page, 'debt')).toHaveClass(/text-slate-100/);
-  expect(await progressWidth(page)).toBe('80%');
-
-  // Paying Moe uses all cash ($1,082), which clears the $500 debt goal and all goals.
-  await page.locator('#nav-shark').click();
-  await expect(page.locator('#shark-modal')).toBeVisible();
-  await expect(page.locator('#pay-shark-btn')).toContainText('PAY $1,082');
-  await page.locator('#pay-shark-btn').click();
   await expect(guide).toBeHidden();
   await expect(page.locator('#game-message-card')).toBeVisible();
   await expect(page.locator('#game-message-text')).toHaveText('First run goals complete! You know the basics. Good luck out there.');
   await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'success');
-  expect(await page.evaluate(() => ({ cash: state.cash, debt: state.debt, guide: state.guide }))).toEqual({
-    cash: 0,
-    debt: 4968,
-    guide: { bought: 2, bestSaleProfit: 82, debtPaid: 1082, tributePaid: 1000, done: true },
-  });
+  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 500, done: true });
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.guide).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 1082, tributePaid: 1000, done: true });
+  expect(saved.guide).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 500, done: true });
 
   // A completed guide stays hidden after reload and does not show the message again.
   await page.reload();
@@ -188,7 +167,7 @@ test('first-run goal progress survives reload, ends after day 3, and a restart h
   await tradeInMarket(page, 'WEED', 'BUY', 1);
   await expect(goalRow(page, 'buy')).toContainText('1 / 2');
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.guide).toEqual({ bought: 1, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false });
+  expect(saved.guide).toEqual({ bought: 1, bestSaleProfit: 0, debtPaid: 0, done: false });
 
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -229,14 +208,14 @@ test('returning players start without first-run goals', async ({ page }) => {
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).guide, SAVE_KEY)).toBeNull();
 });
 
-test('a new player who picks HARD in How to Play gets the same first-run goals', async ({ page }) => {
+test('a new player who picks HARD in How to Play gets the same 4 first-run goals', async ({ page }) => {
   await openNewPlayer(page, { mode: 'hard' });
   await expect(page.locator('#stat-mode')).toHaveText('HARD MODE — +10% RAID');
   await expect(page.locator('#first-run-guide')).toBeVisible();
   await expect(page.locator('#guide-day')).toHaveText('DAY 1 OF 3');
-  await expect(page.locator('#guide-goal-list [data-guide-goal]')).toHaveCount(5);
-  await expect(goalRow(page, 'tribute')).toContainText('Pay $1,000 tribute to the local faction');
-  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 0, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false });
+  await expect(page.locator('#guide-goal-list [data-guide-goal]')).toHaveCount(4);
+  await expect(goalRow(page, 'debt')).toContainText('Pay Moe $500 toward your debt');
+  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false });
 });
 
 test('older saves without guide data load with first-run goals hidden', async ({ page }) => {
@@ -257,14 +236,14 @@ test('older saves without guide data load with first-run goals hidden', async ({
   expect(await page.evaluate(() => ({ guide: state.guide, weed: state.inventory.weed }))).toEqual({ guide: null, weed: 1 });
 });
 
-test('first-run saves from before the tribute goal keep progress and start tribute at $0', async ({ page }) => {
+test('first-run saves with old tribute data keep progress and load without a tribute goal', async ({ page }) => {
   await openNewPlayer(page);
   await tradeInMarket(page, 'WEED', 'BUY', 1);
   await expect(goalRow(page, 'buy')).toContainText('1 / 2');
 
   await page.evaluate(key => {
     const saved = JSON.parse(localStorage.getItem(key));
-    saved.guide = { bought: 2, bestSaleProfit: 82, debtPaid: 0, done: false };
+    saved.guide = { bought: 2, bestSaleProfit: 82, debtPaid: 0, tributePaid: 1000, done: false };
     localStorage.setItem(key, JSON.stringify(saved));
   }, SAVE_KEY);
 
@@ -272,9 +251,11 @@ test('first-run saves from before the tribute goal keep progress and start tribu
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#first-run-guide')).toBeVisible();
+  await expect(page.locator('#guide-goal-list [data-guide-goal]')).toHaveCount(4);
+  await expect(goalRow(page, 'tribute')).toHaveCount(0);
   await expect(goalRow(page, 'buy')).toContainText('DONE');
   await expect(goalRow(page, 'profit')).toContainText('DONE');
-  await expect(goalRow(page, 'tribute')).toContainText('$0 / $1,000');
-  expect(await progressWidth(page)).toBe('40%');
-  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 0, tributePaid: 0, done: false });
+  await expect(goalRow(page, 'debt')).toContainText('$0 / $500');
+  expect(await progressWidth(page)).toBe('50%');
+  expect(await page.evaluate(() => state.guide)).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 0, done: false });
 });

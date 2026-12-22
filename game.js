@@ -223,6 +223,10 @@ let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
 let firstRunGuidePending = false;
 let pendingJobMessage = null;
+// Transient amount fields for the bank and loan shark modals. They are not saved.
+let bankDepositAmount = 0;
+let bankWithdrawAmount = 0;
+let sharkPayAmount = 0;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -861,6 +865,10 @@ function normalizeQuantity(value, max) {
     const parsed = Number.parseInt(value, 10);
     if (!Number.isFinite(parsed)) return 0;
     return clamp(parsed, 0, Math.max(0, max));
+}
+
+function normalizeMoneyAmount(value, max) {
+    return normalizeQuantity(value, Math.floor(max));
 }
 
 function updateDeviceTime() {
@@ -1807,18 +1815,12 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.guide.bought) || data.guide.bought < 0) return null;
         if (typeof data.guide.bestSaleProfit !== 'number' || !Number.isFinite(data.guide.bestSaleProfit) || data.guide.bestSaleProfit < 0) return null;
         if (typeof data.guide.debtPaid !== 'number' || !Number.isFinite(data.guide.debtPaid) || data.guide.debtPaid < 0) return null;
-        // Saves from before the tribute goal have no tributePaid value. They start it at $0.
-        let tributePaid = 0;
-        if (data.guide.tributePaid !== undefined && data.guide.tributePaid !== null) {
-            if (typeof data.guide.tributePaid !== 'number' || !Number.isFinite(data.guide.tributePaid) || data.guide.tributePaid < 0) return null;
-            tributePaid = Math.floor(data.guide.tributePaid);
-        }
         if (typeof data.guide.done !== 'boolean') return null;
+        // Older saves may have a tributePaid value. It is ignored now that tribute is not a goal.
         guide = {
             bought: data.guide.bought,
             bestSaleProfit: Math.floor(data.guide.bestSaleProfit),
             debtPaid: Math.floor(data.guide.debtPaid),
-            tributePaid,
             done: data.guide.done
         };
     }
@@ -2104,7 +2106,7 @@ function getVisitedCitiesCount() {
 }
 
 function createFirstRunGuide() {
-    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false };
+    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false };
 }
 
 function getFirstRunGuideGoals() {
@@ -2114,7 +2116,6 @@ function getFirstRunGuideGoals() {
     const bought = Math.min(guide.bought, FIRST_RUN_GUIDE_BUY_GOAL);
     const bestProfit = Math.min(guide.bestSaleProfit, FIRST_RUN_GUIDE_PROFIT_GOAL);
     const debtPaid = Math.min(guide.debtPaid, FIRST_RUN_GUIDE_DEBT_GOAL);
-    const tributePaid = Math.min(guide.tributePaid ?? 0, FACTION_TRIBUTE_COST);
     return [
         {
             id: 'buy',
@@ -2133,12 +2134,6 @@ function getFirstRunGuideGoals() {
             label: 'Travel to another city',
             progress: `${visitedCities} / 2 cities`,
             done: visitedCities >= 2
-        },
-        {
-            id: 'tribute',
-            label: `Pay ${formatMoney(FACTION_TRIBUTE_COST)} tribute to the local faction`,
-            progress: `${formatMoney(tributePaid)} / ${formatMoney(FACTION_TRIBUTE_COST)}`,
-            done: (guide.tributePaid ?? 0) >= FACTION_TRIBUTE_COST
         },
         {
             id: 'debt',
@@ -3610,8 +3605,15 @@ function triggerPoliceRaid() {
     document.getElementById('police-cash').textContent = formatMoney(state.cash);
     const runBtn = document.getElementById('police-run-btn');
     const bribeBtn = document.getElementById('police-bribe-btn');
+    const bribeCost = getPoliceBribeCost(state.location);
     if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getPoliceEscapeChance(state.location) * 100)}% Success)`;
-    if (bribeBtn) bribeBtn.textContent = `BRIBE COPS (${formatMoney(getPoliceBribeCost(state.location))})`;
+    if (bribeBtn) {
+        const canBribe = state.cash >= bribeCost;
+        bribeBtn.disabled = !canBribe;
+        bribeBtn.textContent = canBribe
+            ? `BRIBE COPS (${formatMoney(bribeCost)})`
+            : `BRIBE COPS (${formatMoney(bribeCost)}) — NOT ENOUGH CASH`;
+    }
     document.getElementById('police-modal').classList.remove('hidden');
 }
 
@@ -3674,7 +3676,7 @@ function policeAction(choice, notice = '') {
             showGameMessage(`You bribed Officer Hardass with ${formatMoney(bribeCost)}. He walks away looking the other way.`, 'success');
             finishPoliceEncounter();
         } else {
-            policeAction('run', `You don't have ${formatMoney(bribeCost)} to bribe them! You tried to flee instead...`);
+            showGameMessage(`You don't have ${formatMoney(bribeCost)} to bribe them!`, 'danger');
         }
     }
 }
@@ -3685,6 +3687,9 @@ function openBankModal() {
     document.getElementById('bank-cash-display').textContent = formatMoney(state.cash);
     document.getElementById('bank-bal-display').textContent = formatMoney(state.bank);
     highlightNav('bank');
+    bankDepositAmount = state.cash;
+    bankWithdrawAmount = state.bank;
+    syncBankAmountInputs();
     renderBankState();
 }
 
@@ -3693,22 +3698,58 @@ function closeBankModal() {
     highlightNav('market');
 }
 
+function syncBankAmountInputs() {
+    const depositInput = document.getElementById('bank-deposit-amount');
+    const withdrawInput = document.getElementById('bank-withdraw-amount');
+    if (depositInput) depositInput.value = String(bankDepositAmount);
+    if (withdrawInput) withdrawInput.value = String(bankWithdrawAmount);
+}
+
+function onBankAmountInput(type) {
+    const isDeposit = type === 'deposit';
+    const input = document.getElementById(isDeposit ? 'bank-deposit-amount' : 'bank-withdraw-amount');
+    const amount = normalizeMoneyAmount(input.value, isDeposit ? state.cash : state.bank);
+    if (isDeposit) bankDepositAmount = amount;
+    else bankWithdrawAmount = amount;
+    renderBankState();
+}
+
+function validateBankAmount(type) {
+    const isDeposit = type === 'deposit';
+    const input = document.getElementById(isDeposit ? 'bank-deposit-amount' : 'bank-withdraw-amount');
+    const amount = normalizeMoneyAmount(input.value, isDeposit ? state.cash : state.bank);
+    if (isDeposit) bankDepositAmount = amount;
+    else bankWithdrawAmount = amount;
+    input.value = String(amount);
+    renderBankState();
+}
+
 function renderBankState() {
     const depositBtn = document.getElementById('bank-deposit-btn');
     const withdrawBtn = document.getElementById('bank-withdraw-btn');
-    if (depositBtn) depositBtn.disabled = state.cash <= 0;
-    if (withdrawBtn) withdrawBtn.disabled = state.bank <= 0;
+    const deposit = normalizeMoneyAmount(bankDepositAmount, state.cash);
+    const withdraw = normalizeMoneyAmount(bankWithdrawAmount, state.bank);
+    if (depositBtn) {
+        depositBtn.disabled = deposit <= 0;
+        depositBtn.textContent = deposit > 0 ? `DEPOSIT ${formatMoney(deposit)}` : 'DEPOSIT';
+    }
+    if (withdrawBtn) {
+        withdrawBtn.disabled = withdraw <= 0;
+        withdrawBtn.textContent = withdraw > 0 ? `WITHDRAW ${formatMoney(withdraw)}` : 'WITHDRAW';
+    }
 }
 
 function bankTransaction(type) {
+    const deposit = normalizeMoneyAmount(bankDepositAmount, state.cash);
+    const withdraw = normalizeMoneyAmount(bankWithdrawAmount, state.bank);
     if (type === 'deposit') {
-        if (state.cash <= 0) return;
-        state.bank += state.cash;
-        state.cash = 0;
+        if (deposit <= 0) return;
+        state.cash -= deposit;
+        state.bank += deposit;
     } else if (type === 'withdraw') {
-        if (state.bank <= 0) return;
-        state.cash += state.bank;
-        state.bank = 0;
+        if (withdraw <= 0) return;
+        state.bank -= withdraw;
+        state.cash += withdraw;
     } else {
         return;
     }
@@ -3724,6 +3765,22 @@ function openLoanSharkModal() {
     document.getElementById('shark-debt-display').textContent = formatMoney(state.debt);
     document.getElementById('shark-cash-display').textContent = formatMoney(state.cash);
     highlightNav('shark');
+    sharkPayAmount = Math.min(state.cash, state.debt);
+    const input = document.getElementById('shark-amount');
+    if (input) input.value = String(sharkPayAmount);
+    renderSharkState();
+}
+
+function onSharkAmountInput() {
+    const input = document.getElementById('shark-amount');
+    sharkPayAmount = normalizeMoneyAmount(input.value, Math.min(state.cash, state.debt));
+    renderSharkState();
+}
+
+function validateSharkAmount() {
+    const input = document.getElementById('shark-amount');
+    sharkPayAmount = normalizeMoneyAmount(input.value, Math.min(state.cash, state.debt));
+    input.value = String(sharkPayAmount);
     renderSharkState();
 }
 
@@ -3761,17 +3818,22 @@ function renderSharkState() {
     const payLabel = document.getElementById('pay-shark-label');
     if (!payBtn || !payLabel) return;
 
+    const maxPayment = Math.max(0, Math.min(state.cash, state.debt));
+    const payAmount = normalizeMoneyAmount(sharkPayAmount, maxPayment);
+    const maxEl = document.getElementById('shark-pay-max');
+    if (maxEl) maxEl.textContent = `You can pay up to ${formatMoney(maxPayment)}`;
+
     if (state.debt <= 0) {
         payLabel.textContent = 'NO DEBT';
         payBtn.disabled = true;
     } else if (state.cash <= 0) {
         payLabel.textContent = 'NO CASH';
         payBtn.disabled = true;
-    } else if (state.cash >= state.debt) {
-        payLabel.textContent = 'PAY FULL DEBT';
-        payBtn.disabled = false;
+    } else if (payAmount <= 0) {
+        payLabel.textContent = 'ENTER AMOUNT';
+        payBtn.disabled = true;
     } else {
-        payLabel.textContent = `PAY ${formatMoney(state.cash)}`;
+        payLabel.textContent = `PAY ${formatMoney(payAmount)}`;
         payBtn.disabled = false;
     }
 
@@ -3799,9 +3861,13 @@ function payLoanShark() {
         showGameMessage("You have no debt!", 'info');
         return;
     }
-    const payment = Math.min(state.cash, state.debt);
-    if (payment <= 0) {
+    if (state.cash <= 0) {
         showGameMessage("You don't have any cash to pay the shark!", 'danger');
+        return;
+    }
+    const payment = normalizeMoneyAmount(sharkPayAmount, Math.min(state.cash, state.debt));
+    if (payment <= 0) {
+        showGameMessage('Enter an amount to pay the shark!', 'danger');
         return;
     }
     state.cash -= payment;
@@ -4526,7 +4592,6 @@ function payFactionTribute() {
     }
     state.cash -= FACTION_TRIBUTE_COST;
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
-    if (state.guide) state.guide.tributePaid = (state.guide.tributePaid ?? 0) + FACTION_TRIBUTE_COST;
     playGameSound('pay');
     updateUI();
     openFactionModal();

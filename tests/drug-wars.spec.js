@@ -401,10 +401,11 @@ test('danger: dangerous cities have tougher police but pay 15% more when you sel
   await expect(page.locator('#police-modal')).toBeHidden();
 
   // Day 3: the WEED high has ended, so the come-down cuts escape 10% to 35%.
-  // Danger city: 35% escape, $2,500 bribe. The same 0.5 roll gets caught for 60% of cash.
+  // Danger city: 35% escape, $2,500 bribe. Cash is below the bribe, so the button is disabled and marked.
   await triggerRaid(page, 'WEST PALM BEACH');
   await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (35% Success)');
-  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500)');
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500) — NOT ENOUGH CASH');
+  await expect(page.locator('#police-bribe-btn')).toBeDisabled();
   await setRandom(page, 0.5);
   await clickPolice(page, 'TRY TO RUN');
   const dangerFine = Math.floor(cashAfterSale * 0.6);
@@ -1143,6 +1144,99 @@ test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow,
   await expectNoModals(page);
 });
 
+test('bank: deposit and withdraw chosen amounts and clamp to what is available', async ({ page }) => {
+  await setRandom(page, 0.99);
+  await openBank(page);
+  await expect(page.locator('#bank-deposit-amount')).toHaveValue('2000');
+  await expect(page.locator('#bank-deposit-btn')).toHaveText('DEPOSIT $2,000');
+  await expect(page.locator('#bank-withdraw-amount')).toHaveValue('0');
+  await expect(page.locator('#bank-withdraw-btn')).toBeDisabled();
+  await expect(page.locator('#bank-withdraw-btn')).toHaveText('WITHDRAW');
+
+  // A number above the cash on hand clamps the label, and the field snaps on change.
+  await page.locator('#bank-deposit-amount').fill('9999');
+  await expect(page.locator('#bank-deposit-btn')).toHaveText('DEPOSIT $2,000');
+  await page.locator('#bank-deposit-amount').blur();
+  await expect(page.locator('#bank-deposit-amount')).toHaveValue('2000');
+
+  // Deposit $750 of $2,000. Both fields reset to the new maximums.
+  await page.locator('#bank-deposit-amount').fill('750');
+  await expect(page.locator('#bank-deposit-btn')).toHaveText('DEPOSIT $750');
+  await page.locator('#bank-deposit-btn').click();
+  let s = await readState(page);
+  expect(s).toMatchObject({ cash: 1250, bank: 750 });
+  await expect(page.locator('#bank-cash-display')).toHaveText('$1,250');
+  await expect(page.locator('#bank-bal-display')).toHaveText('$750');
+  await expect(page.locator('#bank-deposit-amount')).toHaveValue('1250');
+  await expect(page.locator('#bank-withdraw-amount')).toHaveValue('750');
+  await expect(page.locator('#bank-withdraw-btn')).toHaveText('WITHDRAW $750');
+
+  // A zero amount disables the button and moves no money.
+  await page.locator('#bank-deposit-amount').fill('0');
+  await expect(page.locator('#bank-deposit-btn')).toBeDisabled();
+  await expect(page.locator('#bank-deposit-btn')).toHaveText('DEPOSIT');
+  await page.locator('#bank-deposit-btn').evaluate(btn => btn.click());
+  expect(await readState(page)).toMatchObject({ cash: 1250, bank: 750 });
+
+  // Withdraw $250 of $750.
+  await page.locator('#bank-withdraw-amount').fill('250');
+  await expect(page.locator('#bank-withdraw-btn')).toHaveText('WITHDRAW $250');
+  await page.locator('#bank-withdraw-btn').click();
+  s = await readState(page);
+  expect(s).toMatchObject({ cash: 1500, bank: 500 });
+  await expect(page.locator('#bank-withdraw-amount')).toHaveValue('500');
+  await expect(page.locator('#bank-deposit-amount')).toHaveValue('1500');
+  await closeBank(page);
+  expect(await readTopBar(page)).toMatchObject({ cash: '$1,500', bank: '$500', debt: '$5,500', day: 'DAY 1 / 30' });
+});
+
+test('loan shark: pay a chosen amount, clamp to cash and debt, and clear the debt', async ({ page }) => {
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  await expect(page.locator('#shark-amount')).toHaveValue('2000');
+  await expect(page.locator('#shark-pay-max')).toHaveText('You can pay up to $2,000');
+  await expect(page.locator('#pay-shark-btn')).toHaveText('PAY $2,000');
+
+  // Pay $750 of the $2,000 on hand. The rest of the cash stays and the debt drops by $750.
+  await page.locator('#shark-amount').fill('750');
+  await expect(page.locator('#pay-shark-btn')).toHaveText('PAY $750');
+  await page.locator('#pay-shark-btn').click();
+  let s = await readState(page);
+  expect(s).toMatchObject({ cash: 1250, debt: 4750 });
+  await expect(page.locator('#shark-debt-display')).toHaveText('$4,750');
+  await expect(page.locator('#shark-cash-display')).toHaveText('$1,250');
+  await expect(page.locator('#shark-amount')).toHaveValue('1250');
+  await expect(page.locator('#pay-shark-btn')).toHaveText('PAY $1,250');
+
+  // With $6,000 cash the debt is the limit. A bigger number clamps to the full debt.
+  await page.evaluate(() => { state.cash = 6000; updateUI(); });
+  await expect(page.locator('#shark-cash-display')).toHaveText('$1,250');
+  await closeShark(page);
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-amount')).toHaveValue('4750');
+  await expect(page.locator('#shark-pay-max')).toHaveText('You can pay up to $4,750');
+  await expect(page.locator('#pay-shark-btn')).toHaveText('PAY $4,750');
+  await page.locator('#shark-amount').fill('9999');
+  await expect(page.locator('#pay-shark-btn')).toHaveText('PAY $4,750');
+  await page.locator('#shark-amount').blur();
+  await expect(page.locator('#shark-amount')).toHaveValue('4750');
+
+  // A zero amount disables the pay button. Paying the full debt clears it.
+  await page.locator('#shark-amount').fill('0');
+  await expect(page.locator('#pay-shark-btn')).toBeDisabled();
+  await expect(page.locator('#pay-shark-label')).toHaveText('ENTER AMOUNT');
+  await page.locator('#shark-amount').fill('4750');
+  await expect(page.locator('#pay-shark-btn')).toBeEnabled();
+  await page.locator('#pay-shark-btn').click();
+  s = await readState(page);
+  expect(s).toMatchObject({ cash: 1250, debt: 0 });
+  await expect(page.locator('#shark-amount')).toHaveValue('0');
+  await expect(page.locator('#shark-pay-max')).toHaveText('You can pay up to $0');
+  await expect(page.locator('#pay-shark-label')).toHaveText('NO DEBT');
+  await expect(page.locator('#pay-shark-btn')).toBeDisabled();
+  await closeShark(page);
+});
+
 test('loan shark: Moe caps loans at $25,000, raises the cap 4x with assets, and never lowers it', async ({ page }) => {
   await page.locator('#nav-shark').click();
   await expect(page.locator('#shark-modal')).toBeVisible();
@@ -1310,9 +1404,10 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
 });
 
-test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught', async ({ page }) => {
+test('raid bribe: $1,500 succeeds; low cash disables the bribe button and marks it', async ({ page }) => {
   await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });
+  await expect(page.locator('#police-bribe-btn')).toBeEnabled();
   await setRandom(page, 0.5);
   await clickPolice(page, 'BRIBE COPS');
   await expectGameMessage(page, 'You bribed Officer Hardass with $1,500. He walks away looking the other way.', 'success');
@@ -1322,13 +1417,19 @@ test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught',
   expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 500, debt: 6050 });
   expect(await readTopBar(page)).toMatchObject({ cash: '$500', health: '100/100', debt: '$6,050' });
 
-  // Low cash + fallback evade.
+  // Low cash in a danger city: the bribe button is disabled and marked. A direct
+  // bribe call shows a danger message and keeps the raid open instead of running.
   await triggerRaid(page, 'WEST PALM BEACH');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$500' });
-  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500)');
+  await expect(page.locator('#police-bribe-btn')).toBeDisabled();
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500) — NOT ENOUGH CASH');
   await setRandom(page, 0.1);
-  await clickPolice(page, 'BRIBE COPS');
-  await expectGameMessage(page, "You don't have $2,500 to bribe them! You tried to flee instead... You successfully evaded Officer Hardass on the backstreets!", 'info');
+  await page.evaluate(() => policeAction('bribe'));
+  await expectGameMessage(page, "You don't have $2,500 to bribe them!", 'danger');
+  await expect(page.locator('#police-modal')).toBeVisible();
+  expect(await readState(page)).toMatchObject({ day: 3, location: 'WEST PALM BEACH', health: 100, cash: 500 });
+  await clickPolice(page, 'TRY TO RUN');
+  await expectGameMessage(page, 'You successfully evaded Officer Hardass on the backstreets!', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
@@ -1337,12 +1438,14 @@ test('raid bribe: $1,500 succeeds; low cash falls back to run evade and caught',
     day: 'DAY 3 / 30', location: 'WEST PALM BEACH', health: '100/100', cash: '$500', debt: '$6,655',
   });
 
-  // Low cash + fallback caught.
+  // Low cash in a safe city: the bribe button is still disabled and marked.
   await triggerRaid(page, 'KEY LARGO');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$500' });
+  await expect(page.locator('#police-bribe-btn')).toBeDisabled();
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($1,500) — NOT ENOUGH CASH');
   await setRandom(page, 0.999);
-  await clickPolice(page, 'BRIBE COPS');
-  await expectGameMessage(page, "You don't have $1,500 to bribe them! You tried to flee instead... Caught! Officer Hardass roughs you up for 44 damage and seizes $250 in cash!", 'danger');
+  await clickPolice(page, 'TRY TO RUN');
+  await expectGameMessage(page, 'Caught! Officer Hardass roughs you up for 44 damage and seizes $250 in cash!', 'danger');
   await expect(page.locator('#police-modal')).toBeHidden();
   await expectNoModals(page);
   s = await readState(page);
