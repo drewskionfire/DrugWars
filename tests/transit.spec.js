@@ -209,3 +209,61 @@ test('large loads offer boat and aircraft delivery', async ({ page }) => {
   }));
   expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 10000 });
 });
+
+test('scent spray makes a courier shipment arrive safely', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    state.scentSpray = 1;
+    updateUI();
+  });
+  // 0.7 would fail a courier shipment if the scent spray were ignored.
+  await setRandomSequence(page, [0.7]);
+  await openTransitToAtlanta(page);
+  const scentBtn = page.locator('#transit-scent-btn');
+  await expect(scentBtn).toBeEnabled();
+  await expect(scentBtn).toHaveText('USE SCENT SPRAY');
+  await scentBtn.click();
+  await expect(page.locator('#transit-scent-status')).toHaveText('Scent spray applied.');
+  await expect(scentBtn).toBeDisabled();
+  await expect(scentBtn).toHaveText('SCENT SPRAY APPLIED');
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await expect(page.locator('#transit-modal')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Your shipment arrived safely.');
+  await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'success');
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cocaine: state.inventory.cocaine,
+    costBasis: state.costBasis.cocaine,
+    scentSpray: state.scentSpray,
+    seized: state.seizedInventory,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 5, costBasis: 1000, scentSpray: 0, seized: null });
+});
+
+test('declining the buy-back keeps the stash seized', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    state.cash = 500000;
+    updateUI();
+  });
+  // 0.7 fails the courier and 0.0 makes it a police seizure.
+  await setRandomSequence(page, [0.7, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeVisible();
+  await page.locator('#buyback-modal').getByRole('button', { name: 'LEAVE IT', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    day: state.day,
+    location: state.location,
+    cash: state.cash,
+    cocaine: state.inventory.cocaine,
+    seized: state.seizedInventory,
+  }));
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cash: 500000, cocaine: 0, seized: null });
+});
