@@ -2267,7 +2267,8 @@ function updateTradeModalUI(preserveQtyInput = false) {
     tabBuy.className = isBuy ? "btn-3d btn-3d-emerald py-2 text-xs font-black rounded-lg text-slate-950" : tabInactive;
     tabSell.className = isBuy ? tabInactive : "btn-3d btn-3d-rose py-2 text-xs font-black rounded-lg text-white";
     document.getElementById('modal-title').textContent = `${state.tradeMode} ${drug.name}`;
-    actionBtn.textContent = isBuy ? "CONFIRM PURCHASE" : "CONFIRM SALE";
+    const actionLabel = isBuy ? "CONFIRM PURCHASE" : "CONFIRM SALE";
+    if (actionBtn.textContent !== actionLabel) actionBtn.textContent = actionLabel;
     actionBtn.className = `btn-3d w-full py-3.5 font-black rounded-2xl text-sm tracking-wider flex justify-center items-center gap-2 ${isBuy ? 'btn-3d-emerald text-slate-950' : 'btn-3d-rose text-white'}`;
     state.maxTrade = isBuy ? (price > 0 ? Math.min(Math.floor(state.cash / price), freeSlots) : 0) : owned;
 

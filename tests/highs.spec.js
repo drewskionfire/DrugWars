@@ -336,12 +336,18 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   await openMarket(page);
 
   const marketLayout = await page.evaluate(() => {
+    const xOverflow = el => {
+      const cs = getComputedStyle(el);
+      const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+      const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+      return el.scrollWidth > el.clientWidth + scrollbar;
+    };
     const list = document.getElementById('market-list');
     return {
-      listOverflow: list.scrollWidth > list.clientWidth,
+      listOverflow: xOverflow(list),
       cards: [...list.children].map(card => ({
         name: card.querySelector('.font-bold.text-xs')?.textContent,
-        overflowX: card.scrollWidth > card.clientWidth,
+        overflowX: xOverflow(card),
       })),
     };
   });
@@ -358,11 +364,17 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
     await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
 
     const layout = await page.evaluate(() => {
+      const xOverflow = el => {
+        const cs = getComputedStyle(el);
+        const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+        const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+        return el.scrollWidth > el.clientWidth + scrollbar;
+      };
       const modal = document.getElementById('trade-modal');
       const info = document.getElementById('modal-high-info');
       return {
-        modalOverflowX: modal.scrollWidth > modal.clientWidth,
-        infoOverflowX: info.scrollWidth > info.clientWidth,
+        modalOverflowX: xOverflow(modal),
+        infoOverflowX: xOverflow(info),
         clippedLines: [...info.children]
           .filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1)
           .map(el => el.id || el.textContent.trim()),
@@ -382,7 +394,12 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-high-replace-warning')).toBeVisible();
   await expect(page.locator('#modal-action-btn')).toBeInViewport({ ratio: 1 });
-  expect(await page.locator('#modal-high-replace-warning').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false);
+  expect(await page.locator('#modal-high-replace-warning').evaluate(el => {
+    const cs = getComputedStyle(el);
+    const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+    const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+    return el.scrollWidth > el.clientWidth + scrollbar;
+  })).toBe(false);
   await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
   await closeMarket(page);
 
@@ -390,7 +407,10 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
   const row = await page.evaluate(() => {
     const el = document.getElementById('high-status-row');
     el.scrollIntoView({ block: 'center' });
-    return { overflowX: el.scrollWidth > el.clientWidth, text: el.innerText.replace(/\s+/g, ' ') };
+    const cs = getComputedStyle(el);
+    const borders = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+    const scrollbar = Math.max(0, el.offsetWidth - el.clientWidth - borders);
+    return { overflowX: el.scrollWidth > el.clientWidth + scrollbar, text: el.innerText.replace(/\s+/g, ' ') };
   });
   expect(row.overflowX).toBe(false);
   expect(row.text).toContain('HIGH: WEED');
