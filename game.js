@@ -31,6 +31,10 @@ const DANGER_POLICE_RUN_FINE_RATE = 0.6;
 const POLICE_FIGHT_FINE_RATE = 0.7;
 const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
 const DANGER_SELL_BONUS = 0.15;
+// Daily prices move around each city's starting price. The swing is narrow at
+// rank 1 and grows slowly with each respect rank. News events make big moves.
+const PRICE_SWING_BASE = 0.10;
+const PRICE_SWING_PER_LEVEL = 0.02;
 const FACTION_STATUS = {
     HOSTILE: 'Hostile',
     NEUTRAL: 'Neutral',
@@ -47,8 +51,10 @@ const FACTION_EXCLUSIVE_BUY_GAIN = 8;
 const FACTION_POLICE_RUN_PENALTY = 10;
 const FACTION_POLICE_FIGHT_PENALTY = 15;
 const FACTION_TOUGHNESS = 2;
+// Friendly cities charge the same discounted price for local buys and sales.
+// This stops the same-city resale loop. Goods still sell for full price outside
+// the friendly state.
 const FRIENDLY_BUY_DISCOUNT = 0.5;
-const FRIENDLY_SELL_MULTIPLIER = 2.5;
 const FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT = 0.25;
 const DEFAULT_RUN_MODE = 'classic';
 const NEW_RUN_MODES = ['classic', 'hard'];
@@ -140,6 +146,11 @@ const AVATAR_REACTION_MS = 2000;
 const GAME_MESSAGE_DURATION_MS = 6000;
 const BIG_SALE_THRESHOLD = 5000;
 const LOW_HEALTH_RATIO = 0.3;
+// First-run goals guide new players through their first few days.
+const FIRST_RUN_GUIDE_DAYS = 3;
+const FIRST_RUN_GUIDE_BUY_GOAL = 2;
+const FIRST_RUN_GUIDE_PROFIT_GOAL = 50;
+const FIRST_RUN_GUIDE_DEBT_GOAL = 500;
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -147,6 +158,7 @@ let isPlayerDead = false;
 let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
+let firstRunGuidePending = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -186,9 +198,12 @@ const state = {
     inventory: {},
     prices: {},
     locationPrices: {},
+    priceNotebook: {},
     reputation: {},
     high: null,
     comeDown: 0,
+    dangerSaleUsed: false,
+    guide: null,
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -199,14 +214,14 @@ const state = {
 // Each drug high lasts a number of days (one day per travel) and has one bonus
 // and one downside. The stoned avatar stays on while the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', min: 12000, max: 28000, icon: '❄️', high: { days: 3, bonus: '+20% sale prices', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
-    { id: 'heroin', name: 'HEROIN', min: 5000, max: 13000, icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
-    { id: 'acid', name: 'ACID (LSD)', min: 800, max: 3200, icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', min: 200, max: 900, icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', min: 70, max: 250, icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', min: 10, max: 60, icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', min: 250, max: 800, icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', min: 400, max: 1200, icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: '❄️', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
+    { id: 'heroin', name: 'HEROIN', icon: '💉', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: '🌈', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
+    { id: 'weed', name: 'WEED', icon: '🌿', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: '💊', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: '⚪', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: '🧪', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: '🌵', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -250,6 +265,27 @@ const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
     TX: 'TEXAS'
+};
+// Each city has a starting price for every drug. The city gaps are kept close
+// (no drug starts more than 20% higher in one city than another) so the daily
+// swing can change the best buy and sell cities from day to day. Cities still
+// differ for each drug, and cities in the same state have their own prices.
+const CITY_START_PRICES = {
+    'MIAMI': { cocaine: 20000, heroin: 9000, acid: 2000, weed: 550, speed: 160, ludes: 35, pcp: 525, peyote: 800 },
+    'FT. LAUDERDALE': { cocaine: 20400, heroin: 8800, acid: 2050, weed: 570, speed: 156, ludes: 37, pcp: 515, peyote: 820 },
+    'WEST PALM BEACH': { cocaine: 19800, heroin: 9100, acid: 1950, weed: 540, speed: 164, ludes: 35, pcp: 530, peyote: 795 },
+    'KEY LARGO': { cocaine: 20900, heroin: 8700, acid: 2075, weed: 535, speed: 152, ludes: 33, pcp: 535, peyote: 835 },
+    'PALM BAY': { cocaine: 19700, heroin: 9250, acid: 1950, weed: 525, speed: 162, ludes: 35, pcp: 520, peyote: 785 },
+    'LAKE CITY': { cocaine: 19300, heroin: 8900, acid: 1900, weed: 520, speed: 166, ludes: 33, pcp: 515, peyote: 770 },
+    'TALLAHASSEE': { cocaine: 19500, heroin: 9150, acid: 1925, weed: 535, speed: 158, ludes: 35, pcp: 510, peyote: 785 },
+    'JACKSONVILLE': { cocaine: 20500, heroin: 8850, acid: 2025, weed: 560, speed: 156, ludes: 35, pcp: 535, peyote: 815 },
+    'GAINESVILLE': { cocaine: 19100, heroin: 9300, acid: 2050, weed: 515, speed: 162, ludes: 33, pcp: 505, peyote: 765 },
+    'PANAMA CITY': { cocaine: 20200, heroin: 8750, acid: 1975, weed: 545, speed: 154, ludes: 37, pcp: 525, peyote: 805 },
+    'ATLANTA': { cocaine: 19000, heroin: 9400, acid: 2075, weed: 575, speed: 168, ludes: 37, pcp: 540, peyote: 830 },
+    'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840 },
+    'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830 },
+    'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850 },
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870 }
 };
 const FACTIONS = [
     {
@@ -431,7 +467,10 @@ function startDrugHigh(drug) {
     const active = getActiveHigh();
     const isRepeat = active && active.drug.id === drug.id;
     const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
-    state.high = { drugId: drug.id, remaining: drug.high.days, dose };
+    // The starting city keeps the high's sale bonus out. Every purchase starts
+    // or restarts the high here, so buying and selling in the same city never
+    // makes a resale loop.
+    state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
 
@@ -463,6 +502,7 @@ function advanceDay() {
     state.day += 1;
     state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
     state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
+    state.dangerSaleUsed = false;
     advanceHighDay();
 }
 
@@ -492,7 +532,8 @@ function getFactionTraitRules(faction) {
         const drug = findDrug(drugId);
         if (!drug) return;
         const drugName = drug.name.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase());
-        rules.push(`${drugName} costs ${Math.round(discount * 100)}% less to buy here.`);
+        const percent = Math.round(discount * 100);
+        rules.push(`${drugName} costs ${percent}% less to buy and sells for ${percent}% less here.`);
     });
     if (faction.policeSway) {
         rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
@@ -505,6 +546,16 @@ function adjustFactionReputation(loc, delta) {
     if (!faction) return;
     const current = getFactionReputation(faction);
     state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
+}
+
+function getFriendlyDiscount(drugId) {
+    return isFactionExclusiveDrug(drugId) ? FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT : FRIENDLY_BUY_DISCOUNT;
+}
+
+function getSourceDiscountForLocation(drugId, loc) {
+    if (isFactionExclusiveDrug(drugId)) return 0;
+    const faction = getFactionForLocation(loc);
+    return faction && faction.sourceDiscounts ? (faction.sourceDiscounts[drugId] || 0) : 0;
 }
 
 function getAccountedDrugsForLocation(loc) {
@@ -591,7 +642,7 @@ function getExclusiveDrugPrice(faction, loc) {
     const status = getFactionStatusForLocation(loc);
     if (status === FACTION_STATUS.HOSTILE) return null;
     if (status === FACTION_STATUS.FRIENDLY) {
-        return Math.floor(faction.exclusiveDrug.price * (1 - FACTION_EXCLUSIVE_FRIENDLY_DISCOUNT));
+        return Math.floor(faction.exclusiveDrug.price * (1 - getFriendlyDiscount(faction.exclusiveDrug.id)));
     }
     return faction.exclusiveDrug.price;
 }
@@ -605,23 +656,62 @@ function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
         if (price === null) return null;
     } else {
         price = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
-            ? Math.floor(basePrice * (1 - FRIENDLY_BUY_DISCOUNT))
+            ? Math.floor(basePrice * (1 - getFriendlyDiscount(drugId)))
             : basePrice;
-        const localFaction = getFactionForLocation(loc);
-        const sourceDiscount = localFaction && localFaction.sourceDiscounts ? (localFaction.sourceDiscounts[drugId] || 0) : 0;
+        const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
         if (sourceDiscount > 0) price = Math.floor(price * (1 - sourceDiscount));
     }
     const buyMult = mods.buyMult;
     return buyMult === 1 ? price : Math.floor(price * buyMult);
 }
 
-function getSellPrice(price, loc, mods = getHighModifiers()) {
-    let sellPrice = isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+// The city's base sell price includes its danger bonus only. Faction and high
+// bonuses are applied later so old bonuses do not stick to known prices.
+function getBaseSellPrice(price, loc) {
+    return isDangerousLocation(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+}
+
+// The danger bonus pays on the first sale in a dangerous city each day. The
+// first sale can only happen in the current city, so the flag resets each day.
+function isDangerBonusAvailable(loc) {
+    return isDangerousLocation(loc) && (loc !== state.location || !state.dangerSaleUsed);
+}
+
+function getLocalBaseSellPrice(price, loc) {
+    return isDangerBonusAvailable(loc) ? Math.floor(price * (1 + DANGER_SELL_BONUS)) : price;
+}
+
+function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId = null) {
+    let sellPrice = baseSellPrice;
     if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
-        sellPrice = Math.floor(sellPrice * FRIENDLY_SELL_MULTIPLIER);
+        // Friendly local sales pay the same discounted price as friendly local buys.
+        // The same-city resale loop is gone. Sell outside the state for full price.
+        sellPrice = Math.floor(sellPrice * (1 - getFriendlyDiscount(drugId)));
     }
+    // A local source discount cuts buy and sell prices by the same amount at
+    // every faction status, so a local source never makes a same-city resale loop.
+    const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
+    if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
+}
+
+// A sale-price high pays in other cities only. In the city where the high
+// started, sales pay the local buy price, so the high cannot make a same-city
+// resale loop. A buy-price high cuts buy prices in every city, so local sales
+// pay the local buy price there too. The danger bonus does not apply to a
+// locked local sale.
+function isHighPriceLockedAtLocation(loc, mods = getHighModifiers()) {
+    if (mods.buyMult < 1) return true;
+    return mods.sellMult > 1 && Boolean(state.high) && state.high.city === loc;
+}
+
+function getSellPrice(price, loc, mods = getHighModifiers(), drugId = null) {
+    if (isHighPriceLockedAtLocation(loc, mods)) {
+        const localBuyPrice = getBuyPrice(price, drugId, loc, mods);
+        if (localBuyPrice !== null) return localBuyPrice;
+    }
+    return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods, drugId);
 }
 
 const EVENTS = [
@@ -731,11 +821,14 @@ function getSaveSnapshot() {
         coatMax: state.coatMax,
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
+        priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
         reputation: { ...state.reputation },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
+        dangerSaleUsed: state.dangerSaleUsed === true,
         respect: state.respect,
         costBasis: { ...state.costBasis },
+        guide: state.guide ? { ...state.guide } : null,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
     };
 }
@@ -1067,6 +1160,7 @@ function openHowToPlay(forHelp = false) {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
     howToPlayForHelp = forHelp;
+    if (!forHelp && !hasSeenHowToPlay()) firstRunGuidePending = true;
     if (!forHelp) renderRunModePicker();
     const subtitle = document.getElementById('howto-subtitle');
     if (subtitle) subtitle.textContent = forHelp
@@ -1159,7 +1253,7 @@ function parseSavedGame(raw) {
         const prices = data.locationPrices[loc];
         // Older saves have no prices for cities added later.
         if (prices === undefined) {
-            locationPrices[loc] = generateBaseLocationPrices();
+            locationPrices[loc] = generateBaseLocationPrices(loc);
             continue;
         }
         if (!prices || typeof prices !== 'object') return null;
@@ -1168,6 +1262,39 @@ function parseSavedGame(raw) {
             const price = prices[drug.id];
             if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
             locationPrices[loc][drug.id] = Math.floor(price);
+        }
+    }
+    const priceNotebook = {};
+    if (!isLegacySave && data.priceNotebook !== undefined) {
+        if (!data.priceNotebook || typeof data.priceNotebook !== 'object' || Array.isArray(data.priceNotebook)) return null;
+        for (const [loc, entry] of Object.entries(data.priceNotebook)) {
+            if (!LOCATION_NAMES.includes(loc)) continue;
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+            if (!Number.isInteger(entry.day) || entry.day < 1 || entry.day > maxAllowedDay) return null;
+            if (!entry.prices || typeof entry.prices !== 'object' || Array.isArray(entry.prices)) return null;
+            const prices = {};
+            for (const drug of DRUG_DATA) {
+                const price = entry.prices[drug.id];
+                if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+                prices[drug.id] = Math.floor(price);
+            }
+            // Older notebook saves have no sell prices. They still load and the
+            // deal finder falls back to the last seen buy price for those cities.
+            if (entry.sellPricesBase !== undefined && typeof entry.sellPricesBase !== 'boolean') return null;
+            const sellPricesBase = entry.sellPricesBase === true;
+            const sellPrices = {};
+            if (entry.sellPrices !== undefined) {
+                if (!entry.sellPrices || typeof entry.sellPrices !== 'object' || Array.isArray(entry.sellPrices)) return null;
+                for (const [drugId, value] of Object.entries(entry.sellPrices)) {
+                    if (!findDrug(drugId)) continue;
+                    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+                    // Saves from the first Coat Deals version baked old faction and
+                    // high bonuses into sell prices. Drop those values and use the
+                    // seen buy price fallback instead.
+                    if (sellPricesBase) sellPrices[drugId] = Math.floor(value);
+                }
+            }
+            priceNotebook[loc] = { day: entry.day, prices, sellPrices, sellPricesBase: true };
         }
     }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
@@ -1202,17 +1329,52 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.high.remaining) || data.high.remaining < 1 || data.high.remaining > highDrug.high.days) return null;
         const dose = data.version < 3 ? 1 : data.high.dose;
         if (!Number.isInteger(dose) || dose < 1 || dose > HIGH_MAX_DOSE) return null;
-        high = { drugId: highDrug.id, remaining: data.high.remaining, dose };
+        // Older saves have no high city. Use the saved city so old highs cannot
+        // make a same-city resale loop.
+        let city = data.location;
+        if (data.high.city !== undefined && data.high.city !== null) {
+            if (!LOCATION_NAMES.includes(data.high.city)) return null;
+            city = data.high.city;
+        }
+        high = { drugId: highDrug.id, remaining: data.high.remaining, dose, city };
     }
     let comeDown = 0;
     if (data.version >= 3) {
         if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > COME_DOWN_DAYS) return null;
         comeDown = data.comeDown;
     }
+    // Older saves have no daily danger bonus flag. They load with the bonus ready.
+    let dangerSaleUsed = false;
+    if (data.version >= 3 && data.dangerSaleUsed !== undefined && data.dangerSaleUsed !== null) {
+        if (typeof data.dangerSaleUsed !== 'boolean') return null;
+        dangerSaleUsed = data.dangerSaleUsed;
+    }
     let currentEvent = null;
     if (data.eventIndex !== null && data.eventIndex !== undefined && data.eventIndex !== -1) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
         currentEvent = EVENTS[data.eventIndex];
+    }
+    // Older saves have no first-run goals. They load without the guide.
+    let guide = null;
+    if (data.version >= 3 && data.guide !== undefined && data.guide !== null) {
+        if (typeof data.guide !== 'object' || Array.isArray(data.guide)) return null;
+        if (!Number.isInteger(data.guide.bought) || data.guide.bought < 0) return null;
+        if (typeof data.guide.bestSaleProfit !== 'number' || !Number.isFinite(data.guide.bestSaleProfit) || data.guide.bestSaleProfit < 0) return null;
+        if (typeof data.guide.debtPaid !== 'number' || !Number.isFinite(data.guide.debtPaid) || data.guide.debtPaid < 0) return null;
+        // Saves from before the tribute goal have no tributePaid value. They start it at $0.
+        let tributePaid = 0;
+        if (data.guide.tributePaid !== undefined && data.guide.tributePaid !== null) {
+            if (typeof data.guide.tributePaid !== 'number' || !Number.isFinite(data.guide.tributePaid) || data.guide.tributePaid < 0) return null;
+            tributePaid = Math.floor(data.guide.tributePaid);
+        }
+        if (typeof data.guide.done !== 'boolean') return null;
+        guide = {
+            bought: data.guide.bought,
+            bestSaleProfit: Math.floor(data.guide.bestSaleProfit),
+            debtPaid: Math.floor(data.guide.debtPaid),
+            tributePaid,
+            done: data.guide.done
+        };
     }
     return {
         mode: mode.id,
@@ -1232,11 +1394,14 @@ function parseSavedGame(raw) {
         coatMax: data.coatMax,
         inventory,
         locationPrices,
+        priceNotebook,
         reputation,
         respect,
         costBasis,
         high,
         comeDown,
+        dangerSaleUsed,
+        guide,
         currentEvent
     };
 }
@@ -1271,11 +1436,14 @@ function resumeSavedGame() {
     state.coatMax = saved.coatMax;
     state.inventory = saved.inventory;
     state.locationPrices = saved.locationPrices;
+    state.priceNotebook = saved.priceNotebook;
     state.reputation = saved.reputation;
     state.respect = saved.respect;
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
+    state.dangerSaleUsed = saved.dangerSaleUsed;
+    state.guide = saved.guide;
     state.currentEvent = saved.currentEvent;
     state.prices = {};
     state.activeTradeDrug = null;
@@ -1299,6 +1467,9 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     if (mode.id === DAILY_MODE_ID && hasCompletedDailyChallenge(getDailyDateKey())) {
         mode = getRunMode(DEFAULT_RUN_MODE);
     }
+    // Only the first run a new player starts after How to Play gets the guide.
+    const guidedFirstRun = firstRunGuidePending;
+    firstRunGuidePending = false;
     clearSavedGame();
     hideAllPopups();
     dismissGameMessage();
@@ -1326,9 +1497,12 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.prices = {};
     state.locationPrices = {};
+    state.priceNotebook = {};
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.high = null;
     state.comeDown = 0;
+    state.dangerSaleUsed = false;
+    state.guide = guidedFirstRun ? createFirstRunGuide() : null;
     state.currentEvent = null;
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -1351,10 +1525,22 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     }
 }
 
-function generateBaseLocationPrices() {
+function getStartingPrice(loc, drugId) {
+    return CITY_START_PRICES[loc]?.[drugId] ?? 0;
+}
+
+// Price swing grows with the respect rank (level 1..6). Daily runs keep one
+// fixed swing so every player gets the same markets for the date.
+function getPriceSwing() {
+    if (state.mode === DAILY_MODE_ID) return PRICE_SWING_BASE;
+    const level = clamp(getRespectRankIndex() + 1, 1, RESPECT_RANKS.length);
+    return PRICE_SWING_BASE + (level - 1) * PRICE_SWING_PER_LEVEL;
+}
+
+function generateBaseLocationPrices(loc) {
     const prices = {};
     DRUG_DATA.forEach(d => {
-        prices[d.id] = Math.floor(gameRandom() * (d.max - d.min) + d.min);
+        prices[d.id] = getStartingPrice(loc, d.id) || 1;
     });
     return prices;
 }
@@ -1363,12 +1549,15 @@ function generatePrices() {
     state.currentEvent = null;
     state.locationPrices = {};
     const chosenEvent = gameRandom() < 0.4 ? EVENTS[Math.floor(gameRandom() * EVENTS.length)] : null;
+    const swing = getPriceSwing();
     let eventApplied = false;
 
     LOCATION_NAMES.forEach(loc => {
         state.locationPrices[loc] = {};
         DRUG_DATA.forEach(d => {
-            let price = Math.floor(gameRandom() * (d.max - d.min) + d.min);
+            const start = getStartingPrice(loc, d.id);
+            const roll = gameRandom();
+            let price = Math.max(1, Math.round(start * (1 + (roll * 2 - 1) * swing)));
             const matchesTarget = chosenEvent && chosenEvent.drug === d.id && (!chosenEvent.targetLoc || chosenEvent.targetLoc === loc);
             if (matchesTarget) {
                 price = Math.max(1, Math.floor(price * chosenEvent.factor));
@@ -1383,6 +1572,233 @@ function generatePrices() {
     }
 
     updateTicker();
+}
+
+function getVisitedCitiesCount() {
+    return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
+}
+
+function createFirstRunGuide() {
+    return { bought: 0, bestSaleProfit: 0, debtPaid: 0, tributePaid: 0, done: false };
+}
+
+function getFirstRunGuideGoals() {
+    const guide = state.guide;
+    if (!guide) return [];
+    const visitedCities = Math.min(getVisitedCitiesCount(), 2);
+    const bought = Math.min(guide.bought, FIRST_RUN_GUIDE_BUY_GOAL);
+    const bestProfit = Math.min(guide.bestSaleProfit, FIRST_RUN_GUIDE_PROFIT_GOAL);
+    const debtPaid = Math.min(guide.debtPaid, FIRST_RUN_GUIDE_DEBT_GOAL);
+    const tributePaid = Math.min(guide.tributePaid ?? 0, FACTION_TRIBUTE_COST);
+    return [
+        {
+            id: 'buy',
+            label: 'Buy 2 units of any drug',
+            progress: `${bought} / ${FIRST_RUN_GUIDE_BUY_GOAL}`,
+            done: guide.bought >= FIRST_RUN_GUIDE_BUY_GOAL
+        },
+        {
+            id: 'profit',
+            label: 'Earn $50 profit in one sale',
+            progress: `${formatMoney(bestProfit)} / ${formatMoney(FIRST_RUN_GUIDE_PROFIT_GOAL)}`,
+            done: guide.bestSaleProfit >= FIRST_RUN_GUIDE_PROFIT_GOAL
+        },
+        {
+            id: 'travel',
+            label: 'Travel to another city',
+            progress: `${visitedCities} / 2 cities`,
+            done: visitedCities >= 2
+        },
+        {
+            id: 'tribute',
+            label: `Pay ${formatMoney(FACTION_TRIBUTE_COST)} tribute to the local faction`,
+            progress: `${formatMoney(tributePaid)} / ${formatMoney(FACTION_TRIBUTE_COST)}`,
+            done: (guide.tributePaid ?? 0) >= FACTION_TRIBUTE_COST
+        },
+        {
+            id: 'debt',
+            label: 'Pay Moe $500 toward your debt',
+            progress: `${formatMoney(debtPaid)} / ${formatMoney(FIRST_RUN_GUIDE_DEBT_GOAL)}`,
+            done: guide.debtPaid >= FIRST_RUN_GUIDE_DEBT_GOAL
+        }
+    ];
+}
+
+function renderFirstRunGuide() {
+    const wrap = document.getElementById('first-run-guide');
+    const list = document.getElementById('guide-goal-list');
+    if (!wrap || !list) return;
+    const guide = state.guide;
+    if (!guide) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    const goals = getFirstRunGuideGoals();
+    const doneCount = goals.filter(goal => goal.done).length;
+    const allDone = doneCount === goals.length;
+    const withinGuideDays = state.day <= FIRST_RUN_GUIDE_DAYS;
+    if (!guide.done && allDone && !isPlayerDead && withinGuideDays) {
+        guide.done = true;
+        showGameMessage('First run goals complete! You know the basics. Good luck out there.', 'success');
+    }
+    const visible = !guide.done && !isPlayerDead && withinGuideDays;
+    wrap.classList.toggle('hidden', !visible);
+    if (!visible) return;
+
+    const dayEl = document.getElementById('guide-day');
+    if (dayEl) dayEl.textContent = `DAY ${state.day} OF ${FIRST_RUN_GUIDE_DAYS}`;
+    const bar = document.getElementById('guide-progress-bar');
+    if (bar) bar.style.width = `${(doneCount / goals.length) * 100}%`;
+    const currentGoal = goals.find(goal => !goal.done);
+    list.replaceChildren(...goals.map(goal => {
+        const isCurrent = Boolean(currentGoal && currentGoal.id === goal.id);
+        const item = document.createElement('li');
+        item.dataset.guideGoal = goal.id;
+        item.className = `flex items-center gap-2 text-[10px] font-semibold leading-snug ${
+            goal.done ? 'text-emerald-400/80' : isCurrent ? 'text-slate-100' : 'text-slate-400'
+        }`;
+        const mark = document.createElement('span');
+        mark.className = goal.done
+            ? 'w-4 h-4 shrink-0 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center'
+            : isCurrent
+                ? 'w-4 h-4 shrink-0 rounded-full bg-amber-500/20 border border-amber-500/50 flex items-center justify-center'
+                : 'w-4 h-4 shrink-0 rounded-full bg-slate-950 border border-slate-700';
+        if (goal.done) {
+            mark.innerHTML = '<svg class="icon w-2.5 h-2.5" aria-hidden="true"><use href="#i-check"></use></svg>';
+        } else if (isCurrent) {
+            const dot = document.createElement('span');
+            dot.className = 'w-1.5 h-1.5 rounded-full bg-accentYellow';
+            mark.appendChild(dot);
+        }
+        const label = document.createElement('span');
+        label.className = 'flex-1 min-w-0';
+        label.textContent = goal.label;
+        const progress = document.createElement('span');
+        progress.className = `shrink-0 text-[9px] font-bold uppercase tracking-wide ${
+            goal.done ? 'text-emerald-400' : isCurrent ? 'text-accentYellow' : 'text-slate-500'
+        }`;
+        progress.textContent = goal.done ? 'DONE' : goal.progress;
+        item.append(mark, label, progress);
+        return item;
+    }));
+}
+
+// The price notebook keeps the last buy price the player saw in each visited
+// city, with the day it was seen. Sell prices store the city's base sell price
+// (danger bonus only), so current faction and high bonuses apply at read time.
+function recordVisitedCityPrices(loc = state.location) {
+    if (!LOCATION_NAMES.includes(loc)) return;
+    const basePrices = state.locationPrices[loc] || {};
+    const faction = getFactionForLocation(loc);
+    const prices = {};
+    DRUG_DATA.forEach(drug => {
+        const basePrice = basePrices[drug.id] ?? 0;
+        const buyPrice = getBuyPrice(basePrice, drug.id, loc);
+        prices[drug.id] = buyPrice === null ? basePrice : buyPrice;
+    });
+    const sellPrices = {};
+    getAccountedDrugsForLocation(loc).forEach(drug => {
+        const basePrice = faction && faction.exclusiveDrug.id === drug.id
+            ? faction.exclusiveDrug.price
+            : (basePrices[drug.id] ?? 0);
+        sellPrices[drug.id] = getBaseSellPrice(basePrice, loc);
+    });
+    state.priceNotebook[loc] = { day: state.day, prices, sellPrices, sellPricesBase: true };
+}
+
+function getLiveBasePrice(drugId, loc) {
+    if (loc === state.location && state.prices[drugId] !== undefined) return state.prices[drugId];
+    const faction = getFactionForLocation(loc);
+    if (faction && faction.exclusiveDrug.id === drugId) return faction.exclusiveDrug.price;
+    return state.locationPrices[loc]?.[drugId] ?? 0;
+}
+
+function getKnownSellPrice(loc, drugId) {
+    if (!getAccountedDrugsForLocation(loc).some(drug => drug.id === drugId)) return null;
+    if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc, getHighModifiers(), drugId);
+    const entry = state.priceNotebook[loc];
+    if (!entry) return null;
+    const seenSell = entry.sellPricesBase ? entry.sellPrices?.[drugId] : null;
+    let baseSellPrice = null;
+    if (typeof seenSell === 'number' && Number.isFinite(seenSell) && seenSell > 0) {
+        baseSellPrice = seenSell;
+    } else {
+        const seenBuy = entry.prices?.[drugId];
+        if (typeof seenBuy === 'number' && Number.isFinite(seenBuy) && seenBuy > 0) {
+            baseSellPrice = getBaseSellPrice(seenBuy, loc);
+        }
+    }
+    if (baseSellPrice === null) return null;
+    const mods = getHighModifiers();
+    if (isHighPriceLockedAtLocation(loc, mods)) {
+        const localBuyPrice = getBuyPrice(getLiveBasePrice(drugId, loc), drugId, loc, mods);
+        if (localBuyPrice !== null) return localBuyPrice;
+    }
+    return applySellBonuses(baseSellPrice, loc, mods, drugId);
+}
+
+function getOwnedDrugDeals() {
+    return getAllDrugs().map(drug => {
+        const owned = state.inventory[drug.id] ?? 0;
+        if (owned <= 0) return null;
+        let best = null;
+        LOCATION_NAMES.forEach(loc => {
+            const sellPrice = getKnownSellPrice(loc, drug.id);
+            if (sellPrice === null) return;
+            if (!best || sellPrice > best.sellPrice || (sellPrice === best.sellPrice && loc === state.location)) {
+                best = { city: loc, sellPrice };
+            }
+        });
+        if (!best) return null;
+        const basis = state.costBasis[drug.id] ?? 0;
+        return {
+            drug,
+            owned,
+            city: best.city,
+            sellPrice: best.sellPrice,
+            profitPerUnit: Math.round(best.sellPrice - (basis / owned))
+        };
+    }).filter(Boolean);
+}
+
+function getDealProfitStyle(profitPerUnit) {
+    if (profitPerUnit > 0) {
+        return { label: `PROFIT +${formatMoney(profitPerUnit)}/UNIT`, className: 'text-emerald-300', boxClassName: 'border-emerald-700/50 bg-emerald-950/30' };
+    }
+    if (profitPerUnit < 0) {
+        return { label: `LOSS -${formatMoney(Math.abs(profitPerUnit))}/UNIT`, className: 'text-rose-300', boxClassName: 'border-rose-700/50 bg-rose-950/30' };
+    }
+    return { label: 'BREAK EVEN $0/UNIT', className: 'text-slate-300', boxClassName: 'border-slate-800 bg-slate-950/85' };
+}
+
+function renderCoatDeals() {
+    const list = document.getElementById('coat-deals-list');
+    const count = document.getElementById('coat-deals-count');
+    if (!list) return;
+    list.replaceChildren();
+    const deals = getOwnedDrugDeals();
+    if (count) count.textContent = `${deals.length} ${deals.length === 1 ? 'ITEM' : 'ITEMS'}`;
+    if (deals.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'text-[10px] text-slate-400 leading-snug';
+        empty.textContent = 'Your coat is empty. Buy goods to see the best known sell city and profit per unit.';
+        list.appendChild(empty);
+        return;
+    }
+    deals.forEach(deal => {
+        const profit = getDealProfitStyle(deal.profitPerUnit);
+        const row = document.createElement('div');
+        row.dataset.dealDrug = deal.drug.id;
+        row.className = `rounded-lg border px-2.5 py-1.5 ${profit.boxClassName}`;
+        row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold text-slate-100 truncate">${deal.drug.name} <span class="text-slate-400">×${deal.owned}</span></span>
+                <span class="shrink-0 text-[10px] font-extrabold ${profit.className}">${profit.label}</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-0.5">Best sell: <span class="font-bold text-slate-200">${deal.city}</span> ${formatMoney(deal.sellPrice)}/unit</p>
+        `;
+        list.appendChild(row);
+    });
 }
 
 function showRankUpTicker(rank) {
@@ -1481,6 +1897,7 @@ function updateUI() {
     state.prices = { ...(state.locationPrices[state.location] || {}) };
     const localFaction = getFactionForLocation(state.location);
     if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
+    recordVisitedCityPrices();
 
     const dayLimit = hasDayLimit();
     const progress = dayLimit ? clamp((state.day / state.maxDays) * 100, 0, 100) : 100;
@@ -1498,9 +1915,10 @@ function updateUI() {
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
-    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} cities compared to ${state.location}`;
+    document.getElementById('compare-modal-subtitle').textContent = `${getVisitedCitiesCount()} of ${LOCATION_NAMES.length} cities visited • Last seen prices`;
 
     renderMarketList();
+    renderCoatDeals();
     renderPriceComparison();
     renderBankState();
     renderSharkState();
@@ -1511,6 +1929,7 @@ function updateUI() {
     renderHighState();
     renderTrapHouse();
     renderRespectState();
+    renderFirstRunGuide();
 }
 
 function renderHighState() {
@@ -1656,22 +2075,31 @@ function renderPriceComparison() {
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
+    const currentEntry = state.priceNotebook[state.location];
 
     DRUG_DATA.forEach(d => {
-        const currentBasePrice = state.prices[d.id] ?? 0;
-        const currentPrice = getBuyPrice(currentBasePrice, d.id, state.location) ?? currentBasePrice;
+        const fallbackBase = state.prices[d.id] ?? 0;
+        const fallbackBuy = getBuyPrice(fallbackBase, d.id, state.location);
+        const currentPrice = currentEntry?.prices?.[d.id]
+            ?? (fallbackBuy === null ? fallbackBase : fallbackBuy);
 
         const districtRowsHtml = LOCATION_NAMES.map(loc => {
-            const rawLocPrice = state.locationPrices[loc]?.[d.id] ?? currentBasePrice;
-            const locPrice = getBuyPrice(rawLocPrice, d.id, loc) ?? rawLocPrice;
             const isCurrent = loc === state.location;
+            const entry = state.priceNotebook[loc];
+            const seenPrice = entry?.prices?.[d.id];
+            const hasSeen = typeof seenPrice === 'number' && Number.isFinite(seenPrice) && seenPrice > 0;
             let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
 
-            if (locPrice > currentPrice) {
-                arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
-            } else if (locPrice < currentPrice) {
-                arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+            if (!isCurrent && hasSeen) {
+                if (seenPrice > currentPrice) {
+                    arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
+                } else if (seenPrice < currentPrice) {
+                    arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
+                }
             }
+            const dayHtml = hasSeen
+                ? `<span class="text-[9px] font-bold uppercase text-slate-500">DAY ${entry.day}</span>`
+                : '';
 
             return `
                 <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
@@ -1680,10 +2108,11 @@ function renderPriceComparison() {
                         : 'bg-slate-950/85 border-slate-800/80'
                 }">
                     <div class="min-w-0 pr-1.5">
-                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
-                        <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(locPrice)}</div>
+                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : hasSeen ? 'text-slate-300' : 'text-slate-500'}">${loc}</div>
+                        <div class="text-[11px] font-extrabold ${hasSeen ? 'text-slate-100' : 'text-slate-600'}">${hasSeen ? formatMoney(seenPrice) : 'No price yet'}</div>
                     </div>
-                    <div class="shrink-0 flex items-center">
+                    <div class="shrink-0 flex items-center gap-1.5">
+                        ${dayHtml}
                         ${arrowHtml}
                     </div>
                 </div>
@@ -1781,7 +2210,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     const basePrice = state.prices[drug.id] ?? 0;
     const isBuy = state.tradeMode === 'BUY';
     const buyPrice = getBuyPrice(basePrice, drug.id, state.location);
-    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location);
+    const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const owned = state.inventory[drug.id] ?? 0;
     const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
 
@@ -1800,6 +2229,35 @@ function updateTradeModalUI(preserveQtyInput = false) {
     state.tradeQty = normalizeQuantity(state.tradeQty, state.maxTrade);
 
     document.getElementById('modal-price').textContent = formatMoney(price);
+    const startLine = document.getElementById('modal-start-line');
+    if (startLine) {
+        if (isFactionExclusiveDrug(drug.id)) {
+            startLine.classList.add('hidden');
+        } else {
+            startLine.classList.remove('hidden');
+            document.getElementById('modal-start-price').textContent = formatMoney(getStartingPrice(state.location, drug.id));
+            document.getElementById('modal-swing-note').textContent = `• ±${Math.round(getPriceSwing() * 100)}% daily swing`;
+        }
+    }
+    const dangerLine = document.getElementById('modal-danger-line');
+    if (dangerLine) {
+        const highMods = getHighModifiers();
+        if (isHighPriceLockedAtLocation(state.location, highMods)) {
+            dangerLine.classList.remove('hidden');
+            dangerLine.className = 'text-[10px] text-slate-300';
+            dangerLine.textContent = highMods.buyMult < 1
+                ? 'Buy-price high active: local sales pay the city buy price.'
+                : 'Sale-price high active here: local sales pay the city buy price.';
+        } else if (!isDangerousLocation(state.location)) {
+            dangerLine.classList.add('hidden');
+        } else {
+            dangerLine.classList.remove('hidden');
+            dangerLine.className = `text-[10px] ${state.dangerSaleUsed ? 'text-slate-500' : 'text-emerald-300'}`;
+            dangerLine.textContent = state.dangerSaleUsed
+                ? 'Danger bonus used here today. Sales pay the normal city price.'
+                : 'Danger bonus: +15% on your first sale here today.';
+        }
+    }
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
     updateTradeHighReplaceWarning(drug, isBuy);
@@ -1851,8 +2309,7 @@ function getHighNumberRows(drug) {
     const rows = [];
 
     if (changed('sellMult')) {
-        const basePrice = state.prices[drug.id] ?? 0;
-        rows.push(['Sale price here', `${formatMoney(getSellPrice(basePrice, state.location, now))} → ${formatMoney(getSellPrice(basePrice, state.location, high))}`]);
+        rows.push(['Sale prices in other cities', `×${now.sellMult} → ×${high.sellMult}`]);
     }
     if (changed('buyMult')) {
         const basePrice = state.prices[drug.id] ?? 0;
@@ -2000,7 +2457,7 @@ function executeTrade() {
         return;
     }
     const isSale = state.tradeMode === 'SELL';
-    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location);
+    const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const total = qty * price;
 
     if (state.tradeMode === 'BUY') {
@@ -2015,6 +2472,7 @@ function executeTrade() {
         state.cash -= total;
         state.inventory[drug.id] += qty;
         state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
+        if (state.guide) state.guide.bought += qty;
         if (isFactionExclusiveDrug(drug.id)) {
             adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
         }
@@ -2029,7 +2487,10 @@ function executeTrade() {
         state.cash += total;
         state.inventory[drug.id] -= qty;
         state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
+        // The first sale in a dangerous city each day uses up the danger bonus.
+        if (isDangerousLocation(state.location)) state.dangerSaleUsed = true;
         const profit = total - costRemoved;
+        if (state.guide && profit > 0) state.guide.bestSaleProfit = Math.max(state.guide.bestSaleProfit, profit);
         if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
     }
 
@@ -2328,6 +2789,7 @@ function payLoanShark() {
     }
     state.cash -= payment;
     state.debt -= payment;
+    if (state.guide) state.guide.debtPaid += payment;
     const clearedDebt = state.debt <= 0;
     playGameSound('pay');
     updateUI();
@@ -2676,7 +3138,7 @@ function renderFactionState() {
         const statusRules = status === FACTION_STATUS.HOSTILE
             ? ['They attack you on arrival.', 'Faction fights are 2x tougher than police fights.', 'Exclusive drug sales are locked.']
             : status === FACTION_STATUS.FRIENDLY
-                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less.', 'Sales pay 2.5x the normal price.', 'Exclusive drug is 25% off.']
+                ? ['No enemy attacks in this state.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
         effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
             const item = document.createElement('li');
@@ -2860,6 +3322,7 @@ function payFactionTribute() {
     }
     state.cash -= FACTION_TRIBUTE_COST;
     adjustFactionReputation(state.location, FACTION_TRIBUTE_GAIN);
+    if (state.guide) state.guide.tributePaid = (state.guide.tributePaid ?? 0) + FACTION_TRIBUTE_COST;
     playGameSound('pay');
     updateUI();
     openFactionModal();

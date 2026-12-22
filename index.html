@@ -43,6 +43,7 @@
         <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
         <symbol id="i-cup-soda" viewBox="0 0 24 24"><path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/></symbol>
         <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     </svg>
 
     <!-- Main App Backdrop: Vaporwave cityscape behind the app frame -->
@@ -119,6 +120,21 @@
                 </button>
             </div>
         </div>
+
+        <!-- First-Run Goals (new players, first few days) -->
+        <section id="first-run-guide" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-amber-700/50" aria-labelledby="guide-title">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                <span id="guide-title" class="text-accentYellow flex items-center gap-1">
+                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-map"></use></svg>
+                    FIRST RUN GOALS
+                </span>
+                <span id="guide-day" class="text-slate-400">DAY 1 OF 3</span>
+            </div>
+            <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                <div id="guide-progress-bar" class="bg-gradient-to-r from-amber-500 to-accentYellow h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <ul id="guide-goal-list" class="mt-1.5 space-y-1"></ul>
+        </section>
 
         <!-- Game Top Stats Panel -->
         <div id="stats-panel" class="shrink-0 p-3 bg-[#0e1525]/40 backdrop-blur-sm border-b border-slate-700/50 space-y-2">
@@ -209,7 +225,7 @@
                     <span class="text-amber-300">HIGH: <span id="stat-high-drug">COCAINE</span></span>
                     <span id="stat-high-days" class="text-amber-200">3 DAYS LEFT</span>
                 </div>
-                <p id="stat-high-effects" class="text-[9px] text-slate-400 mt-1">Bonus: +20% sale prices. Downside: -6 health each day.</p>
+                <p id="stat-high-effects" class="text-[9px] text-slate-400 mt-1">Bonus: +20% sale prices in other cities. Downside: -6 health each day.</p>
             </div>
 
             <!-- Come-Down Row -->
@@ -294,6 +310,16 @@
                 <span class="text-slate-500">vs. Current</span>
             </div>
 
+            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Your notebook remembers the last price you saw in each visited city and the day. Travel to refresh prices. Coat deals show the best known sell city for your goods.</p>
+
+            <div id="coat-deals-wrap" class="card-3d rounded-xl p-2.5 mb-2.5 space-y-1.5">
+                <div class="flex justify-between items-center gap-2">
+                    <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Coat Deals</h4>
+                    <span id="coat-deals-count" class="text-[9px] font-bold text-slate-500">0 ITEMS</span>
+                </div>
+                <div id="coat-deals-list" class="space-y-1 max-h-32 overflow-y-auto custom-scroll pr-0.5"></div>
+            </div>
+
             <div id="price-comparison-list" class="flex-1 overflow-y-auto custom-scroll space-y-2.5 pr-1">
                 <!-- Drug comparison cards dynamically injected here -->
             </div>
@@ -330,6 +356,8 @@
                         <div>
                             <h3 id="modal-title" class="text-base font-bold text-slate-100 uppercase tracking-wide">BUY COCAINE</h3>
                             <p id="modal-subtitle" class="text-[11px] text-slate-400">Market Price: <span id="modal-price" class="text-emerald-400 font-bold">$16,200</span></p>
+                            <p id="modal-start-line" class="text-[10px] text-slate-400">Start price here: <span id="modal-start-price" class="text-slate-200 font-bold">$20,000</span> <span id="modal-swing-note" class="text-slate-500">• ±10% daily swing</span></p>
+                            <p id="modal-danger-line" class="hidden text-[10px]"></p>
                         </div>
                     </div>
                     <button onclick="closeTradeModal()" aria-label="Close Trade Sheet" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -346,7 +374,7 @@
                     <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (STARTS WHEN YOU BUY)</p>
                     <p id="modal-high-range" class="font-bold text-amber-100 mt-0.5">ACTIVE DAY 1–2 • ENDS ON DAY 3</p>
                     <p id="modal-high-tolerance" class="hidden font-bold text-amber-300 mt-0.5">TOLERANCE — REPEAT DOSE GIVES 50% EFFECT</p>
-                    <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +20% sale prices</p>
+                    <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +20% sale prices in other cities</p>
                     <p id="modal-high-downside" class="text-rose-300">Downside: -6 health each day</p>
                     <p id="modal-high-numbers-title" class="font-bold text-slate-400 uppercase tracking-wide mt-1.5">Now → while high</p>
                     <div id="modal-high-numbers" class="space-y-0.5"></div>
@@ -968,6 +996,16 @@
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days. Your score is cash + bank - debt. Buy low, travel to sell high. Each trip uses 1 day.</p>
                     </section>
 
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. City starting prices are close together, so the daily swing can change the best buy and sell cities. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs use one fixed ±10% swing so every player gets the same markets.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Danger Bonus</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Dangerous cities pay 15% more on your first sale there each day. Later sales that day pay the normal city price. Police raid more often in dangerous cities.</p>
+                    </section>
+
                     <section id="howto-run-mode-section" class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Run Mode</h3>
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
@@ -998,12 +1036,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each trip uses 1 high day. Your avatar stays stoned while the high lasts. The trade screen shows each drug's high.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each trip uses 1 high day. Your avatar stays stoned while the high lasts. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: prices drop and sales pay more. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: their exclusive drug is locked and they attack you on arrival.</p>
                     </section>
                 </div>
 

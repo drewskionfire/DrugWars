@@ -292,7 +292,7 @@ async function expectFreshGame(page) {
 test('locations: starts in Miami with 15 cities across three states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities compared to MIAMI');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([
@@ -567,8 +567,10 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   expect(info.atlantaRaid).toBeCloseTo(0.30, 5);
   expect(info.savannahRaid).toBeCloseTo(0.15, 5);
   expect(info.miamiCocaine).toBe(20000);
-  expect(info.atlantaCocaine).toBe(16000);
-  expect(info.atlantaWeed).toBe(info.miamiWeed);
+  // ATLANTA starts COCAINE at $19,000. The Georgia faction cuts 20%: $15,200.
+  expect(info.atlantaCocaine).toBe(15200);
+  expect(info.miamiWeed).toBe(550);
+  expect(info.atlantaWeed).toBe(575);
 
   await setTravelRandom(page, 0.5, 0.99);
   await openTravel(page);
@@ -578,15 +580,97 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await expect(page.locator('#faction-description')).toContainText('A religious cult that funds itself through Georgia');
   await expect(page.locator('#faction-effects')).toContainText('Regular goods use normal prices unless a faction trait changes them.');
   await expect(page.locator('#faction-effects')).not.toContainText('Standard buy and sell prices.');
-  await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy here.');
+  await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy and sells for 20% less here.');
   await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
   const cocaineCard = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
   await expect(cocaineCard).toContainText('LOCAL SOURCE • 20% OFF');
-  await expect(cocaineCard).toContainText('$16,000');
+  await expect(cocaineCard).toContainText('$15,200');
+
+  // Neutral Georgia sells cocaine at the same 20% lower price as the local buy.
+  await page.evaluate(() => { state.cash = 50000; updateUI(); });
+  await cocaineCard.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
+  await page.locator('#trade-qty').fill('2');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  let s = await readState(page);
+  expect(s.cash).toBe(19600);
+  expect(s.inventory.cocaine).toBe(2);
+
+  // Buying cocaine starts the cocaine high (+20% sale prices in other cities for 3 days).
+  // ATLANTA started the high, so local sales pay the $15,200 buy price. The high
+  // bonus and the danger bonus do not apply here, so there is no same-city profit.
+  await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Sale-price high active here: local sales pay the city buy price.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(34800);
+
+  await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$15,200');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(50000);
+  expect(s.inventory.cocaine).toBe(0);
   await closeMarket(page);
+
+  // The high pays outside ATLANTA. Neutral and hostile Georgia match local buy
+  // and sell when no high is active. Other states keep full price and only add
+  // their danger bonus.
+  expect(await page.evaluate(() => {
+    const highMods = getHighModifiers();
+    const highPrices = {
+      highCity: state.high && state.high.city,
+      atlantaLocal: getSellPrice(state.prices.cocaine, 'ATLANTA', highMods, 'cocaine'),
+      ftLauderdale: getSellPrice(state.locationPrices['FT. LAUDERDALE'].cocaine, 'FT. LAUDERDALE', highMods, 'cocaine'),
+      miami: getSellPrice(state.locationPrices.MIAMI.cocaine, 'MIAMI', highMods, 'cocaine'),
+    };
+    const mods = { buyMult: 1, sellMult: 1 };
+    const buy = (loc, drugId) => getBuyPrice(state.locationPrices[loc][drugId], drugId, loc, mods);
+    const sell = (loc, drugId) => getSellPrice(state.locationPrices[loc][drugId], loc, mods, drugId);
+    const afterDanger = (loc, drugId) => applySellBonuses(state.locationPrices[loc][drugId], loc, mods, drugId);
+    const neutral = {
+      atlantaBuy: buy('ATLANTA', 'cocaine'),
+      atlantaSellAfterDanger: afterDanger('ATLANTA', 'cocaine'),
+      savannahBuy: buy('SAVANNAH', 'cocaine'),
+      savannahSell: sell('SAVANNAH', 'cocaine'),
+      miamiBuy: buy('MIAMI', 'cocaine'),
+      miamiSell: sell('MIAMI', 'cocaine'),
+    };
+    state.reputation.GA = FACTION_MIN_REPUTATION;
+    const hostile = {
+      savannahBuy: buy('SAVANNAH', 'cocaine'),
+      savannahSell: sell('SAVANNAH', 'cocaine'),
+    };
+    return { highPrices, neutral, hostile };
+  })).toEqual({
+    highPrices: {
+      highCity: 'ATLANTA',
+      atlantaLocal: 15200,
+      ftLauderdale: 24480,
+      miami: 27600,
+    },
+    neutral: {
+      atlantaBuy: 15200,
+      atlantaSellAfterDanger: 15200,
+      savannahBuy: 15040,
+      savannahSell: 15040,
+      miamiBuy: 20000,
+      miamiSell: 23000,
+    },
+    hostile: {
+      savannahBuy: 15040,
+      savannahSell: 15040,
+    },
+  });
 });
 
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
@@ -658,7 +742,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-house-modal')).toBeHidden();
 });
 
-test('factions: friendly status removes attacks, halves buy prices, boosts sales, and discounts the exclusive drug', async ({ page }) => {
+test('factions: friendly status removes attacks, halves local buy and sell prices, and discounts the exclusive drug', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal')).toBeVisible();
@@ -672,6 +756,9 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await expect(page.locator('#faction-panel-status')).toHaveText('FRIENDLY');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$24,000 (25% off $32,000)');
   await expect(page.locator('#faction-effects')).toContainText('No enemy attacks in this state.');
+  await expect(page.locator('#faction-effects')).toContainText('Regular goods cost 50% less to buy and sell here.');
+  await expect(page.locator('#faction-effects')).toContainText('Sell goods in other states for full price.');
+  await expect(page.locator('#faction-effects')).toContainText('Exclusive drug is 25% off.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.evaluate(() => { state.cash = 50000; updateUI(); });
@@ -679,19 +766,29 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await expect(weedCard).toContainText('$275');
   await expect(weedCard).toContainText('FRIENDLY • 50% OFF');
-  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  await tradeInMarket(page, 'WEED', 'BUY', 2);
   s = await readState(page);
-  expect(s.cash).toBe(49725);
-  expect(s.inventory.weed).toBe(1);
+  expect(s.cash).toBe(49450);
+  expect(s.inventory.weed).toBe(2);
 
-  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then 2.5x friendly sales: $1,580.
+  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then the friendly price halves it: $316.
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$1,580');
+  await expect(page.locator('#modal-price')).toHaveText('$316');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(51305);
+  expect(s.cash).toBe(49766);
+
+  // Same-city resale loop is gone: the next sale pays $275, the same price as the local buy.
+  await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$275');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  s = await readState(page);
+  expect(s.cash).toBe(50041);
+  expect(s.inventory.weed).toBe(0);
 
   const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
   await expect(exclusiveCard).toContainText('$24,000');
@@ -702,7 +799,7 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(27305);
+  expect(s.cash).toBe(26041);
   expect(s.inventory.flake).toBe(1);
   // Buying the exclusive drug builds reputation: 40 + 8 = 48, still Friendly.
   expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(48);
@@ -715,20 +812,37 @@ test('factions: friendly status removes attacks, halves buy prices, boosts sales
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 27305 });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 26041 });
 
-  // Safe city: friendly sale of the exclusive drug is 2.5x high retail ($32,000 -> $80,000).
+  // Friendly local prices match, and other states still pay full price.
+  expect(await page.evaluate(() => ({
+    buyWeed: getBuyPrice(state.prices.weed, 'weed', 'FT. LAUDERDALE'),
+    sellWeed: getSellPrice(state.prices.weed, 'FT. LAUDERDALE', getHighModifiers(), 'weed'),
+    sellSavannah: getSellPrice(state.locationPrices.SAVANNAH.weed, 'SAVANNAH', getHighModifiers(), 'weed'),
+  }))).toEqual({ buyWeed: 285, sellWeed: 285, sellSavannah: 590 });
+
+  // Safe friendly city: the exclusive drug sells for the same discounted price as the local buy.
   await page.locator('#nav-market').click();
   const safeExclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
   await safeExclusiveCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$80,000');
+  await expect(page.locator('#modal-price')).toHaveText('$24,000');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(107305);
+  expect(s.cash).toBe(50041);
   expect(s.inventory.flake).toBe(0);
   await closeMarket(page);
+
+  // Friendly Georgia stacks its cocaine source discount on both local buy and sell prices.
+  expect(await page.evaluate(() => {
+    adjustFactionReputation('SAVANNAH', 40);
+    return {
+      status: getFactionStatusForLocation('SAVANNAH'),
+      buy: getBuyPrice(state.locationPrices.SAVANNAH.cocaine, 'cocaine', 'SAVANNAH'),
+      sell: getSellPrice(state.locationPrices.SAVANNAH.cocaine, 'SAVANNAH', getHighModifiers(), 'cocaine'),
+    };
+  })).toEqual({ status: 'Friendly', buy: 7520, sell: 7520 });
 });
 
 test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {
@@ -872,19 +986,20 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
 
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
   await expect(page.locator('#trade-modal')).toBeVisible();
+  // The danger bonus is used up for the day, so the second sale pays the base price of $550.
   await page.locator('#trade-modal button').filter({ hasText: /^MAX$/ }).click();
   await expect(page.locator('#trade-qty')).toHaveValue('1');
-  await expect(page.locator('#modal-breakdown-total')).toHaveText('$632');
-  await expect(page.locator('#modal-math-result')).toHaveText('$2,164');
+  await expect(page.locator('#modal-breakdown-total')).toHaveText('$550');
+  await expect(page.locator('#modal-math-result')).toHaveText('$2,082');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
 
   s = await readState(page);
-  expect(s.cash).toBe(2164);
+  expect(s.cash).toBe(2082);
   expect(s.inventory.weed).toBe(0);
   await expect(weedCard).toContainText('Own: 0');
   await expect(weedCard.getByRole('button', { name: 'SELL', exact: true })).toBeDisabled();
-  expect(await readTopBar(page)).toMatchObject({ cash: '$2,164', coat: '0 / 100' });
+  expect(await readTopBar(page)).toMatchObject({ cash: '$2,082', coat: '0 / 100' });
   await closeMarket(page);
   await expectNoModals(page);
 });
@@ -1293,80 +1408,55 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
     expect(await readVisibleModals(page)).toEqual([]);
   }
 
-  // Day 1 prices are the minimum values (LUDES $10, PEYOTE $400).
+  // PEYOTE prices follow the city start price, the roll, and the swing of the current rank.
+  async function peyotePrice(location, roll) {
+    return page.evaluate(({ location, roll }) => {
+      const start = getStartingPrice(location, 'peyote');
+      return Math.round(start * (1 + (roll * 2 - 1) * getPriceSwing()));
+    }, { location, roll });
+  }
+
+  // Day 1 (roll 0): MIAMI prices sit at the low end of the rank 1 swing.
+  // PEYOTE starts at $800, so it costs round(800 * 0.9) = $720.
   let s = await check();
-  expect(s.prices.ludes).toBe(10);
-  expect(s.prices.peyote).toBe(400);
-  let trade = await tradeViaMarket(page, 'LUDES', 'BUY', 'MAX', 10);
-  expect(trade.qty).toBe(100);
-  expectedCash -= 100 * 10;
+  expect(s.prices.peyote).toBe(720);
+  let trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 720);
+  expect(trade.qty).toBe(2);
+  expectedCash -= 2 * 720;
   await check();
 
-  // Day 2: high prices (LUDES $59, PEYOTE $1,199). Sell all LUDES.
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'LUDES', 'SELL', 'MAX', 59);
-  expect(trade.qty).toBe(100);
-  expectedCash += 100 * 59;
+  // Day 2 (roll 0.999): KEY LARGO (safe) starts PEYOTE at $835. Roll 0.999 adds 9.98%: $918.
+  await travelDay('KEY LARGO', 0.999);
+  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 918);
+  expect(trade.qty).toBe(2);
+  expectedCash += 2 * 918;
   await check();
 
-  // Days 3-8: alternating low and high prices, building cash with PEYOTE.
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(17);
-  expectedCash -= 17 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(17);
-  expectedCash += 17 * 1199;
-  await check();
-
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(51);
-  expectedCash -= 51 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(51);
-  expectedCash += 51 * 1199;
-  await check();
-
-  await travelDay('MIAMI', 0);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-  expect(trade.qty).toBe(100);
-  expectedCash -= 100 * 400;
-  await check();
-
-  await travelDay('FT. LAUDERDALE', 0.999);
-  trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-  expect(trade.qty).toBe(100);
-  expectedCash += 100 * 1199;
-  await check();
-
-  // 11 more buy/sell cycles: 22 travels from Day 8 to Day 30.
-  for (let cycle = 0; cycle < 11; cycle += 1) {
-    await travelDay('MIAMI', 0);
-    trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', 400);
-    expect(trade.qty).toBe(100);
-    expectedCash -= 100 * 400;
+  // Days 3-30: buy PEYOTE in GAINESVILLE at roll 0 and sell in KEY LARGO (safe) at roll 0.999.
+  // Rank ups during the run widen the swing, so each price moves farther from the city start price.
+  for (let day = 3; day <= 30; day += 2) {
+    await travelDay('GAINESVILLE', 0);
+    const buyPrice = await peyotePrice('GAINESVILLE', 0);
+    const buyQty = Math.min(Math.floor(expectedCash / buyPrice), 100);
+    expect(buyQty).toBeGreaterThan(0);
+    trade = await tradeViaMarket(page, 'PEYOTE', 'BUY', 'MAX', buyPrice);
+    expect(trade.qty).toBe(buyQty);
+    expectedCash -= buyQty * buyPrice;
     await check();
 
-    await travelDay('FT. LAUDERDALE', 0.999);
-    trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', 1199);
-    expect(trade.qty).toBe(100);
-    expectedCash += 100 * 1199;
+    await travelDay('KEY LARGO', 0.999);
+    const sellPrice = await peyotePrice('KEY LARGO', 0.999);
+    trade = await tradeViaMarket(page, 'PEYOTE', 'SELL', 'MAX', sellPrice);
+    expect(trade.qty).toBe(buyQty);
+    expectedCash += buyQty * sellPrice;
     await check();
   }
 
   s = await check();
   expect(s.day).toBe(30);
-  expect(s.location).toBe('FT. LAUDERDALE');
-  expect(expectedCash).toBe(1020032);
+  expect(s.location).toBe('KEY LARGO');
   expect(await readTopBar(page)).toMatchObject({
-    day: 'DAY 30 / 30', location: 'FT. LAUDERDALE', cash: '$1,020,032', debt: money(expectedDebt),
+    day: 'DAY 30 / 30', location: 'KEY LARGO', cash: money(expectedCash), debt: money(expectedDebt),
   });
   expect(await page.locator('#day-progress-bar').evaluate(el => el.style.width)).toBe('100%');
   expect(await readVisibleModals(page)).toEqual([]);
@@ -1377,10 +1467,13 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
   expectedDay += 1;
   expectedDebt = Math.floor(expectedDebt * 1.1);
   const expectedTotal = expectedCash + expectedBank - expectedDebt;
-  expect(expectedTotal).toBeGreaterThan(250000);
-  expect(expectedTotal).toBeLessThanOrEqual(1000000);
+  // City starting prices now sit close together, so this fixed city pair earns a
+  // smaller score than before. Rank ups still widen the daily price swing.
+  expect(expectedTotal).toBeGreaterThan(25000);
+  expect(expectedTotal).toBeLessThanOrEqual(250000);
   const finalState = await check();
-  expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: 1020032, bank: 0, debt: expectedDebt, health: 100 });
+  expect(finalState).toMatchObject({ day: 31, location: 'MIAMI', cash: expectedCash, bank: 0, debt: expectedDebt, health: 100 });
+  const expectedRank = await page.evaluate(score => `RANK: ${getScoreRank(score)}`, expectedTotal);
   await expect(page.locator('#gameover-modal')).toBeVisible();
   expect(await readVisibleModals(page)).toEqual(['gameover-modal']);
   const screen = await readGameOver(page);
@@ -1392,7 +1485,7 @@ test('day-30 victory: day 30 finishes, final travel opens victory with correct s
     bank: '$0',
     debt: money(expectedDebt),
     total: money(expectedTotal),
-    rank: 'RANK: MAJOR DISTRIBUTOR 💰',
+    rank: expectedRank,
     playAgainText: 'PLAY AGAIN',
     playAgainVisible: true,
   });
