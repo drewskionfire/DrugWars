@@ -24,7 +24,7 @@ module.exports = defineConfig({
     },
     {
       name: 'webkit',
-      testMatch: /(boot|offline|new-drugs|highs|howto|jobs)\.spec\.js/,
+      testMatch: /(boot|offline|new-drugs|highs|howto|jobs|favors)\.spec\.js/,
       use: { browserName: 'webkit' },
     },
   ],

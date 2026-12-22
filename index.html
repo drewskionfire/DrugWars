@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.7.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.8.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -139,7 +139,7 @@
             <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
                 <span class="text-accentCyan flex items-center gap-1 min-w-0">
                     <svg class="icon w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#i-briefcase"></use></svg>
-                    <span class="truncate">STREET JOB • <span id="job-giver-name">MOE</span></span>
+                    <span class="truncate"><span id="job-kind-label">STREET JOB</span> • <span id="job-giver-name">MOE</span></span>
                 </span>
                 <span id="job-deadline" class="shrink-0 text-slate-400">DUE DAY 7</span>
             </div>
@@ -765,6 +765,11 @@
                     </div>
                 </div>
 
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Faction Favor</p>
+                    <p id="faction-favor-text" class="text-xs text-slate-300 leading-snug">Reach Friendly status (+30 rep) to earn a hot price tip and a one-time favor job.</p>
+                </div>
+
                 <div class="space-y-2 pt-1">
                     <button id="faction-tribute-btn" onclick="payFactionTribute()" class="btn-3d btn-3d-emerald w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wide">
                         PAY TRIBUTE ($1,000) +20 REP
@@ -804,6 +809,9 @@
             <div class="w-full space-y-3">
                 <button id="faction-run-btn" onclick="factionAction('run')" class="btn-3d btn-3d-amber w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider uppercase">
                     TRY TO RUN (30% Success)
+                </button>
+                <button id="faction-pay-btn" onclick="factionAction('pay')" class="btn-3d btn-3d-cyan w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider uppercase">
+                    PAY FINE ($2,000)
                 </button>
                 <button id="faction-fight-btn" onclick="factionAction('fight')" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider uppercase">
                     FIGHT BACK (2X TOUGHER)
@@ -1165,7 +1173,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
                     </section>
                 </div>
 

@@ -172,6 +172,20 @@ const STREET_JOB_POOL = [
     { id: 'moe-big', type: 'pay', giver: 'MOE', title: "MOE'S BIG CALL", amount: 5000, days: 6, rewardCash: 1400, rewardRespect: 16 },
     { id: 'desert-drop', type: 'deliver', giver: 'THE COWBOY', title: 'DESERT DROP', drugId: 'peyote', quantity: 3, destination: 'DALLAS', days: 5, rewardCash: 3500, rewardRespect: 15 }
 ];
+// Faction favors give the faction system a story payoff. A Friendly faction
+// gives a hot price tip and one delivery job per run for its exclusive drug.
+// A Hostile faction lets you pay a fine on arrival to walk away.
+const FACTION_AMBUSH_FINE = 2000;
+const FACTION_FAVOR_POOL = {
+    FL: { factionId: 'fl-cartel', title: 'CARTEL FLAKE RUN', drugId: 'flake', quantity: 1, destination: 'ATLANTA', days: 5, rewardCash: 32000, rewardRespect: 25 },
+    GA: { factionId: 'ga-ministries', title: 'HARVEST SYRUP RUN', drugId: 'syrup', quantity: 2, destination: 'DALLAS', days: 5, rewardCash: 19000, rewardRespect: 25 },
+    TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 }
+};
+const FACTION_TIP_DRUGS = {
+    FL: 'cocaine',
+    GA: 'weed',
+    TX: 'peyote'
+};
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -230,6 +244,7 @@ const state = {
     guide: null,
     job: null,
     jobIndex: 0,
+    favors: {},
     currentEvent: null,
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -613,6 +628,7 @@ function adjustFactionReputation(loc, delta) {
     if (!faction) return;
     const current = getFactionReputation(faction);
     state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
+    ensureActiveJob();
 }
 
 function getFriendlyDiscount(drugId) {
@@ -891,6 +907,7 @@ function getSaveSnapshot() {
         locationPrices: state.locationPrices,
         priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
         reputation: { ...state.reputation },
+        favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
         dangerSaleUsed: state.dangerSaleUsed === true,
@@ -900,6 +917,7 @@ function getSaveSnapshot() {
         guide: state.guide ? { ...state.guide } : null,
         job: state.job ? {
             index: state.job.index,
+            ...(state.job.favor ? { favor: state.job.factionState } : {}),
             progress: state.job.progress,
             deadlineDay: state.job.deadlineDay,
             destination: state.job.type === 'deliver' ? state.job.destination : null,
@@ -1473,29 +1491,52 @@ function parseSavedGame(raw) {
         }
         if (data.job !== undefined && data.job !== null) {
             if (typeof data.job !== 'object' || Array.isArray(data.job)) return null;
-            const index = data.job.index;
-            if (!Number.isInteger(index) || index < 0 || index >= STREET_JOB_POOL.length) return null;
             if (!Number.isInteger(data.job.deadlineDay) || data.job.deadlineDay < 1 || data.job.deadlineDay > maxAllowedDay) return null;
             if (!Number.isInteger(data.job.progress) || data.job.progress < 0) return null;
-            const template = STREET_JOB_POOL[index];
-            if (template.type === 'pay') {
-                if (!Number.isInteger(data.job.amount) || data.job.amount < 1) return null;
-                if (data.job.progress > data.job.amount) return null;
-                job = buildJob(index, {
-                    deadlineDay: data.job.deadlineDay,
-                    progress: data.job.progress,
-                    amount: data.job.amount
-                });
-            } else {
+            if (data.job.favor !== undefined && data.job.favor !== null) {
+                // Faction favor jobs keep their drug and reward data in code.
+                const favorFaction = getFactionForState(data.job.favor);
+                if (!favorFaction || !FACTION_FAVOR_POOL[favorFaction.state]) return null;
                 if (data.job.progress !== 0) return null;
                 if (!LOCATION_NAMES.includes(data.job.destination)) return null;
-                job = buildJob(index, {
-                    deadlineDay: data.job.deadlineDay,
-                    progress: 0,
-                    destination: data.job.destination
-                });
+                job = buildFactionFavorJob(favorFaction, data.job.destination, data.job.deadlineDay);
+            } else {
+                const index = data.job.index;
+                if (!Number.isInteger(index) || index < 0 || index >= STREET_JOB_POOL.length) return null;
+                const template = STREET_JOB_POOL[index];
+                if (template.type === 'pay') {
+                    if (!Number.isInteger(data.job.amount) || data.job.amount < 1) return null;
+                    if (data.job.progress > data.job.amount) return null;
+                    job = buildJob(index, {
+                        deadlineDay: data.job.deadlineDay,
+                        progress: data.job.progress,
+                        amount: data.job.amount
+                    });
+                } else {
+                    if (data.job.progress !== 0) return null;
+                    if (!LOCATION_NAMES.includes(data.job.destination)) return null;
+                    job = buildJob(index, {
+                        deadlineDay: data.job.deadlineDay,
+                        progress: 0,
+                        destination: data.job.destination
+                    });
+                }
             }
         }
+    }
+    // Older version 3 saves have no faction favors. They start with every favor unused.
+    const favors = {};
+    if (data.version >= 3 && data.favors !== undefined && data.favors !== null) {
+        if (typeof data.favors !== 'object' || Array.isArray(data.favors)) return null;
+        for (const faction of FACTIONS) {
+            const given = data.favors[faction.state];
+            if (given === undefined) continue;
+            if (typeof given !== 'boolean') return null;
+            favors[faction.state] = given;
+        }
+    }
+    for (const faction of FACTIONS) {
+        if (favors[faction.state] === undefined) favors[faction.state] = false;
     }
     return {
         mode: mode.id,
@@ -1525,6 +1566,7 @@ function parseSavedGame(raw) {
         guide,
         job,
         jobIndex,
+        favors,
         currentEvent
     };
 }
@@ -1561,6 +1603,7 @@ function resumeSavedGame() {
     state.locationPrices = saved.locationPrices;
     state.priceNotebook = saved.priceNotebook;
     state.reputation = saved.reputation;
+    state.favors = saved.favors;
     state.respect = saved.respect;
     state.scentSpray = Number.isFinite(saved.scentSpray) ? saved.scentSpray : 0;
     state.costBasis = saved.costBasis;
@@ -1629,6 +1672,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.locationPrices = {};
     state.priceNotebook = {};
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
+    state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
     state.comeDown = 0;
     state.dangerSaleUsed = false;
@@ -1861,10 +1905,59 @@ function buildJob(index, { deadlineDay, progress = 0, destination = null, amount
     return job;
 }
 
+function buildFactionFavorJob(faction, destination, deadlineDay = getJobDeadline(FACTION_FAVOR_POOL[faction.state].days)) {
+    const favor = FACTION_FAVOR_POOL[faction.state];
+    return {
+        index: null,
+        favor: true,
+        factionState: faction.state,
+        id: `favor-${faction.id}`,
+        type: 'deliver',
+        giver: faction.name,
+        title: favor.title,
+        days: favor.days,
+        rewardCash: favor.rewardCash,
+        rewardRespect: favor.rewardRespect,
+        deadlineDay,
+        progress: 0,
+        amount: null,
+        destination,
+        drugId: favor.drugId,
+        quantity: favor.quantity
+    };
+}
+
+// The local friendly faction gets its favor first. Other friendly factions
+// wait in a fixed order, so Daily runs stay the same for every player.
+function getAvailableFactionFavor() {
+    if (!state.favors) return null;
+    const localFaction = getFactionForLocation(state.location);
+    const ordered = localFaction
+        ? [localFaction, ...FACTIONS.filter(faction => faction !== localFaction)]
+        : FACTIONS;
+    return ordered.find(faction => !state.favors[faction.state]
+        && FACTION_FAVOR_POOL[faction.state]
+        && getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.FRIENDLY) || null;
+}
+
 function ensureActiveJob() {
     if (state.job || isPlayerDead) return;
     if (state.day < JOB_START_DAY) return;
     if (hasDayLimit() && state.day > state.maxDays) return;
+    const favorFaction = getAvailableFactionFavor();
+    if (favorFaction) {
+        const favor = FACTION_FAVOR_POOL[favorFaction.state];
+        state.job = buildFactionFavorJob(favorFaction, getJobDestination(favor.destination, state.location));
+        state.favors[favorFaction.state] = true;
+        // A missed job notice takes priority over the new favor notice.
+        if (!pendingJobMessage) {
+            pendingJobMessage = {
+                type: 'info',
+                message: `${favorFaction.name} trusts you with a favor: ${favor.title}.`
+            };
+        }
+        return;
+    }
     for (let step = 0; step < STREET_JOB_POOL.length; step++) {
         const index = (state.jobIndex + step) % STREET_JOB_POOL.length;
         const template = STREET_JOB_POOL[index];
@@ -1887,7 +1980,7 @@ function advanceJobDay() {
         state.job = null;
         pendingJobMessage = {
             type: 'danger',
-            message: `Job missed: ${missed.title}. ${missed.giver} found someone else.`
+            message: `${missed.favor ? 'Favor' : 'Job'} missed: ${missed.title}. ${missed.giver} found someone else.`
         };
     }
     ensureActiveJob();
@@ -1909,7 +2002,7 @@ function settleJobCompletion() {
     state.job = null;
     state.cash += job.rewardCash;
     addRespect(job.rewardRespect);
-    const message = `Job complete: ${job.title}! +${formatMoney(job.rewardCash)} and +${job.rewardRespect} respect.`;
+    const message = `${job.favor ? 'Favor' : 'Job'} complete: ${job.title}! +${formatMoney(job.rewardCash)} and +${job.rewardRespect} respect.`;
     pendingJobMessage = { type: 'success', message };
     return message;
 }
@@ -1949,6 +2042,8 @@ function renderStreetJob() {
     const visible = Boolean(job) && !isPlayerDead && state.day >= JOB_START_DAY;
     wrap.classList.toggle('hidden', !visible);
     if (!visible) return;
+    wrap.classList.toggle('border-amber-700/50', Boolean(job.favor));
+    wrap.classList.toggle('border-cyan-700/50', !job.favor);
 
     const daysLeft = getJobDaysLeft(job);
     const expired = daysLeft <= 0;
@@ -1962,6 +2057,7 @@ function renderStreetJob() {
         const el = document.getElementById(id);
         if (el) el.textContent = text;
     };
+    setText('job-kind-label', job.favor ? 'FACTION FAVOR' : 'STREET JOB');
     setText('job-giver-name', job.giver);
     setText('job-title', job.title);
     setText('job-desc', getJobDescription(job));
@@ -3621,12 +3717,17 @@ function triggerFactionAttack() {
     const faction = getFactionForLocation(state.location);
     if (!faction) return;
     document.getElementById('faction-attack-title').textContent = `${faction.name} AMBUSH!`;
-    document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. They hit twice as hard as the cops.`;
+    document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. Pay them off, run, or fight back. They hit twice as hard as the cops.`;
     document.getElementById('faction-attack-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('faction-attack-weapon').textContent = state.weapon;
     document.getElementById('faction-attack-cash').textContent = formatMoney(state.cash);
     const runBtn = document.getElementById('faction-run-btn');
     if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getFactionEscapeChance(state.location) * 100)}% Success)`;
+    const payBtn = document.getElementById('faction-pay-btn');
+    if (payBtn) {
+        payBtn.textContent = `PAY FINE (${formatMoney(FACTION_AMBUSH_FINE)})`;
+        payBtn.disabled = state.cash < FACTION_AMBUSH_FINE;
+    }
     document.getElementById('faction-attack-modal').classList.remove('hidden');
 }
 
@@ -3646,6 +3747,17 @@ function factionAction(choice) {
     const faction = getFactionForLocation(state.location);
     const factionName = faction ? faction.name : 'The local faction';
 
+    if (choice === 'pay') {
+        if (state.cash < FACTION_AMBUSH_FINE) {
+            showGameMessage(`You need ${formatMoney(FACTION_AMBUSH_FINE)} to pay off the ${factionName}.`, 'danger');
+            return;
+        }
+        state.cash -= FACTION_AMBUSH_FINE;
+        playGameSound('pay');
+        showGameMessage(`You paid the ${factionName} ${formatMoney(FACTION_AMBUSH_FINE)} to walk away.`, 'info');
+        finishFactionEncounter();
+        return;
+    }
     if (choice === 'run') {
         if (gameRandom() < getFactionEscapeChance(state.location)) {
             playGameSound('escape');
@@ -3679,6 +3791,41 @@ function factionAction(choice) {
         }
         finishFactionEncounter();
     }
+}
+
+function getFactionPriceTip(faction) {
+    const drugId = FACTION_TIP_DRUGS[faction.state];
+    const drug = drugId ? findDrug(drugId) : null;
+    if (!drug) return '';
+    let best = null;
+    LOCATION_NAMES.forEach(loc => {
+        if (!getAccountedDrugsForLocation(loc).some(item => item.id === drug.id)) return;
+        const price = getSellPrice(getLiveBasePrice(drug.id, loc), loc, getHighModifiers(), drug.id);
+        if (!best || price > best.price) best = { city: loc, price };
+    });
+    if (!best) return '';
+    const subject = faction.state === 'FL' ? 'The cartel' : faction.state === 'GA' ? 'The ministry' : 'The outlaws';
+    return `Hot tip: ${subject} hears ${drug.name} pays best in ${best.city} today (${formatMoney(best.price)}).`;
+}
+
+function getFactionFavorText(faction, status) {
+    if (status !== FACTION_STATUS.FRIENDLY) {
+        return 'Reach Friendly status (+30 rep) to earn a hot price tip and a one-time favor job.';
+    }
+    const tip = getFactionPriceTip(faction);
+    const favor = FACTION_FAVOR_POOL[faction.state];
+    const job = state.job;
+    let favorLine;
+    if (job && job.favor && job.factionState === faction.state) {
+        favorLine = `Favor job active: ${job.title} by day ${job.deadlineDay}.`;
+    } else if (state.favors && state.favors[faction.state]) {
+        favorLine = 'Favor job for this run has been given.';
+    } else if (state.day < JOB_START_DAY) {
+        favorLine = `Your favor job (${favor.title}) starts on day ${JOB_START_DAY}.`;
+    } else {
+        favorLine = `Your favor job (${favor.title}) starts when your current job ends.`;
+    }
+    return `${tip} ${favorLine}`;
 }
 
 function renderFactionState() {
@@ -3731,7 +3878,7 @@ function renderFactionState() {
     const effects = document.getElementById('faction-effects');
     if (effects) {
         const statusRules = status === FACTION_STATUS.HOSTILE
-            ? ['They ambush you on every arrival while you carry drugs.', 'Faction fights are 2x tougher than police fights.', 'Their exclusive drug cannot be bought.']
+            ? ['They ambush you on every arrival while you carry drugs.', `You can pay a ${formatMoney(FACTION_AMBUSH_FINE)} fine on arrival to pass safely.`, 'Faction fights are 2x tougher than police fights.', 'Their exclusive drug cannot be bought.']
             : status === FACTION_STATUS.FRIENDLY
                 ? ['No arrival checks in this state: no police raids and no faction ambushes.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
@@ -3762,6 +3909,8 @@ function renderFactionState() {
         tributeBtn.textContent = `PAY TRIBUTE (${formatMoney(FACTION_TRIBUTE_COST)}) +${FACTION_TRIBUTE_GAIN} REP`;
         tributeBtn.disabled = state.cash < FACTION_TRIBUTE_COST || reputation >= FACTION_MAX_REPUTATION;
     }
+    const favorTextEl = document.getElementById('faction-favor-text');
+    if (favorTextEl) favorTextEl.textContent = getFactionFavorText(faction, status);
     const defyBtn = document.getElementById('faction-defy-btn');
     if (defyBtn) {
         defyBtn.textContent = `DEFY FACTION -${FACTION_DEFY_PENALTY} REP`;
