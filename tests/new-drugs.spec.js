@@ -1,6 +1,24 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const SAVE_KEY = 'drugWarsSave';
+const DRUG_ICON_FILES = {
+  cocaine: 'cocaine',
+  heroin: 'heroin',
+  acid: 'acid',
+  weed: 'weed',
+  speed: 'speed',
+  ludes: 'ludes',
+  pcp: 'pcp',
+  peyote: 'peyote',
+  painkillers: 'painkillers',
+  morphine: 'morphine',
+  'crystal-meth': 'crystal-meth',
+  flake: 'pure-flake',
+  syrup: 'syrup',
+  redrock: 'red-rock',
+};
 const NEW_DRUGS = ['painkillers', 'morphine', 'crystal-meth'];
 const EXPECTED_AVAILABILITY = {
   painkillers: {
@@ -104,21 +122,21 @@ test('new drugs have set values, highs, and availability by city and state', asy
   expect(byId.painkillers).toEqual({
     id: 'painkillers',
     name: 'PAINKILLERS',
-    icon: './assets/drug-icons/painkillers.svg',
+    icon: './assets/drug-icons/svg/painkillers.svg',
     high: { days: 3, bonus: '+5 health each day', downside: '-10% escape chance', effects: { healthPerDay: 5, escapeBonus: -0.10 } },
     miamiPrice: 260,
   });
   expect(byId.morphine).toEqual({
     id: 'morphine',
     name: 'MORPHINE',
-    icon: './assets/drug-icons/morphine.svg',
+    icon: './assets/drug-icons/svg/morphine.svg',
     high: { days: 3, bonus: '+8 health each day', downside: '-20% escape chance', effects: { healthPerDay: 8, escapeBonus: -0.20 } },
     miamiPrice: 4200,
   });
   expect(byId['crystal-meth']).toEqual({
     id: 'crystal-meth',
     name: 'CRYSTAL METH',
-    icon: './assets/drug-icons/crystal-meth.svg',
+    icon: './assets/drug-icons/svg/crystal-meth.svg',
     high: { days: 3, bonus: '+15% escape chance, +10% fight odds', downside: '-6 health each day', effects: { escapeBonus: 0.15, fightBonus: 0.10, healthPerDay: -6 } },
     miamiPrice: 1250,
   });
@@ -200,51 +218,130 @@ test('market and Compare Prices show only local stock and mark missing cities', 
   await closeCompare(page);
 });
 
-test('all drug artwork is local SVG and loads in the game UI', async ({ page }) => {
-  const images = await page.evaluate(async () => {
-    const drugs = getAllDrugs();
-    const results = [];
-    for (const drug of drugs) {
+test('all drug artwork is stored as local SVG and PNG and every drug shows the right icon in the UI', async ({ page }) => {
+  const iconDir = path.join(__dirname, '..', 'assets', 'drug-icons');
+  const expectedSlugs = [...new Set(Object.values(DRUG_ICON_FILES))].sort();
+  expect(fs.readdirSync(iconDir).sort()).toEqual(['png', 'svg']);
+  expect(fs.readdirSync(path.join(iconDir, 'svg')).sort()).toEqual(expectedSlugs.map(slug => `${slug}.svg`));
+  expect(fs.readdirSync(path.join(iconDir, 'png')).sort()).toEqual(expectedSlugs.map(slug => `${slug}.png`));
+
+  const assets = await page.evaluate(async files => {
+    const decode = async src => {
       const img = new Image();
-      img.src = drug.icon;
+      img.src = src;
       let loaded = true;
       try {
         await img.decode();
       } catch {
         loaded = false;
       }
-      results.push({ id: drug.id, icon: drug.icon, loaded, width: img.naturalWidth, height: img.naturalHeight });
+      return { loaded, width: img.naturalWidth, height: img.naturalHeight };
+    };
+    const svg = [];
+    const png = [];
+    for (const [id, file] of Object.entries(files)) {
+      const drug = findDrug(id);
+      const svgPath = `./assets/drug-icons/svg/${file}.svg`;
+      const pngPath = `./assets/drug-icons/png/${file}.png`;
+      const host = document.createElement('div');
+      host.innerHTML = drug ? getDrugIconMarkup(drug, 'w-8 h-8') : '';
+      const img = host.querySelector('img');
+      svg.push({
+        id,
+        icon: drug ? drug.icon : null,
+        expectedPath: svgPath,
+        markupSrc: img ? img.getAttribute('src') : null,
+        markupId: img ? img.getAttribute('data-drug-icon') : null,
+        markupAlt: img ? img.getAttribute('alt') : null,
+        ...(await decode(drug ? drug.icon : '')),
+      });
+      png.push({ id, file, expectedPath: pngPath, ...(await decode(pngPath)) });
     }
-    return results;
-  });
-  expect(images).toHaveLength(14);
-  for (const image of images) {
-    expect(image.icon, `${image.id} icon path`).toBe(`./assets/drug-icons/${image.id === 'flake' ? 'pure-flake' : image.id === 'redrock' ? 'red-rock' : image.id}.svg`);
-    expect(image.loaded, `${image.id} icon loads`).toBe(true);
+    return { svg, png };
+  }, DRUG_ICON_FILES);
+
+  expect(assets.svg).toHaveLength(14);
+  const expectedSrcById = {};
+  for (const image of assets.svg) {
+    expect(image.icon, `${image.id} icon path`).toBe(image.expectedPath);
+    expect(image.expectedPath).toBe(`./assets/drug-icons/svg/${DRUG_ICON_FILES[image.id]}.svg`);
+    expect(expectedSrcById[image.icon], `${image.id} icon is unique`).toBeUndefined();
+    expectedSrcById[image.icon] = image.id;
+    expect(image.markupSrc, `${image.id} icon markup src`).toBe(image.icon);
+    expect(image.markupId, `${image.id} icon markup id`).toBe(image.id);
+    expect(image.markupAlt).toBe('');
+    expect(image.loaded, `${image.id} SVG icon loads`).toBe(true);
     expect({ width: image.width, height: image.height }).toEqual({ width: 512, height: 512 });
   }
 
-  await page.locator('#nav-market').click();
-  await expect(page.locator('#street-market-modal')).toBeVisible();
-  const marketIcons = await page.locator('#market-list img[data-drug-icon]').evaluateAll(imgs => imgs.map(img => ({
+  expect(assets.png).toHaveLength(14);
+  for (const image of assets.png) {
+    expect(image.expectedPath, `${image.id} PNG path`).toBe(`./assets/drug-icons/png/${DRUG_ICON_FILES[image.id]}.png`);
+    expect(image.loaded, `${image.id} PNG icon loads`).toBe(true);
+    expect({ width: image.width, height: image.height }).toEqual({ width: 512, height: 512 });
+  }
+
+  const expectedByDrug = Object.fromEntries(assets.svg.map(image => [image.id, image.expectedPath]));
+  const seenMarketIcons = new Map();
+  const collectMarketIcons = async city => {
+    await page.locator('#nav-market').click();
+    await expect(page.locator('#street-market-modal')).toBeVisible();
+    const icons = await page.locator('#market-list img[data-drug-icon]').evaluateAll(imgs => imgs.map(img => ({
+      id: img.getAttribute('data-drug-icon'),
+      src: img.getAttribute('src'),
+      alt: img.getAttribute('alt'),
+      complete: img.complete,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+    })));
+    for (const icon of icons) {
+      expect(icon.src, `${icon.id} market icon in ${city}`).toBe(expectedByDrug[icon.id]);
+      expect(icon.alt).toBe('');
+      expect(icon.complete, `${icon.id} rendered icon in ${city}`).toBe(true);
+      expect({ width: icon.width, height: icon.height }).toEqual({ width: 512, height: 512 });
+      seenMarketIcons.set(icon.id, icon.src);
+    }
+    await closeMarket(page);
+    return icons;
+  };
+
+  const miamiIcons = await collectMarketIcons('MIAMI');
+  expect(miamiIcons).toHaveLength(11);
+  expect(miamiIcons.find(icon => icon.id === 'flake').src).toBe('./assets/drug-icons/svg/pure-flake.svg');
+
+  await openCompare(page);
+  const compareIcons = await page.locator('#price-comparison-list img[data-drug-icon]').evaluateAll(imgs => imgs.map(img => ({
     id: img.getAttribute('data-drug-icon'),
     src: img.getAttribute('src'),
-    alt: img.getAttribute('alt'),
     complete: img.complete,
     width: img.naturalWidth,
   })));
-  expect(marketIcons).toHaveLength(11);
-  for (const icon of marketIcons) {
-    expect(icon.src).toMatch(/^\.\/assets\/drug-icons\/.+\.svg$/);
-    expect(icon.alt).toBe('');
-    expect(icon.complete, `${icon.id} rendered icon`).toBe(true);
+  expect(compareIcons).toHaveLength(11);
+  for (const icon of compareIcons) {
+    expect(icon.src, `${icon.id} compare icon`).toBe(expectedByDrug[icon.id]);
+    expect(icon.complete, `${icon.id} rendered compare icon`).toBe(true);
     expect(icon.width).toBe(512);
   }
-  await closeMarket(page);
-
-  await openCompare(page);
-  await expect(page.locator('#price-comparison-list img[data-drug-icon]')).toHaveCount(11);
   await closeCompare(page);
+
+  await travelTo(page, 'LAKE CITY');
+  const lakeCityIcons = await collectMarketIcons('LAKE CITY');
+  expect(lakeCityIcons.find(icon => icon.id === 'crystal-meth')).toMatchObject({
+    src: './assets/drug-icons/svg/crystal-meth.svg',
+    complete: true,
+    width: 512,
+    height: 512,
+  });
+
+  await travelTo(page, 'ATLANTA');
+  const atlantaIcons = await collectMarketIcons('ATLANTA');
+  expect(atlantaIcons.find(icon => icon.id === 'syrup').src).toBe('./assets/drug-icons/svg/syrup.svg');
+
+  await travelTo(page, 'DALLAS');
+  const dallasIcons = await collectMarketIcons('DALLAS');
+  expect(dallasIcons.find(icon => icon.id === 'redrock').src).toBe('./assets/drug-icons/svg/red-rock.svg');
+
+  expect([...seenMarketIcons.keys()].sort()).toEqual(Object.keys(DRUG_ICON_FILES).sort());
 });
 
 test('an older version 3 save without the new drugs loads and fills start prices', async ({ page }) => {
