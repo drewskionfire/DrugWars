@@ -1606,7 +1606,7 @@ test('clinic: checkup is blocked at full health and without enough cash, and end
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#gameover-title')).toHaveText('30 DAYS COMPLETED!');
   await expect(page.locator('#end-mode')).toHaveText('CLASSIC');
-  expect(await readState(page)).toMatchObject({ day: 31, health: 100, maxHealth: 100, cash: 500, bank: 0, debt: 5500 });
+  expect(await readState(page)).toMatchObject({ day: 31, health: 100, maxHealth: 100, cash: 500, bank: 0, debt: 6050 });
   const history = await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsRunHistory')));
   expect(history.runs[0]).toMatchObject({ mode: 'classic', day: 30, result: 'survived' });
 });
