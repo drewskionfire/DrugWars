@@ -86,7 +86,7 @@ const MIAMI = 0;
 const FT_LAUDERDALE = 1;
 const HOUSTON = 13;
 
-test('price notebook remembers the last seen price and day for each visited city', async ({ page }) => {
+test('price notebook keeps visited city prices while Compare Prices shows all city prices', async ({ page }) => {
   const initial = await readNotebook(page);
   expect(Object.keys(initial)).toEqual(['MIAMI']);
   expect(initial.MIAMI.day).toBe(1);
@@ -96,16 +96,24 @@ test('price notebook remembers the last seen price and day for each visited city
   )).toBe(true);
 
   const day1MiamiWeed = initial.MIAMI.prices.weed;
+  const day1 = await page.evaluate(() => Object.fromEntries(
+    ['MIAMI', 'FT. LAUDERDALE', 'HOUSTON'].map(loc => [loc, getBuyPrice(state.locationPrices[loc].weed, 'weed', loc)])
+  ));
+  expect(day1.MIAMI).toBe(day1MiamiWeed);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 1 prices');
   await expect(page.locator('#price-comparison-list > div')).toHaveCount(11);
   const startCard = drugCard(page, WEED);
+  await expect(startCard).not.toContainText('No price yet');
+  await expect(startCard).not.toContainText('Not sold here');
   await expect(cityRow(startCard, MIAMI)).toContainText('MIAMI');
-  await expect(cityRow(startCard, MIAMI)).toContainText(money(day1MiamiWeed));
-  await expect(cityRow(startCard, MIAMI)).toContainText('DAY 1');
-  await expect(cityRow(startCard, FT_LAUDERDALE)).toContainText('No price yet');
-  await expect(cityRow(startCard, FT_LAUDERDALE)).not.toContainText('DAY');
+  await expect(cityRow(startCard, MIAMI)).toContainText(money(day1.MIAMI));
+  await expect(cityRow(startCard, MIAMI)).not.toContainText('DAY');
+  await expect(cityRow(startCard, FT_LAUDERDALE)).toContainText(money(day1['FT. LAUDERDALE']));
+  const ftlTitle = day1['FT. LAUDERDALE'] > day1.MIAMI ? 'Higher than MIAMI' : 'Lower than MIAMI';
+  await expect(cityRow(startCard, FT_LAUDERDALE).locator(`[title="${ftlTitle}"]`)).toHaveCount(1);
+  await expect(cityRow(startCard, HOUSTON)).toContainText(money(day1.HOUSTON));
   await closeCompare(page);
 
   // Traveling to a new city moves the market on, but the notebook keeps the old Miami price.
@@ -118,27 +126,26 @@ test('price notebook remembers the last seen price and day for each visited city
   expect(afterTravel['FT. LAUDERDALE'].day).toBe(2);
 
   const day2 = await page.evaluate(() => ({
-    liveMiamiWeed: state.locationPrices.MIAMI.weed,
+    miami: getBuyPrice(state.locationPrices.MIAMI.weed, 'weed', 'MIAMI'),
+    ftl: getBuyPrice(state.locationPrices['FT. LAUDERDALE'].weed, 'weed', 'FT. LAUDERDALE'),
+    houston: getBuyPrice(state.locationPrices.HOUSTON.weed, 'weed', 'HOUSTON'),
     seenFtlWeed: state.priceNotebook['FT. LAUDERDALE'].prices.weed,
-    liveFtlWeed: getBuyPrice(state.prices.weed, 'weed', 'FT. LAUDERDALE'),
   }));
-  expect(day2.liveMiamiWeed).not.toBe(day1MiamiWeed);
-  expect(day2.seenFtlWeed).toBe(day2.liveFtlWeed);
+  expect(day2.miami).not.toBe(day1.MIAMI);
+  expect(day2.seenFtlWeed).toBe(day2.ftl);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('2 of 15 cities visited • Last seen prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
   const day2Card = drugCard(page, WEED);
-  await expect(cityRow(day2Card, MIAMI)).toContainText(money(day1MiamiWeed));
-  await expect(cityRow(day2Card, MIAMI)).toContainText('DAY 1');
-  await expect(cityRow(day2Card, MIAMI)).not.toContainText(money(day2.liveMiamiWeed));
-  await expect(cityRow(day2Card, MIAMI).locator('span[title="Higher than FT. LAUDERDALE"]')).toHaveCount(1);
-  await expect(cityRow(day2Card, FT_LAUDERDALE)).toContainText(money(day2.seenFtlWeed));
-  await expect(cityRow(day2Card, FT_LAUDERDALE)).toContainText('DAY 2');
-  await expect(cityRow(day2Card, HOUSTON)).toContainText('No price yet');
-  await expect(cityRow(day2Card, HOUSTON)).not.toContainText('DAY');
+  await expect(cityRow(day2Card, MIAMI)).toContainText(money(day2.miami));
+  await expect(cityRow(day2Card, MIAMI)).not.toContainText(money(day1.MIAMI));
+  const miamiTitle = day2.miami > day2.ftl ? 'Higher than FT. LAUDERDALE' : 'Lower than FT. LAUDERDALE';
+  await expect(cityRow(day2Card, MIAMI).locator(`span[title="${miamiTitle}"]`)).toHaveCount(1);
+  await expect(cityRow(day2Card, FT_LAUDERDALE)).toContainText(money(day2.ftl));
+  await expect(cityRow(day2Card, HOUSTON)).toContainText(money(day2.houston));
   await closeCompare(page);
 
-  // Returning to Miami refreshes Miami only. Ft. Lauderdale keeps its day 2 price.
+  // Returning to Miami refreshes Miami only in the notebook. Compare Prices shows day 3 prices for every city.
   await travelTo(page, 'MIAMI', 0.8);
   await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
   const returned = await readNotebook(page);
@@ -147,14 +154,23 @@ test('price notebook remembers the last seen price and day for each visited city
   expect(returned.MIAMI.prices.weed).not.toBe(day1MiamiWeed);
   expect(returned['FT. LAUDERDALE']).toEqual(afterTravel['FT. LAUDERDALE']);
   const day3MiamiWeed = returned.MIAMI.prices.weed;
+  const day3 = await page.evaluate(() => ({
+    miami: getBuyPrice(state.locationPrices.MIAMI.weed, 'weed', 'MIAMI'),
+    ftl: getBuyPrice(state.locationPrices['FT. LAUDERDALE'].weed, 'weed', 'FT. LAUDERDALE'),
+    houston: getBuyPrice(state.locationPrices.HOUSTON.weed, 'weed', 'HOUSTON'),
+  }));
+  expect(day3MiamiWeed).toBe(day3.miami);
+  expect(day3.ftl).not.toBe(day2.ftl);
 
   await openCompare(page);
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 3 prices');
   const day3Card = drugCard(page, WEED);
-  await expect(cityRow(day3Card, MIAMI)).toContainText(money(day3MiamiWeed));
-  await expect(cityRow(day3Card, MIAMI)).toContainText('DAY 3');
-  await expect(cityRow(day3Card, FT_LAUDERDALE)).toContainText(money(day2.seenFtlWeed));
-  await expect(cityRow(day3Card, FT_LAUDERDALE)).toContainText('DAY 2');
-  await expect(cityRow(day3Card, HOUSTON)).toContainText('No price yet');
+  await expect(cityRow(day3Card, MIAMI)).toContainText(money(day3.miami));
+  await expect(cityRow(day3Card, MIAMI)).not.toContainText('DAY');
+  await expect(cityRow(day3Card, FT_LAUDERDALE)).toContainText(money(day3.ftl));
+  await expect(cityRow(day3Card, FT_LAUDERDALE)).not.toContainText(money(day2.ftl));
+  await expect(cityRow(day3Card, HOUSTON)).toContainText(money(day3.houston));
+  await closeCompare(page);
 });
 
 test('price notebook saves and reloads, and older saves start with only the current city', async ({ page }) => {
@@ -171,11 +187,17 @@ test('price notebook saves and reloads, and older saves start with only the curr
   await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
   expect(await readNotebook(page)).toEqual(before);
 
+  const reloadedLive = await page.evaluate(() => ({
+    miami: getBuyPrice(state.locationPrices.MIAMI.weed, 'weed', 'MIAMI'),
+    ftl: getBuyPrice(state.locationPrices['FT. LAUDERDALE'].weed, 'weed', 'FT. LAUDERDALE'),
+  }));
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('2 of 15 cities visited • Last seen prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
   const reloadedCard = drugCard(page, WEED);
-  await expect(cityRow(reloadedCard, MIAMI)).toContainText('DAY 1');
-  await expect(cityRow(reloadedCard, FT_LAUDERDALE)).toContainText('DAY 2');
+  await expect(reloadedCard).not.toContainText('No price yet');
+  await expect(cityRow(reloadedCard, MIAMI)).toContainText(money(reloadedLive.miami));
+  await expect(cityRow(reloadedCard, MIAMI)).not.toContainText('DAY');
+  await expect(cityRow(reloadedCard, FT_LAUDERDALE)).toContainText(money(reloadedLive.ftl));
   await closeCompare(page);
 
   // An older version 3 save without a notebook resumes with only the current city remembered.
@@ -197,8 +219,9 @@ test('price notebook saves and reloads, and older saves start with only the curr
   )).toBe(true);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
-  await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('No price yet');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
+  await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('$');
+  await expect(cityRow(drugCard(page, WEED), MIAMI)).not.toContainText('No price yet');
   await closeCompare(page);
 
   // A broken notebook is rejected and a fresh run starts.
@@ -238,7 +261,9 @@ test('price notebook updates the current city after a clinic day', async ({ page
   )).toBe(true);
 
   await openCompare(page);
-  await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('DAY 2');
+  await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText(money(after.MIAMI.prices.weed));
+  await expect(cityRow(drugCard(page, WEED), MIAMI)).not.toContainText('DAY');
+  await closeCompare(page);
 });
 
 test('price watch: set a target, update it, save and reload, remove it, and older saves load with no watches', async ({ page }) => {
@@ -256,14 +281,18 @@ test('price watch: set a target, update it, save and reload, remove it, and olde
   await expect(page.locator('#game-message-text')).toHaveText('Enter a target sell price first.');
   expect(await page.evaluate(() => state.priceWatch.length)).toBe(0);
 
-  // Set a watch in an unvisited city. The chip shows that there is no price yet.
+  const liveFtlSell = await page.evaluate(() => getKnownSellPrice('FT. LAUDERDALE', 'weed'));
+  expect(liveFtlSell).toBeGreaterThan(0);
+
+  // Set a watch in an unvisited city. The chip shows today's live sell price.
   await citySelect.selectOption('FT. LAUDERDALE');
   await targetInput.fill('600');
   await watchBtn.click();
   const ftlChip = weedCard.locator('[data-watch-chip="FT. LAUDERDALE"]');
   await expect(ftlChip).toContainText('FT. LAUDERDALE');
   await expect(ftlChip).toContainText('≥ $600');
-  await expect(ftlChip).toContainText('visit to check');
+  await expect(ftlChip).toContainText(`now ${money(liveFtlSell)}`);
+  await expect(ftlChip).not.toContainText('visit to check');
   await expect(ftlChip).toHaveAttribute('data-watch-met', 'false');
   await expect(targetInput).toHaveValue('');
   expect(await page.evaluate(() => JSON.parse(JSON.stringify(state.priceWatch)))).toEqual([
@@ -385,12 +414,17 @@ test('price watch: the notebook and ticker mark a watch MET only when you are in
   expect(await page.evaluate(() => state.priceWatch[0].metDay)).toBe(2);
   await closeCompare(page);
 
-  // In another city the watch is not met. The notebook keeps the day 2 price as last seen.
+  // In another city the watch is not met. The chip shows today's live sell price.
   await travelTo(page, 'MIAMI', 0.8);
   await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
   await expect(page.locator('#ticker-text [data-watch-block]')).toHaveCount(0);
+  const day3 = await page.evaluate(() => ({
+    sell: getKnownSellPrice('FT. LAUDERDALE', 'weed'),
+  }));
+  expect(day3.sell).not.toBe(day2.sell);
   await openCompare(page);
   await expect(chip).toHaveAttribute('data-watch-met', 'false');
-  await expect(chip).toContainText(`last seen ${money(day2.sell)}`);
+  await expect(chip).toContainText(`now ${money(day3.sell)}`);
+  await expect(chip).not.toContainText(`now ${money(day2.sell)}`);
   await expect(chip).not.toContainText('MET');
 });

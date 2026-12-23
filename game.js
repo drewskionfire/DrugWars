@@ -359,12 +359,7 @@ const LOCATIONS = [
     { name: 'AUSTIN', danger: false, state: 'TX' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
-// New drugs are sold only in the listed cities. Other regular drugs are sold in every city.
-const DRUG_AVAILABILITY = {
-    painkillers: ['MIAMI', 'FT. LAUDERDALE', 'WEST PALM BEACH', 'TALLAHASSEE', 'JACKSONVILLE', 'GAINESVILLE', 'ATLANTA', 'SAVANNAH', 'DALLAS', 'HOUSTON', 'AUSTIN'],
-    morphine: ['MIAMI', 'FT. LAUDERDALE', 'JACKSONVILLE', 'ATLANTA', 'DALLAS', 'HOUSTON', 'AUSTIN'],
-    'crystal-meth': ['PALM BAY', 'LAKE CITY', 'GAINESVILLE', 'PANAMA CITY', 'SAVANNAH', 'AUSTIN']
-};
+// Every regular drug is sold in every city. Faction exclusive drugs sell in every city of their state.
 const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
@@ -519,25 +514,11 @@ function getDrugIconMarkup(drug, sizeClass = 'w-5 h-5') {
 }
 
 function isDrugAvailableInLocation(drugId, loc) {
-    const cities = DRUG_AVAILABILITY[drugId];
-    if (!cities) return DRUG_DATA.some(drug => drug.id === drugId);
-    return cities.includes(loc);
+    return LOCATION_NAMES.includes(loc) && DRUG_DATA.some(drug => drug.id === drugId);
 }
 
 function getDrugAvailabilityHelpText() {
-    const drugParts = Object.entries(DRUG_AVAILABILITY).map(([drugId, cities]) => {
-        const drug = findDrug(drugId);
-        if (!drug) return null;
-        const stateParts = Object.entries(STATE_NAMES).map(([code, stateName]) => {
-            const inState = LOCATIONS.filter(loc => loc.state === code && cities.includes(loc.name)).map(loc => loc.name);
-            return inState.length ? `${stateName} (${inState.join(', ')})` : null;
-        }).filter(Boolean);
-        const stateList = stateParts.length > 1
-            ? `${stateParts.slice(0, -1).join(', ')}, and ${stateParts[stateParts.length - 1]}`
-            : stateParts[0];
-        return `${drug.name}: ${stateList}`;
-    }).filter(Boolean);
-    return `The Street Market sells only the drugs in stock in your city. ${drugParts.join('. ')}. Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.`;
+    return `Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today's buy price for every regular drug in all ${LOCATION_NAMES.length} cities, with arrows against your current city.`;
 }
 
 function getAllDrugs() {
@@ -1975,8 +1956,8 @@ function parseSavedGame(raw) {
                 if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
                 prices[drug.id] = Math.floor(price);
             }
-            // Older notebook saves have no sell prices. They still load and the
-            // deal finder falls back to the last seen buy price for those cities.
+            // Older notebook saves have no sell prices. They still load; live
+            // prices for Coat Deals and price watches do not use notebook values.
             if (entry.sellPricesBase !== undefined && typeof entry.sellPricesBase !== 'boolean') return null;
             const sellPricesBase = entry.sellPricesBase === true;
             const sellPrices = {};
@@ -2929,26 +2910,9 @@ function getLiveBasePrice(drugId, loc) {
 
 function getKnownSellPrice(loc, drugId) {
     if (!getAccountedDrugsForLocation(loc).some(drug => drug.id === drugId)) return null;
-    if (loc === state.location) return getSellPrice(getLiveBasePrice(drugId, loc), loc, getHighModifiers(), drugId);
-    const entry = state.priceNotebook[loc];
-    if (!entry) return null;
-    const seenSell = entry.sellPricesBase ? entry.sellPrices?.[drugId] : null;
-    let baseSellPrice = null;
-    if (typeof seenSell === 'number' && Number.isFinite(seenSell) && seenSell > 0) {
-        baseSellPrice = seenSell;
-    } else {
-        const seenBuy = entry.prices?.[drugId];
-        if (typeof seenBuy === 'number' && Number.isFinite(seenBuy) && seenBuy > 0) {
-            baseSellPrice = getBaseSellPrice(seenBuy, loc);
-        }
-    }
-    if (baseSellPrice === null) return null;
-    const mods = getHighModifiers();
-    if (isHighPriceLockedAtLocation(loc, mods)) {
-        const localBuyPrice = getBuyPrice(getLiveBasePrice(drugId, loc), drugId, loc, mods);
-        if (localBuyPrice !== null) return localBuyPrice;
-    }
-    return applySellBonuses(baseSellPrice, loc, mods, drugId);
+    const basePrice = getLiveBasePrice(drugId, loc);
+    if (!(basePrice > 0)) return null;
+    return getSellPrice(basePrice, loc, getHighModifiers(), drugId);
 }
 
 function getOwnedDrugDeals() {
@@ -2995,7 +2959,7 @@ function renderCoatDeals() {
     if (deals.length === 0) {
         const empty = document.createElement('p');
         empty.className = 'text-[10px] text-slate-400 leading-snug';
-        empty.textContent = 'Your coat is empty. Buy goods to see the best known sell city and profit per unit.';
+        empty.textContent = 'Your coat is empty. Buy goods to see the best sell city and profit per unit.';
         list.appendChild(empty);
         return;
     }
@@ -3157,7 +3121,7 @@ function updateUI() {
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
-    document.getElementById('compare-modal-subtitle').textContent = `${getVisitedCitiesCount()} of ${LOCATION_NAMES.length} cities visited • Last seen prices`;
+    document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} cities in ${Object.keys(STATE_NAMES).length} states • Day ${state.day} prices`;
 
     renderMarketList();
     renderCoatDeals();
@@ -3360,13 +3324,13 @@ function renderPriceRumors() {
     });
     const hint = document.createElement('div');
     hint.className = 'text-[9px] text-slate-400 leading-snug';
-    hint.textContent = 'Check your notebook prices below before you travel.';
+    hint.textContent = 'Check the city prices below before you travel.';
     wrap.appendChild(hint);
 }
 
-// Price watch lives in the notebook. A watch has a drug, a city and a target
-// sell price. It is met when you are in that city and its live sell price
-// reaches the target.
+// A price watch has a drug, a city and a target sell price. Its chip shows
+// today's live sell price, and the watch is met when you are in that city and
+// its live sell price reaches the target.
 function getPriceWatchEntry(drugId, city) {
     return (state.priceWatch || []).find(watch => watch.drugId === drugId && watch.city === city) || null;
 }
@@ -3398,10 +3362,8 @@ function getPriceWatchChipHtml(drug, watch) {
     let statusText;
     if (met) {
         statusText = `MET • sells for ${formatMoney(known)}`;
-    } else if (watch.city === state.location) {
-        statusText = known !== null ? `now ${formatMoney(known)}` : 'no local price';
     } else {
-        statusText = known !== null ? `last seen ${formatMoney(known)}` : 'visit to check';
+        statusText = known !== null ? `now ${formatMoney(known)}` : 'no price';
     }
     return `
         <div class="flex items-center justify-between gap-2 rounded-md border px-2 py-1 ${
@@ -3501,36 +3463,26 @@ function renderPriceComparison() {
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
-    const currentEntry = state.priceNotebook[state.location];
 
     DRUG_DATA.forEach(d => {
-        const fallbackBase = state.prices[d.id] ?? 0;
-        const fallbackBuy = getBuyPrice(fallbackBase, d.id, state.location);
-        const currentPrice = currentEntry?.prices?.[d.id]
-            ?? (fallbackBuy === null ? fallbackBase : fallbackBuy);
-        const availableHere = isDrugAvailableInLocation(d.id, state.location);
+        const currentBase = getLiveBasePrice(d.id, state.location);
+        const currentBuy = getBuyPrice(currentBase, d.id, state.location);
+        const currentPrice = currentBuy === null ? currentBase : currentBuy;
 
         const districtRowsHtml = LOCATION_NAMES.map(loc => {
             const isCurrent = loc === state.location;
-            const soldHere = isDrugAvailableInLocation(d.id, loc);
-            const entry = state.priceNotebook[loc];
-            const seenPrice = entry?.prices?.[d.id];
-            const hasSeen = soldHere && typeof seenPrice === 'number' && Number.isFinite(seenPrice) && seenPrice > 0;
-            let arrowHtml = soldHere
-                ? `<span class="text-[10px] font-bold text-slate-500">—</span>`
-                : '';
+            const basePrice = getLiveBasePrice(d.id, loc);
+            const buyPrice = getBuyPrice(basePrice, d.id, loc);
+            const price = buyPrice === null ? basePrice : buyPrice;
+            let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
 
-            if (availableHere && !isCurrent && hasSeen) {
-                if (seenPrice > currentPrice) {
+            if (!isCurrent) {
+                if (price > currentPrice) {
                     arrowHtml = `<span class="inline-flex items-center text-emerald-400" title="Higher than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-up"></use></svg></span>`;
-                } else if (seenPrice < currentPrice) {
+                } else if (price < currentPrice) {
                     arrowHtml = `<span class="inline-flex items-center text-rose-400" title="Lower than ${state.location}"><svg class="icon w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true"><use href="#i-arrow-down"></use></svg></span>`;
                 }
             }
-            const dayHtml = hasSeen
-                ? `<span class="text-[9px] font-bold uppercase text-slate-500">DAY ${entry.day}</span>`
-                : '';
-            const priceText = !soldHere ? 'Not sold here' : hasSeen ? formatMoney(seenPrice) : 'No price yet';
 
             return `
                 <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${
@@ -3539,11 +3491,10 @@ function renderPriceComparison() {
                         : 'bg-slate-950/85 border-slate-800/80'
                 }">
                     <div class="min-w-0 pr-1.5">
-                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : hasSeen ? 'text-slate-300' : 'text-slate-500'}">${loc}</div>
-                        <div class="text-[11px] font-extrabold ${hasSeen ? 'text-slate-100' : 'text-slate-600'}">${priceText}</div>
+                        <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
+                        <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(price)}</div>
                     </div>
                     <div class="shrink-0 flex items-center gap-1.5">
-                        ${dayHtml}
                         ${arrowHtml}
                     </div>
                 </div>
@@ -3558,7 +3509,7 @@ function renderPriceComparison() {
                     <span class="text-lg w-8 h-8 shrink-0 bg-slate-950 rounded-lg flex items-center justify-center border border-slate-800">${getDrugIconMarkup(d, 'w-7 h-7')}</span>
                     <div class="min-w-0">
                         <div class="font-extrabold text-xs text-slate-100 tracking-wide">${d.name}</div>
-                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="${availableHere ? 'text-emerald-400' : 'text-slate-500'} font-bold">${availableHere ? formatMoney(currentPrice) : 'Not sold here'}</span></div>
+                        <div class="text-[10px] text-slate-400">Here (${state.location}): <span class="text-emerald-400 font-bold">${formatMoney(currentPrice)}</span></div>
                     </div>
                 </div>
                 <span class="text-[10px] font-bold text-accentCyan bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md shrink-0">Own: ${state.inventory[d.id]}</span>
