@@ -68,6 +68,12 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Faction fights use the same fine rates and are 2x tougher than police fights.');
   await expect(modal).toContainText('Winning a police fight gives +5 respect.');
   await expect(modal).toContainText('Winning a faction fight gives +10 respect.');
+  await expect(modal).toContainText('Each crime raises police heat in the state: +1 when police catch you or you win a fight against them.');
+  await expect(modal).toContainText("Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5.");
+  await expect(modal).toContainText('A trip to another state lowers heat in every state by 1.');
+  await expect(modal).toContainText('Bribes and clean escapes do not raise heat.');
+  await expect(page.locator('#howto-heat-text')).toContainText('Police heat is tracked for each state, from 0 to 5.');
+  await expect(page.locator('#howto-heat-text')).toContainText('The stats panel shows the heat for your state, and the travel list marks heated states.');
   await expect(modal).toContainText('SMALL TIME (25 respect)');
   await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
   await expect(modal).toContainText('KINGPIN (600 respect)');
