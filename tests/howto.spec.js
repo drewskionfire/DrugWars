@@ -88,6 +88,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('MORPHINE: FLORIDA (MIAMI, FT. LAUDERDALE, JACKSONVILLE), GEORGIA (ATLANTA), and TEXAS (DALLAS, HOUSTON, AUSTIN).');
   await expect(modal).toContainText('CRYSTAL METH: FLORIDA (PALM BAY, LAKE CITY, GAINESVILLE, PANAMA CITY), GEORGIA (SAVANNAH), and TEXAS (AUSTIN).');
   await expect(modal).toContainText('Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.');
+  await expect(modal).toContainText('In PRICE RADAR you can set a price watch: pick a city and a target sell price for a drug, then tap WATCH.');
+  await expect(modal).toContainText('When you are in that city and its sell price is at or above your target, the notebook marks the watch MET and the news ticker shows a note.');
   await expect(modal).toContainText('Sale-price highs pay in other cities, not in the city where the high started.');
   await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
   await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');
