@@ -983,6 +983,12 @@
                     <p class="text-[10px] text-slate-300 leading-snug">Copy a backup code to keep your run, career stats, and run history. Paste a code to restore them on any device.</p>
                     <button id="open-backup-btn" type="button" onclick="openBackupModal()" class="btn-3d btn-3d-cyan-soft w-full mt-2.5 py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">BACKUP &amp; RESTORE</button>
                 </div>
+
+                <div id="trap-retire-wrap" class="hidden card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Retire</p>
+                    <p class="text-[10px] text-slate-300 leading-snug">End this Free Play run and record your final score.</p>
+                    <button id="retire-btn" type="button" onclick="openRetireConfirm()" class="btn-3d btn-3d-rose w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">RETIRE</button>
+                </div>
             </div>
         </div>
 
@@ -1274,7 +1280,7 @@
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Run Mode</h3>
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
                         <p id="howto-mode-desc" class="text-[11px] text-slate-300 mt-1.5 leading-snug">The standard 30-day run. Start with $2,000 cash and $5,500 debt.</p>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Daily gives everyone the same setup each day and one scored run. Free Play unlocks after you finish day 30.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Daily gives everyone the same setup each day and one scored run. Free Play unlocks after you finish day 30. Free Play has no day limit. Your debt does not grow. Tap RETIRE in the Trap House to end the run.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1284,7 +1290,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Debt</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard. Debt grows 10% each day. Pay any amount you choose from the DEBT tile or the SHARK tab.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard. Debt grows 10% each day in Classic, Hard, and Daily. In Free Play, debt does not grow. Pay any amount you choose from the DEBT tile or the SHARK tab.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1299,7 +1305,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1390,6 +1396,26 @@
                 <div class="grid grid-cols-2 gap-2">
                     <button id="restart-cancel-btn" type="button" onclick="closeRestartConfirm()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">CANCEL</button>
                     <button id="restart-confirm-btn" type="button" onclick="restartRun()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">RESTART</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Retire Confirmation Modal -->
+        <div id="retire-confirm-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[58] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="retire-confirm-title" aria-describedby="retire-confirm-desc">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-trophy"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="retire-confirm-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">RETIRE?</h2>
+                        <p class="text-[10px] text-slate-400">End your Free Play run.</p>
+                    </div>
+                </div>
+                <p id="retire-confirm-desc" class="text-[11px] text-slate-300 leading-snug">Your Free Play run ends now and your final score is recorded. You cannot continue this run after you retire.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="retire-cancel-btn" type="button" onclick="closeRetireConfirm()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">KEEP PLAYING</button>
+                    <button id="retire-confirm-btn" type="button" onclick="retireFreePlay()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">RETIRE</button>
                 </div>
             </div>
         </div>

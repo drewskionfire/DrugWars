@@ -261,6 +261,81 @@ test('free play: day-30 victory continues with no day limit, saves, and records 
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 });
 
+test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    state.day = 30;
+    state.cash = 50000;
+    state.bank = 0;
+    state.debt = 1000;
+    updateUI();
+  });
+
+  await travelTo(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  // The day-30 travel still adds Classic debt interest before the run ends.
+  expect(await readState(page)).toMatchObject({ mode: 'classic', day: 31, maxDays: 30, location: 'FT. LAUDERDALE', debt: 1100 });
+
+  // Rig random rolls so a price refresh would change every price if it ran.
+  const pricesBefore = await page.evaluate(() => JSON.parse(JSON.stringify(state.locationPrices)));
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#freeplay-btn').click();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  expect(await page.evaluate(() => state.locationPrices)).toEqual(pricesBefore);
+  await expect(page.locator('#ticker-text')).toContainText('Your debt stops growing');
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', maxDays: null, day: 31, debt: 1100 });
+
+  // A day in Free Play keeps debt the same and still pays bank interest.
+  await page.evaluate(() => { state.bank = 1000; updateUI(); });
+  await travelTo(page, 'MIAMI');
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', day: 32, location: 'MIAMI', debt: 1100, bank: 1050 });
+  await expect(page.locator('#ticker-text')).toContainText('Debt does not grow in Free Play.');
+
+  // The clinic preview shows that debt stays the same in Free Play.
+  await page.evaluate(() => { state.health = 40; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+  await expect(page.locator('#clinic-debt-after')).toHaveText('$1,100');
+  await expect(page.locator('#clinic-note')).toHaveText('One day passes: debt does not grow, bank earns 5%, and any high or come-down advances.');
+  await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+
+  // RETIRE asks first, then ends the run and records the FREE PLAY score.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-retire-wrap')).toBeVisible();
+  await page.locator('#retire-btn').click();
+  await expect(page.locator('#retire-confirm-modal')).toBeVisible();
+  await page.locator('#retire-cancel-btn').click();
+  await expect(page.locator('#retire-confirm-modal')).toBeHidden();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  expect(await page.evaluate(() => state.mode)).toBe('freeplay');
+  await page.locator('#retire-btn').click();
+  await expect(page.locator('#retire-confirm-modal')).toBeVisible();
+  await page.locator('#retire-confirm-btn').click();
+  await expect(page.locator('#retire-confirm-modal')).toBeHidden();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('RETIRED');
+  await expect(page.locator('#gameover-subtitle')).toHaveText('You retired on Day 32. Your final score is locked in.');
+  await expect(page.locator('#end-mode')).toHaveText('FREE PLAY');
+  await expect(page.locator('#end-total')).toHaveText('$49,950');
+  await expect(page.locator('#end-debt')).toHaveText('$1,100');
+  await expect(page.locator('#gameover-freeplay-wrap')).toBeHidden();
+  expect(await page.evaluate(key => localStorage.getItem(key), SAVE_KEY)).toBeNull();
+  const history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
+  expect(history.runs).toHaveLength(2);
+  expect(history.runs[0]).toMatchObject({ mode: 'freeplay', day: 32, result: 'retired', score: 49950 });
+  expect(history.runs[1]).toMatchObject({ mode: 'classic', day: 30, result: 'survived', score: 48900 });
+  expect(history.bestScores).toEqual({ classic: 48900, hard: null, daily: null, freeplay: 49950 });
+  await expect(page.locator('#run-history-list > div').first()).toContainText('FREE PLAY • Day 32 • Retired');
+
+  // A fresh CLASSIC run does not show the RETIRE button.
+  await page.locator('#play-again-btn').click();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-retire-wrap')).toBeHidden();
+});
+
 test('saves: an older v3 save without a mode loads as CLASSIC, and an unknown mode starts a new run', async ({ page }) => {
   await openGame(page);
   await travelTo(page, 'FT. LAUDERDALE');
