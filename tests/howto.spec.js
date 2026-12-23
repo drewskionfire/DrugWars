@@ -46,13 +46,14 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('You can borrow up to the limit minus your debt');
   await expect(modal).toContainText('Pay any amount you choose from the DEBT tile or the SHARK tab.');
   await expect(modal).toContainText('Deposit or withdraw any amount you choose in the BANK tab.');
-  await expect(modal).toContainText('Money in the bank grows 5% each day.');
+  await expect(modal).toContainText('Money in the bank grows 5% each day in Classic, Hard, and Daily.');
+  await expect(modal).toContainText('In Free Play, the bank pays no interest.');
   await expect(modal).toContainText('Cash in your pocket does not earn interest.');
   await expect(modal).toContainText('Your bank balance counts toward your final score and your loan limit.');
   await expect(modal).toContainText('Tap HP to visit the Street Clinic');
   await expect(modal).toContainText('$1,500 and 1 day');
   await expect(modal).toContainText('The day still adds debt interest, adds bank interest, and advances your high or come-down.');
-  await expect(modal).toContainText('In Free Play, the day adds no debt interest.');
+  await expect(modal).toContainText('In Free Play, the day adds no debt interest and no bank interest.');
   await expect(modal).toContainText('Free Play has no day limit. Your debt does not grow. Tap RETIRE in the Trap House to end the run.');
   await expect(modal).toContainText('Combat damage can drop your health to 0, and 0 health ends the run.');
   await expect(modal).toContainText('On day 30, travel and a checkup both spend the last day and end the run.');

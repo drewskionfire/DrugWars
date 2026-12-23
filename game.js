@@ -618,11 +618,13 @@ function advanceHighDay() {
 // Advances one day for any action that spends a day (travel or clinic).
 function advanceDay() {
     state.day += 1;
-    // Free Play has no day limit, so debt does not grow there.
-    if (state.mode !== RUN_MODES.freeplay.id) {
+    // Free Play has no day limit, so debt and bank interest do not grow there.
+    // With no bank interest, borrowed cash cannot grow for free while debt stays fixed.
+    const isFreePlay = state.mode === RUN_MODES.freeplay.id;
+    if (!isFreePlay) {
         state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+        state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
     }
-    state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
     state.dangerSaleUsed = false;
     advanceHighDay();
     advanceJobDay();
@@ -2714,7 +2716,7 @@ function updateTicker(message = null) {
     } else {
         ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
         const defaultMessage = state.mode === RUN_MODES.freeplay.id
-            ? `Welcome to ${state.location}! Debt does not grow in Free Play. Trade goods to profit.`
+            ? `Welcome to ${state.location}! Debt does not grow in Free Play. The bank pays no interest. Trade goods to profit.`
             : `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
         tickerText.textContent = message || defaultMessage;
     }
@@ -3867,6 +3869,12 @@ function validateBankAmount(type) {
 }
 
 function renderBankState() {
+    const subtitle = document.getElementById('bank-subtitle');
+    if (subtitle) {
+        subtitle.textContent = state.mode === RUN_MODES.freeplay.id
+            ? 'Secure your cash • No interest in Free Play'
+            : 'Secure your cash • Earn 5% daily interest';
+    }
     const depositBtn = document.getElementById('bank-deposit-btn');
     const withdrawBtn = document.getElementById('bank-withdraw-btn');
     const deposit = normalizeMoneyAmount(bankDepositAmount, state.cash);
@@ -4051,7 +4059,7 @@ function getClinicAvailability() {
         note: isLastRunDay()
             ? 'Today is the last day. The checkup heals you, spends the last day, and ends the run.'
             : state.mode === RUN_MODES.freeplay.id
-                ? 'One day passes: debt does not grow, bank earns 5%, and any high or come-down advances.'
+                ? 'One day passes: debt does not grow, bank pays no interest, and any high or come-down advances.'
                 : 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
     };
 }
@@ -4946,7 +4954,7 @@ function continueFreePlay() {
     highlightNav('market');
     // Do not refresh prices here. Free Play starts with the prices from the last day.
     updateUI();
-    updateTicker(`FREE PLAY — no day limit. Your debt stops growing. Retire from the Trap House when you want.`);
+    updateTicker(`FREE PLAY — no day limit. Your debt stops growing and the bank pays no interest. Retire from the Trap House when you want.`);
     saveGame();
 }
 
