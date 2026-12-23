@@ -263,7 +263,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#howto-modal')).toBeHidden();
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
-  await expect(page.locator('#market-list > div')).toHaveCount(11);
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
   await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
   await expect(page.locator('#street-market-modal')).toBeHidden();
 
