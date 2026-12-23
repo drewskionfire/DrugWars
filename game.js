@@ -1546,6 +1546,49 @@ function recordDailyResult(dateKey, run) {
     return { ...run, date: dateKey };
 }
 
+function shiftDailyDateKey(dateKey, dayDelta) {
+    if (!isValidDailyDateKey(dateKey)) return '';
+    const [year, month, day] = dateKey.split('-').map(Number);
+    const shifted = new Date(Date.UTC(year, month - 1, day + dayDelta));
+    return Number.isNaN(shifted.getTime()) ? '' : shifted.toISOString().slice(0, 10);
+}
+
+// A play streak stays alive until the current UTC day ends.
+function getDailyPlayStreak(dateKeys, todayKey = getDailyDateKey()) {
+    if (!isValidDailyDateKey(todayKey)) return 0;
+    const played = new Set((Array.isArray(dateKeys) ? dateKeys : []).filter(isValidDailyDateKey));
+    let cursor = played.has(todayKey) ? todayKey : shiftDailyDateKey(todayKey, -1);
+    let streak = 0;
+    while (cursor && played.has(cursor)) {
+        streak += 1;
+        cursor = shiftDailyDateKey(cursor, -1);
+    }
+    return streak;
+}
+
+// Daily history and stats come only from the saved Daily Challenge results.
+function getDailyHistorySummary(data = loadDailyChallengeData()) {
+    const entries = Object.keys(data.results)
+        .filter(isValidDailyDateKey)
+        .sort()
+        .reverse()
+        .map(dateKey => ({ ...data.results[dateKey], date: dateKey }));
+    let bestScore = null;
+    let bestDate = null;
+    for (const entry of entries) {
+        if (bestScore === null || entry.score > bestScore) {
+            bestScore = entry.score;
+            bestDate = entry.date;
+        }
+    }
+    return {
+        entries,
+        bestScore,
+        bestDate,
+        streak: getDailyPlayStreak(entries.map(entry => entry.date))
+    };
+}
+
 function getRunModeDescription(modeId = selectedRunMode) {
     const mode = getRunMode(modeId);
     if (mode.id !== DAILY_MODE_ID) return mode.description;
@@ -1683,6 +1726,58 @@ function renderRunHistory(history) {
     }
     const countEl = document.getElementById('run-history-count');
     if (countEl) countEl.textContent = `${history.runs.length} ${history.runs.length === 1 ? 'RUN' : 'RUNS'}`;
+}
+
+function renderDailyHistory() {
+    const wrap = document.getElementById('daily-history-wrap');
+    if (!wrap) return;
+    const { entries, bestScore, bestDate, streak } = getDailyHistorySummary();
+    wrap.classList.toggle('hidden', entries.length === 0);
+    if (entries.length === 0) return;
+
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    setText('daily-history-count', `${entries.length} ${entries.length === 1 ? 'RESULT' : 'RESULTS'}`);
+    setText('daily-history-best', formatMoney(bestScore ?? 0));
+    setText('daily-history-best-date', bestDate ? formatDailyDate(bestDate, true) : '');
+    setText('daily-history-streak', `${streak} ${streak === 1 ? 'day' : 'days'}`);
+
+    const list = document.getElementById('daily-history-list');
+    if (!list) return;
+    const todayKey = getDailyDateKey();
+    list.replaceChildren(...entries.map(entry => {
+        const row = document.createElement('div');
+        const isToday = entry.date === todayKey;
+        row.dataset.date = entry.date;
+        row.className = `flex justify-between items-center gap-2 rounded-lg border px-2.5 py-2 bg-slate-950/50 ${isToday ? 'border-accentCyan/30' : 'border-slate-800'}`;
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+        const dateEl = document.createElement('p');
+        dateEl.className = 'text-[11px] font-bold text-slate-100';
+        dateEl.textContent = formatDailyDate(entry.date, true);
+        const metaEl = document.createElement('p');
+        metaEl.className = 'text-[10px] text-slate-400 leading-snug';
+        metaEl.textContent = `${getScoreRank(entry.score)} • Day ${entry.day} • ${getRunResultLabel(entry.result)}`;
+        info.append(dateEl, metaEl);
+
+        const scoreBox = document.createElement('div');
+        scoreBox.className = 'text-right shrink-0';
+        const scoreEl = document.createElement('p');
+        scoreEl.className = 'font-black text-sm text-amber-300';
+        scoreEl.textContent = formatMoney(entry.score);
+        scoreBox.append(scoreEl);
+        if (isToday) {
+            const badge = document.createElement('span');
+            badge.className = 'inline-block mt-0.5 text-[9px] font-black text-accentCyan bg-accentCyan/10 border border-accentCyan/30 px-1.5 py-0.5 rounded';
+            badge.textContent = 'TODAY';
+            scoreBox.append(badge);
+        }
+        row.append(info, scoreBox);
+        return row;
+    }));
 }
 
 function hasSeenHowToPlay() {
@@ -5227,6 +5322,7 @@ function endGame(died = false, deathCause = 'police') {
         currentRunSummary = recordRun(totalScore, runResult);
     }
     renderRunHistory(currentRunSummary);
+    renderDailyHistory();
     renderCareer();
     renderRunRecap({ totalScore, endedDay, runResult, rankText });
 
