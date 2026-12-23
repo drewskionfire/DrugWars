@@ -3939,6 +3939,188 @@ function executeTrade() {
     saveGame();
 }
 
+// State postcard images. List only files that exist, because a missing file
+// logs a 404 error in the browser console. A state with no entry here shows the
+// cream "Greetings from" text card instead. Add FL / TX lines when their images
+// are in assets/media/.
+const STATE_POSTCARDS = {
+    GA: './assets/media/georgia-postcard.jpg'
+};
+
+let activeTravelLoader = null;
+
+// Travel loading overlay: fills for 2 seconds, holds full for 1 second, then
+// shows Done. Travel and encounters run only after the player clicks Done.
+function mountTravelLoader(container, options = {}) {
+    const {
+        destination = 'Destination',
+        fillDurationMs = 2000,
+        showDoneAtMs = 3000,
+        sound = true,
+        onComplete = null,
+    } = options;
+
+    let rafId = null;
+    let audioCtx = null;
+
+    function playTone(freq, duration, volume = 0.06) {
+        if (!sound) return;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    const anchor = document.createElement('div');
+    anchor.className = 'tl-action-anchor';
+    anchor.innerHTML = `
+        <div class="tl-loader-shell" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="tl-loader-header">
+                <span class="tl-label">EN ROUTE TO ${String(destination).toUpperCase()}...</span>
+                <span class="tl-pct">0%</span>
+            </div>
+            <div class="tl-loader-track">
+                <div class="tl-loader-fill"></div>
+                <div class="tl-loader-ticks" aria-hidden="true"></div>
+            </div>
+        </div>
+        <button type="button" class="tl-done-btn" aria-label="Done - finish travel and trigger encounters">Done</button>
+    `;
+    container.appendChild(anchor);
+
+    const shell = anchor.querySelector('.tl-loader-shell');
+    const label = anchor.querySelector('.tl-label');
+    const pctEl = anchor.querySelector('.tl-pct');
+    const fill = anchor.querySelector('.tl-loader-fill');
+    const doneBtn = anchor.querySelector('.tl-done-btn');
+
+    let startTime = 0;
+    let switched = false;
+
+    function tick(now) {
+        const elapsed = now - startTime;
+        const pct = Math.min(100, (elapsed / fillDurationMs) * 100);
+        const rounded = Math.round(pct);
+
+        fill.style.width = `${pct.toFixed(2)}%`;
+        pctEl.textContent = `${rounded}%`;
+        shell.setAttribute('aria-valuenow', String(rounded));
+
+        if (elapsed >= fillDurationMs && !fill.classList.contains('is-full')) {
+            fill.classList.add('is-full');
+            label.textContent = 'ARRIVING...';
+        }
+
+        if (elapsed >= showDoneAtMs && !switched) {
+            switched = true;
+            shell.style.display = 'none';
+            doneBtn.classList.add('is-visible');
+            playTone(523.25, 0.12, 0.06);
+            rafId = null;
+            return;
+        }
+
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function start() {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        switched = false;
+        shell.style.display = 'block';
+        fill.classList.remove('is-full');
+        fill.style.width = '0%';
+        label.textContent = `EN ROUTE TO ${String(destination).toUpperCase()}...`;
+        pctEl.textContent = '0%';
+        shell.setAttribute('aria-valuenow', '0');
+        doneBtn.classList.remove('is-visible');
+        startTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+    }
+
+    doneBtn.addEventListener('click', () => {
+        doneBtn.classList.remove('is-visible');
+        const detail = { destination, triggerEncounters: true, timestamp: Date.now() };
+        playTone(659.25, 0.09, 0.07);
+        setTimeout(() => playTone(880, 0.16, 0.07), 85);
+        window.dispatchEvent(new CustomEvent('travel:complete', { detail }));
+        if (typeof onComplete === 'function') onComplete(detail);
+    });
+
+    start();
+
+    return {
+        replay: start,
+        destroy: () => {
+            if (rafId !== null) cancelAnimationFrame(rafId);
+            anchor.remove();
+        }
+    };
+}
+
+// Shows the destination state postcard with the travel loader. The callback runs
+// only after the player clicks Done. If a state image is missing, a text card
+// with the state name is shown instead.
+function showTravelPostcard(dest, onDone) {
+    const destState = getLocationStateCode(dest);
+    const modal = document.getElementById('travel-postcard-modal');
+    const frame = document.getElementById('travel-postcard-frame');
+    const img = document.getElementById('travel-postcard-img');
+    const fallback = document.getElementById('travel-postcard-fallback');
+    const stateName = STATE_NAMES[destState] || dest || 'Destination';
+
+    if (activeTravelLoader) {
+        activeTravelLoader.destroy();
+        activeTravelLoader = null;
+    }
+    hideAllPopups();
+
+    const showFallback = () => {
+        img.classList.add('hidden');
+        document.getElementById('travel-postcard-fallback-state').textContent = stateName;
+        fallback.classList.remove('hidden');
+    };
+
+    fallback.classList.add('hidden');
+    img.classList.add('hidden');
+    img.alt = `Greetings from ${stateName} postcard`;
+    const src = STATE_POSTCARDS[destState];
+    if (src) {
+        img.onerror = showFallback;
+        img.src = src;
+        img.classList.remove('hidden');
+    } else {
+        img.onerror = null;
+        img.removeAttribute('src');
+        showFallback();
+    }
+
+    modal.classList.remove('hidden');
+
+    activeTravelLoader = mountTravelLoader(frame, {
+        destination: stateName,
+        sound: true,
+        onComplete: () => {
+            modal.classList.add('hidden');
+            if (activeTravelLoader) {
+                activeTravelLoader.destroy();
+                activeTravelLoader = null;
+            }
+            onDone();
+        }
+    });
+}
+
 function openTravelModal() {
     hideAllPopups();
     document.getElementById('travel-modal').classList.remove('hidden');
@@ -4015,6 +4197,11 @@ function travelTo(loc) {
 
     if (isCrossStateTravel(loc) && getTotalDrugUnits() > 0) {
         openTransitModal(loc);
+        return;
+    }
+
+    if (isCrossStateTravel(loc)) {
+        showTravelPostcard(loc, () => performTravel(loc));
         return;
     }
 
@@ -4187,13 +4374,23 @@ function chooseShipping(method) {
         }
     }
 
-    performTravel(dest);
+    const applyArrival = () => {
+        performTravel(dest);
 
-    if (!success && state.seizedInventory && document.getElementById('police-modal').classList.contains('hidden')) {
-        openBuybackModal(state.seizedInventory);
+        if (!success && state.seizedInventory && document.getElementById('police-modal').classList.contains('hidden')) {
+            openBuybackModal(state.seizedInventory);
+        }
+        updateUI();
+        saveGame();
+    };
+
+    // Cross-state arrivals show the destination postcard first. Arrival and its
+    // checks run only after the player clicks Done.
+    if (isCrossStateTravel(dest)) {
+        showTravelPostcard(dest, applyArrival);
+        return;
     }
-    updateUI();
-    saveGame();
+    applyArrival();
 }
 
 function openBuybackModal(seized) {

@@ -88,6 +88,17 @@ async function closeMarket(page) {
   await expect(page.locator('#street-market-modal')).toBeHidden();
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function travelTo(page, destination) {
   await page.evaluate(raid => {
     let remaining = LOCATIONS.length * DRUG_DATA.length + 1;
@@ -100,6 +111,7 @@ async function travelTo(page, destination) {
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
   await expect(page.locator('#police-modal')).toBeHidden();
 }
 

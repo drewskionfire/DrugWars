@@ -141,12 +141,24 @@ async function openTravel(page) {
   await expect(page.locator('#travel-modal')).toBeVisible();
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function clickTravel(page, destination) {
   await page.locator('#travel-list > div')
     .filter({ hasText: destination })
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
 }
 
 async function travelWithoutRaid(page, destination) {
@@ -355,6 +367,8 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
       await expect(page.locator('#transit-modal')).toBeVisible();
       await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
       await expect(page.locator('#transit-modal')).toBeHidden();
+      await page.locator('#travel-postcard-modal .tl-done-btn').click();
+      await expect(page.locator('#travel-postcard-modal')).toBeHidden();
     }
     current = loc.name;
 

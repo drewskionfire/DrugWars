@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.17.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.18.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -1532,6 +1532,18 @@
                     <button id="retire-confirm-btn" type="button" onclick="retireFreePlay()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">RETIRE</button>
                 </div>
             </div>
+        </div>
+
+        <!-- Destination Travel Postcard Overlay -->
+        <div id="travel-postcard-modal" class="hidden absolute inset-0 z-[55] bg-[#060913] flex flex-col items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Destination travel postcard">
+            <div id="travel-postcard-frame" class="relative w-full max-w-sm rounded-2xl overflow-hidden border-2 border-slate-950 shadow-2xl">
+                <img id="travel-postcard-img" alt="" width="1248" height="832" draggable="false" class="hidden w-full h-auto">
+                <div id="travel-postcard-fallback" class="hidden w-full aspect-[3/2] bg-[#f0e6d2] text-[#0d0e12] flex flex-col items-center justify-center p-6 text-center">
+                    <p class="font-mono text-[10px] font-black uppercase tracking-[0.2em]">Greetings from</p>
+                    <p id="travel-postcard-fallback-state" class="text-3xl font-black uppercase tracking-wide mt-1">GEORGIA</p>
+                </div>
+            </div>
+            <p class="mt-3 font-mono text-[10px] text-slate-400 text-center">Travel finishes when you press Done.</p>
         </div>
 
         <!-- Boot Overlay: Terminal Intro Credits + Splash / Loading Screen -->

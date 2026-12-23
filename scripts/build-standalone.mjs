@@ -144,6 +144,15 @@ if (drugIconDataUrls.size === 0 || js.includes('./assets/drug-icons/')) {
     throw new Error('Drug icon URLs were not fully embedded from game.js');
 }
 
+// State postcard images are optional: only embed them when the file exists.
+// A missing postcard falls back to the state-name card in the game.
+js = js.replace(/'(\.\/assets\/media\/[a-z-]+-postcard\.(?:jpg|png))'/g, (match, imagePath) => {
+    const imageFile = path.join(root, imagePath);
+    if (!fs.existsSync(imageFile)) return match;
+    const mime = imagePath.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return `'data:${mime};base64,${readBase64(imagePath)}'`;
+});
+
 const splashVideoDataUrl = `data:video/mp4;base64,${readBase64('assets/media/splash-video.mp4')}`;
 html = replaceOnce(
     html,
@@ -172,7 +181,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"', 'src="./assets/media/splash-music.mp3"', './assets/drug-icons/']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/georgia-postcard.jpg', './assets/drug-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }
