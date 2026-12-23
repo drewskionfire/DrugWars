@@ -4,8 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#060913">
+    <meta name="description" content="Touch-friendly Drug Wars trade simulator set in Miami in 1986.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Drug Wars">
     <title>Drug Wars: Miami 1986</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon-180.png">
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body class="flex justify-center items-center min-h-screen text-slate-100 overflow-hidden">
@@ -71,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.11.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.12.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -118,6 +125,12 @@
                 </button>
             </div>
         </div>
+
+        <!-- Install App Button (shown when the phone browser can install the game) -->
+        <button id="install-app-btn" type="button" onclick="installApp()" class="hidden shrink-0 mx-3 mt-2.5 btn-3d btn-3d-cyan rounded-xl px-3 py-2 text-[11px] font-extrabold uppercase tracking-wide text-slate-950 flex items-center justify-center gap-2">
+            <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-arrow-down-to-line"></use></svg>
+            <span>Install app</span>
+        </button>
 
         <!-- First-Run Goals (new players, first few days) -->
         <section id="first-run-guide" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-amber-700/50" aria-labelledby="guide-title">
@@ -1323,6 +1336,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Save Backup &amp; Restore</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Saves live in this browser only. If you clear browser data or change phones, the run, career stats, and run history are lost. Open Trap House and tap BACKUP &amp; RESTORE to copy a backup code. Paste the code on another device to restore them. Import replaces the run, career stats, and run history in that browser. Backup codes do not include Daily Challenge results.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Install App</h3>
+                        <p id="howto-install-text" class="text-[11px] text-slate-300 mt-1 leading-snug">You can install Drug Wars on your phone and play it like a normal app, without the browser bars. On Android or Chrome, tap INSTALL APP at the top of the main menu. On iPhone or iPad Safari, tap Share, then Add to Home Screen. After the first visit, the game also works offline.</p>
                     </section>
                 </div>
 

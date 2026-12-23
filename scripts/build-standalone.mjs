@@ -43,6 +43,18 @@ html = replaceOnce(
     `<link rel="icon" href="${faviconDataUrl}" type="image/svg+xml">`,
     'favicon link in index.html'
 );
+html = replaceOnce(
+    html,
+    '    <link rel="manifest" href="./manifest.webmanifest">\n',
+    '',
+    'manifest link in index.html'
+);
+html = replaceOnce(
+    html,
+    '    <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon-180.png">\n',
+    '',
+    'apple-touch-icon link in index.html'
+);
 
 const appBackgroundDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/main-app-bg.jpg')}`;
 html = replaceOnce(
@@ -60,6 +72,7 @@ const avatarDeadDataUrl = `data:image/png;base64,${readBase64('assets/avatars/av
 const avatarStonedDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-stoned-128.png')}`;
 const avatarSickDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-sick-128.png')}`;
 const avatarShotDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-shot-128.png')}`;
+const avatarBruisedDataUrl = `data:image/png;base64,${readBase64('assets/avatars/avatar-bruised-128.png')}`;
 html = replaceOnce(
     html,
     'src="./assets/avatars/avatar-neutral-128.png"',
@@ -107,6 +120,12 @@ js = replaceOnce(
     "'./assets/avatars/avatar-shot-128.png'",
     `'${avatarShotDataUrl}'`,
     'shot avatar in game.js'
+);
+js = replaceOnce(
+    js,
+    "'./assets/avatars/avatar-bruised-128.png'",
+    `'${avatarBruisedDataUrl}'`,
+    'bruised avatar in game.js'
 );
 
 const drugIconDataUrls = new Map();

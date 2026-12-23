@@ -1,0 +1,175 @@
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('drugWarsHowToSeen', '1');
+    } catch {}
+  });
+});
+
+test('installable app: manifest, icons, and phone metadata are served', async ({ page, baseURL }) => {
+  await page.goto('/');
+  const meta = await page.evaluate(() => ({
+    manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href'),
+    appleIcon: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'),
+    appleCapable: document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.content,
+    appleTitle: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content,
+    theme: document.querySelector('meta[name="theme-color"]')?.content,
+  }));
+  expect(meta).toEqual({
+    manifest: './manifest.webmanifest',
+    appleIcon: './assets/icons/apple-touch-icon-180.png',
+    appleCapable: 'yes',
+    appleTitle: 'Drug Wars',
+    theme: '#060913',
+  });
+
+  const manifest = await page.evaluate(async () => {
+    const res = await fetch(document.querySelector('link[rel="manifest"]').href);
+    return { status: res.status, type: res.headers.get('content-type'), body: await res.json() };
+  });
+  expect(manifest.status).toBe(200);
+  expect(manifest.type).toContain('manifest+json');
+  expect(manifest.body).toMatchObject({
+    name: 'Drug Wars: Miami 1986',
+    short_name: 'Drug Wars',
+    display: 'standalone',
+    start_url: './',
+    scope: './',
+    theme_color: '#060913',
+    background_color: '#020604',
+  });
+  const icons = manifest.body.icons;
+  expect(icons).toEqual(expect.arrayContaining([
+    expect.objectContaining({ src: './assets/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }),
+    expect.objectContaining({ src: './assets/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }),
+    expect.objectContaining({ src: './assets/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }),
+  ]));
+
+  const sizes = await page.evaluate(async ({ iconList, appleSrc }) => {
+    const load = async src => {
+      const res = await fetch(src);
+      const url = URL.createObjectURL(await res.blob());
+      const size = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve([res.status, img.naturalWidth, img.naturalHeight]);
+        img.onerror = () => reject(new Error(`failed to load ${src}`));
+        img.src = url;
+      });
+      URL.revokeObjectURL(url);
+      return size;
+    };
+    const out = {};
+    for (const icon of iconList) out[icon.src] = await load(icon.src);
+    out.apple = await load(appleSrc);
+    return out;
+  }, { iconList: icons, appleSrc: meta.appleIcon });
+
+  expect(sizes['./assets/icons/icon-192.png']).toEqual([200, 192, 192]);
+  expect(sizes['./assets/icons/icon-512.png']).toEqual([200, 512, 512]);
+  expect(sizes['./assets/icons/icon-maskable-512.png']).toEqual([200, 512, 512]);
+  expect(sizes.apple).toEqual([200, 180, 180]);
+});
+
+test('install app button: uses the browser install prompt and hides after use', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#install-app-btn')).toBeHidden();
+
+  await page.evaluate(() => {
+    window.__installPromptCalls = 0;
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = () => { window.__installPromptCalls += 1; };
+    event.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(event);
+    window.__installPromptPrevented = event.defaultPrevented;
+  });
+
+  await expect(page.locator('#install-app-btn')).toBeVisible();
+  expect(await page.evaluate(() => window.__installPromptPrevented)).toBe(true);
+  await page.locator('#install-app-btn').click();
+  expect(await page.evaluate(() => window.__installPromptCalls)).toBe(1);
+  await expect(page.locator('#install-app-btn')).toBeHidden();
+
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(page.locator('#game-message-text')).toHaveText('Drug Wars was added to your home screen.');
+});
+
+test('install app button: iPhone Safari shows Add to Home Screen steps', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    });
+  });
+  await page.goto('/');
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#install-app-btn')).toBeVisible();
+  await page.locator('#install-app-btn').click();
+  await expect(page.locator('#game-message-text')).toHaveText('To install, tap Share in Safari, then tap Add to Home Screen.');
+});
+
+test('how to play explains how to install the app on a phone', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => enterMiami());
+  await page.locator('#help-btn').click();
+  await expect(page.locator('#howto-modal')).toBeVisible();
+  await expect(page.locator('#howto-install-text')).toContainText('Add to Home Screen');
+  await expect(page.locator('#howto-install-text')).toContainText('works offline');
+  await page.locator('#howto-start-btn').click();
+  await expect(page.locator('#howto-modal')).toBeHidden();
+});
+
+test('service worker: caches the app and the game loads offline', async ({ page, context, baseURL }) => {
+  await page.goto('/');
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
+
+  const sw = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return { scope: registration.scope, active: !!registration.active, script: registration.active?.scriptURL || '' };
+  });
+  expect(sw.active).toBe(true);
+  expect(sw.scope).toBe(`${baseURL}/`);
+  expect(sw.script).toMatch(/\/sw\.js$/);
+
+  // The worker takes control on the next visit, so reload once while online.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10000 }).toBe(true);
+
+  const cached = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    const cache = await caches.open(keys[0]);
+    const reqs = await cache.keys();
+    return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
+  });
+  expect(cached.keys).toEqual(['drug-wars-v3.12.0']);
+  expect(cached.urls).toEqual(expect.arrayContaining([
+    '/index.html',
+    '/game.js',
+    '/styles.css',
+    '/manifest.webmanifest',
+    '/assets/avatars/avatar-neutral-128.png',
+    '/assets/avatars/avatar-bruised-128.png',
+    '/assets/icons/icon-192.png',
+  ]));
+
+  await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
+  await context.setOffline(true);
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#boot-screen')).toBeHidden();
+    await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+    await expect(page.locator('#current-location')).toHaveText('MIAMI');
+    await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+    await expect.poll(() => page.evaluate(() => {
+      const img = document.getElementById('player-avatar');
+      return img.complete && img.naturalWidth === 128 && img.naturalHeight === 128;
+    })).toBe(true);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  } finally {
+    await context.setOffline(false);
+  }
+});
