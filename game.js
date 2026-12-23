@@ -148,7 +148,8 @@ const AVATAR_EMOTIONS = {
     dead: './assets/avatars/avatar-dead-128.png',
     stoned: './assets/avatars/avatar-stoned-128.png',
     sick: './assets/avatars/avatar-sick-128.png',
-    shot: './assets/avatars/avatar-shot-128.png'
+    shot: './assets/avatars/avatar-shot-128.png',
+    bruised: './assets/avatars/avatar-bruised-128.png'
 };
 const AVATAR_REACTION_MS = 2000;
 const GAME_MESSAGE_DURATION_MS = 6000;
@@ -3756,7 +3757,7 @@ function finishPoliceEncounter(tookDamage = false, wasShot = false) {
         endGame(true);
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
         saveGame();
     }
 }
@@ -4286,7 +4287,7 @@ function finishFactionEncounter(tookDamage = false, wasShot = false) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'sick');
+        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
         saveGame();
     }
 }
@@ -5817,10 +5818,70 @@ function enterMiami() {
     if (!resumeSavedGame()) initGame();
 }
 
+let deferredInstallPrompt = null;
+
+function isAppStandalone() {
+    return Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
+}
+
+function isIosDevice() {
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+}
+
+function updateInstallAppButton() {
+    const button = document.getElementById('install-app-btn');
+    if (!button) return;
+    const showButton = !isAppStandalone() && (Boolean(deferredInstallPrompt) || isIosDevice());
+    button.classList.toggle('hidden', !showButton);
+}
+
+function installApp() {
+    if (deferredInstallPrompt) {
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        promptEvent.prompt();
+        const choice = promptEvent.userChoice;
+        if (choice && typeof choice.then === 'function') {
+            choice.then(() => updateInstallAppButton()).catch(() => updateInstallAppButton());
+        } else {
+            updateInstallAppButton();
+        }
+        return;
+    }
+    if (isIosDevice()) {
+        showGameMessage('To install, tap Share in Safari, then tap Add to Home Screen.', 'info');
+    }
+}
+
+window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    updateInstallAppButton();
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallAppButton();
+    showGameMessage('Drug Wars was added to your home screen.', 'success');
+});
+
+function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    const register = () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+}
+
 preloadAvatarEmotions();
 initGameSound();
 initSplashMusic();
 initIntroKeyAudio();
+updateInstallAppButton();
+registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
 

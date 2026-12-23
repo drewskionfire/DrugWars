@@ -1404,6 +1404,23 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
 });
 
+test('avatar: beaten up by cops shows the bruised face, then returns to neutral', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await triggerRaid(page, 'FT. LAUDERDALE');
+  await setRandom(page, 0.999);
+  await clickPolice(page, 'TRY TO RUN');
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toContainText('roughs you up');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: bruised');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-bruised-128.png');
+  expect(await page.evaluate(() => {
+    const avatar = document.getElementById('player-avatar');
+    return { complete: avatar.complete, width: avatar.naturalWidth, height: avatar.naturalHeight };
+  })).toEqual({ complete: true, width: 128, height: 128 });
+  await page.waitForTimeout(2300);
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+});
+
 test('raid bribe: $1,500 succeeds; low cash disables the bribe button and marks it', async ({ page }) => {
   await triggerRaid(page, 'FT. LAUDERDALE');
   await expectPoliceModal(page, { hp: '100/100', weapon: 'No Weapon', cash: '$2,000' });

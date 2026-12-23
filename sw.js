@@ -1,0 +1,83 @@
+const CACHE_NAME = 'drug-wars-v3.12.0';
+
+const CORE_ASSETS = [
+    './',
+    './index.html',
+    './styles.css',
+    './game.js',
+    './manifest.webmanifest',
+    './favicon.svg',
+    './assets/icons/icon-192.png',
+    './assets/icons/icon-512.png',
+    './assets/icons/icon-maskable-512.png',
+    './assets/icons/apple-touch-icon-180.png',
+    './assets/avatars/avatar-neutral-128.png',
+    './assets/avatars/avatar-happy-128.png',
+    './assets/avatars/avatar-worried-128.png',
+    './assets/avatars/avatar-angry-128.png',
+    './assets/avatars/avatar-dead-128.png',
+    './assets/avatars/avatar-stoned-128.png',
+    './assets/avatars/avatar-sick-128.png',
+    './assets/avatars/avatar-shot-128.png',
+    './assets/avatars/avatar-bruised-128.png',
+    './assets/drug-icons/svg/acid.svg',
+    './assets/drug-icons/svg/cocaine.svg',
+    './assets/drug-icons/svg/crystal-meth.svg',
+    './assets/drug-icons/svg/heroin.svg',
+    './assets/drug-icons/svg/ludes.svg',
+    './assets/drug-icons/svg/morphine.svg',
+    './assets/drug-icons/svg/painkillers.svg',
+    './assets/drug-icons/svg/pcp.svg',
+    './assets/drug-icons/svg/peyote.svg',
+    './assets/drug-icons/svg/pure-flake.svg',
+    './assets/drug-icons/svg/red-rock.svg',
+    './assets/drug-icons/svg/speed.svg',
+    './assets/drug-icons/svg/syrup.svg',
+    './assets/drug-icons/svg/weed.svg',
+    './fonts/inter-latin.woff2',
+    './fonts/oswald-latin.woff2',
+    './assets/media/main-app-bg.jpg',
+    './assets/media/splash-video.mp4',
+    './assets/media/splash-music.mp3'
+];
+
+self.addEventListener('install', event => {
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(cache => cache.addAll(CORE_ASSETS))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', event => {
+    event.waitUntil(
+        caches.keys()
+            .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+    );
+});
+
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
+
+    event.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        try {
+            const response = await fetch(request);
+            if (response && response.status === 200 && response.type === 'basic' && !request.headers.has('range')) {
+                cache.put(request, response.clone()).catch(() => {});
+            }
+            return response;
+        } catch (error) {
+            const cached = await cache.match(request, { ignoreSearch: true });
+            if (cached) return cached;
+            if (request.mode === 'navigate') {
+                const shell = await cache.match('./index.html') || await cache.match('./');
+                if (shell) return shell;
+            }
+            throw error;
+        }
+    })());
+});
