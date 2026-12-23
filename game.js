@@ -273,6 +273,7 @@ const state = {
     prices: {},
     locationPrices: {},
     priceNotebook: {},
+    priceWatch: [],
     reputation: {},
     high: null,
     comeDown: 0,
@@ -963,6 +964,7 @@ function getSaveSnapshot() {
         inventory: { ...state.inventory },
         locationPrices: state.locationPrices,
         priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
+        priceWatch: (state.priceWatch || []).map(watch => ({ drugId: watch.drugId, city: watch.city, target: watch.target, metDay: watch.metDay ?? null })),
         reputation: { ...state.reputation },
         favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
@@ -1835,6 +1837,24 @@ function parseSavedGame(raw) {
             priceNotebook[loc] = { day: entry.day, prices, sellPrices, sellPricesBase: true };
         }
     }
+    // Older version 3 saves have no price watches. They load with none.
+    const priceWatch = [];
+    if (data.version >= 3 && data.priceWatch !== undefined && data.priceWatch !== null) {
+        if (!Array.isArray(data.priceWatch) || data.priceWatch.length > 100) return null;
+        for (const watch of data.priceWatch) {
+            if (!watch || typeof watch !== 'object' || Array.isArray(watch)) return null;
+            if (!DRUG_DATA.some(drug => drug.id === watch.drugId)) return null;
+            if (!LOCATION_NAMES.includes(watch.city) || !isDrugAvailableInLocation(watch.drugId, watch.city)) return null;
+            if (typeof watch.target !== 'number' || !Number.isFinite(watch.target) || watch.target < 1) return null;
+            let metDay = null;
+            if (watch.metDay !== undefined && watch.metDay !== null) {
+                if (!Number.isInteger(watch.metDay) || watch.metDay < 1 || watch.metDay > maxAllowedDay) return null;
+                metDay = watch.metDay;
+            }
+            if (priceWatch.some(entry => entry.drugId === watch.drugId && entry.city === watch.city)) return null;
+            priceWatch.push({ drugId: watch.drugId, city: watch.city, target: Math.floor(watch.target), metDay });
+        }
+    }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
     const reputation = {};
     for (const faction of FACTIONS) {
@@ -2023,6 +2043,7 @@ function parseSavedGame(raw) {
         inventory,
         locationPrices,
         priceNotebook,
+        priceWatch,
         reputation,
         respect,
         costBasis,
@@ -2070,6 +2091,7 @@ function resumeSavedGame() {
     state.inventory = saved.inventory;
     state.locationPrices = saved.locationPrices;
     state.priceNotebook = saved.priceNotebook;
+    state.priceWatch = saved.priceWatch || [];
     state.reputation = saved.reputation;
     state.favors = saved.favors;
     state.respect = saved.respect;
@@ -2142,6 +2164,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.prices = {};
     state.locationPrices = {};
     state.priceNotebook = {};
+    state.priceWatch = [];
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
@@ -2792,6 +2815,7 @@ function showRankUpTicker(rank) {
     headline.textContent = `RANK UP — ${rank.name}!`;
     tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(rank.perk));
     appendTickerRumors(tickerText);
+    appendTickerPriceWatchAlerts(tickerText);
 }
 
 function updateTicker(message = null) {
@@ -2813,6 +2837,7 @@ function updateTicker(message = null) {
         tickerText.textContent = message || defaultMessage;
     }
     appendTickerRumors(tickerText);
+    appendTickerPriceWatchAlerts(tickerText);
 }
 
 function getBaseAvatarEmotion() {
@@ -2884,6 +2909,7 @@ function updateUI() {
     const localFaction = getFactionForLocation(state.location);
     if (localFaction) state.prices[localFaction.exclusiveDrug.id] = localFaction.exclusiveDrug.price;
     recordVisitedCityPrices();
+    if (checkPriceWatchAlerts()) updateTicker();
 
     const dayLimit = hasDayLimit();
     const progress = dayLimit ? clamp((state.day / state.maxDays) * 100, 0, 100) : 100;
@@ -3091,6 +3117,138 @@ function renderPriceRumors() {
     wrap.appendChild(hint);
 }
 
+// Price watch lives in the notebook. A watch has a drug, a city and a target
+// sell price. It is met when you are in that city and its live sell price
+// reaches the target.
+function getPriceWatchEntry(drugId, city) {
+    return (state.priceWatch || []).find(watch => watch.drugId === drugId && watch.city === city) || null;
+}
+
+function isPriceWatchMet(watch) {
+    if (!watch || watch.city !== state.location) return false;
+    const price = getKnownSellPrice(watch.city, watch.drugId);
+    return price !== null && price >= watch.target;
+}
+
+function getMetPriceWatches() {
+    return (state.priceWatch || []).filter(watch => watch.metDay === state.day && isPriceWatchMet(watch));
+}
+
+function checkPriceWatchAlerts() {
+    let changed = false;
+    (state.priceWatch || []).forEach(watch => {
+        if (isPriceWatchMet(watch) && watch.metDay !== state.day) {
+            watch.metDay = state.day;
+            changed = true;
+        }
+    });
+    return changed;
+}
+
+function getPriceWatchChipHtml(drug, watch) {
+    const met = isPriceWatchMet(watch);
+    const known = getKnownSellPrice(watch.city, watch.drugId);
+    let statusText;
+    if (met) {
+        statusText = `MET • sells for ${formatMoney(known)}`;
+    } else if (watch.city === state.location) {
+        statusText = known !== null ? `now ${formatMoney(known)}` : 'no local price';
+    } else {
+        statusText = known !== null ? `last seen ${formatMoney(known)}` : 'visit to check';
+    }
+    return `
+        <div class="flex items-center justify-between gap-2 rounded-md border px-2 py-1 ${
+            met ? 'border-emerald-700/50 bg-emerald-950/30' : 'border-slate-800/80 bg-slate-900/60'
+        }" data-watch-chip="${watch.city}" data-watch-met="${met ? 'true' : 'false'}">
+            <div class="min-w-0 text-[10px] leading-snug">
+                <span class="font-extrabold text-slate-100">${watch.city}</span>
+                <span class="text-slate-400"> ≥ ${formatMoney(watch.target)}</span>
+                <span class="font-bold ${met ? 'text-emerald-300' : 'text-slate-400'}"> • ${statusText}</span>
+            </div>
+            <button type="button" onclick="removePriceWatch('${watch.drugId}', '${watch.city}')" aria-label="Remove watch for ${drug.name} in ${watch.city}" class="btn-3d btn-3d-slate shrink-0 px-2 py-1 rounded-md text-[10px] font-extrabold text-slate-300">×</button>
+        </div>
+    `;
+}
+
+function getPriceWatchBoxHtml(drug) {
+    const watchCities = LOCATION_NAMES.filter(loc => isDrugAvailableInLocation(drug.id, loc));
+    const defaultCity = watchCities.includes(state.location) ? state.location : watchCities[0];
+    const optionsHtml = watchCities.map(loc => `<option value="${loc}"${loc === defaultCity ? ' selected' : ''}>${loc}</option>`).join('');
+    const watches = (state.priceWatch || []).filter(watch => watch.drugId === drug.id);
+    const chipsHtml = watches.map(watch => getPriceWatchChipHtml(drug, watch)).join('');
+    return `
+        <div class="rounded-lg border border-slate-800 bg-slate-950/85 p-2 space-y-1.5" data-watch-box="${drug.id}">
+            <div class="flex items-center gap-1.5">
+                <select id="watch-city-${drug.id}" aria-label="City to watch for ${drug.name}" class="min-w-0 flex-1 bg-slate-950 border border-slate-700 rounded-md px-1.5 py-1.5 text-[10px] font-bold text-slate-200">${optionsHtml}</select>
+                <input id="watch-target-${drug.id}" type="number" min="1" step="1" inputmode="numeric" placeholder="Target $" aria-label="Target sell price for ${drug.name}" class="w-20 bg-slate-950 border border-slate-700 rounded-md px-1.5 py-1.5 text-[10px] font-bold text-slate-100">
+                <button type="button" onclick="setPriceWatch('${drug.id}')" class="btn-3d btn-3d-cyan shrink-0 px-2.5 py-1.5 rounded-md text-slate-950 text-[10px] font-extrabold">WATCH</button>
+            </div>
+            ${chipsHtml ? `<div class="space-y-1" data-watch-list="${drug.id}">${chipsHtml}</div>` : ''}
+        </div>
+    `;
+}
+
+function getPriceWatchAlertText(watch) {
+    const drug = DRUG_DATA.find(item => item.id === watch.drugId);
+    if (!drug) return '';
+    const price = getKnownSellPrice(watch.city, watch.drugId);
+    return `Price watch: ${drug.name} sells for ${formatMoney(price ?? 0)} in ${watch.city} — your ${formatMoney(watch.target)} target is met.`;
+}
+
+function appendTickerPriceWatchAlerts(tickerText) {
+    const watches = getMetPriceWatches();
+    if (!watches.length) return;
+    const block = document.createElement('div');
+    block.dataset.watchBlock = 'true';
+    block.className = 'mt-1.5 pt-1.5 border-t border-slate-700/60 space-y-0.5';
+    const label = document.createElement('div');
+    label.className = 'text-[9px] font-extrabold uppercase tracking-wide text-emerald-300/90';
+    label.textContent = `Price watch — Day ${state.day}`;
+    block.appendChild(label);
+    watches.forEach(watch => {
+        const line = document.createElement('div');
+        line.dataset.watchAlert = `${watch.drugId}:${watch.city}`;
+        line.className = 'text-[10.5px] text-emerald-200 leading-snug';
+        line.textContent = `• ${getPriceWatchAlertText(watch)}`;
+        block.appendChild(line);
+    });
+    tickerText.appendChild(block);
+}
+
+function setPriceWatch(drugId) {
+    const drug = DRUG_DATA.find(item => item.id === drugId);
+    if (!drug) return;
+    const cityEl = document.getElementById(`watch-city-${drugId}`);
+    const targetEl = document.getElementById(`watch-target-${drugId}`);
+    const city = cityEl ? cityEl.value : state.location;
+    if (!LOCATION_NAMES.includes(city) || !isDrugAvailableInLocation(drugId, city)) return;
+    const target = Math.floor(Number(targetEl ? targetEl.value : NaN));
+    if (!Number.isFinite(target) || target < 1) {
+        showGameMessage('Enter a target sell price first.', 'danger');
+        return;
+    }
+    state.priceWatch = state.priceWatch || [];
+    const existing = getPriceWatchEntry(drugId, city);
+    if (existing) {
+        existing.target = target;
+        existing.metDay = null;
+    } else {
+        state.priceWatch.push({ drugId, city, target, metDay: null });
+    }
+    if (targetEl) targetEl.value = '';
+    updateUI();
+    saveGame();
+}
+
+function removePriceWatch(drugId, city) {
+    state.priceWatch = state.priceWatch || [];
+    const before = state.priceWatch.length;
+    state.priceWatch = state.priceWatch.filter(watch => !(watch.drugId === drugId && watch.city === city));
+    if (state.priceWatch.length === before) return;
+    updateUI();
+    saveGame();
+}
+
 function renderPriceComparison() {
     renderPriceRumors();
     const list = document.getElementById('price-comparison-list');
@@ -3161,6 +3319,7 @@ function renderPriceComparison() {
             <div class="grid grid-cols-2 gap-1.5">
                 ${districtRowsHtml}
             </div>
+            ${getPriceWatchBoxHtml(d)}
         `;
         list.appendChild(card);
     });

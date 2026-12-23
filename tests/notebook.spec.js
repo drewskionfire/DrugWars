@@ -240,3 +240,157 @@ test('price notebook updates the current city after a clinic day', async ({ page
   await openCompare(page);
   await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('DAY 2');
 });
+
+test('price watch: set a target, update it, save and reload, remove it, and older saves load with no watches', async ({ page }) => {
+  await openCompare(page);
+  const weedCard = drugCard(page, WEED);
+  const citySelect = page.locator('#watch-city-weed');
+  const targetInput = page.locator('#watch-target-weed');
+  const watchBtn = weedCard.getByRole('button', { name: 'WATCH', exact: true });
+
+  await expect(citySelect).toHaveValue('MIAMI');
+  expect(await citySelect.locator('option').allTextContents()).toEqual(await page.evaluate(() => LOCATION_NAMES.filter(loc => isDrugAvailableInLocation('weed', loc))));
+
+  // A watch needs a target price.
+  await watchBtn.click();
+  await expect(page.locator('#game-message-text')).toHaveText('Enter a target sell price first.');
+  expect(await page.evaluate(() => state.priceWatch.length)).toBe(0);
+
+  // Set a watch in an unvisited city. The chip shows that there is no price yet.
+  await citySelect.selectOption('FT. LAUDERDALE');
+  await targetInput.fill('600');
+  await watchBtn.click();
+  const ftlChip = weedCard.locator('[data-watch-chip="FT. LAUDERDALE"]');
+  await expect(ftlChip).toContainText('FT. LAUDERDALE');
+  await expect(ftlChip).toContainText('≥ $600');
+  await expect(ftlChip).toContainText('visit to check');
+  await expect(ftlChip).toHaveAttribute('data-watch-met', 'false');
+  await expect(targetInput).toHaveValue('');
+  expect(await page.evaluate(() => JSON.parse(JSON.stringify(state.priceWatch)))).toEqual([
+    { drugId: 'weed', city: 'FT. LAUDERDALE', target: 600, metDay: null }
+  ]);
+
+  // Setting the same drug and city again replaces the target.
+  await citySelect.selectOption('FT. LAUDERDALE');
+  await targetInput.fill('700');
+  await watchBtn.click();
+  await expect(ftlChip).toContainText('≥ $700');
+  expect(await page.evaluate(() => state.priceWatch.length)).toBe(1);
+
+  // A watch in the current city is met when the live sell price reaches it.
+  await citySelect.selectOption('MIAMI');
+  await targetInput.fill('1');
+  await watchBtn.click();
+  const miamiChip = weedCard.locator('[data-watch-chip="MIAMI"]');
+  await expect(miamiChip).toHaveAttribute('data-watch-met', 'true');
+  await expect(miamiChip).toContainText('MET');
+  await expect(page.locator('#ticker-text')).toContainText('Price watch — Day 1');
+  await expect(page.locator('#ticker-text [data-watch-alert="weed:MIAMI"]')).toContainText('Price watch: WEED sells for');
+  await expect(page.locator('#ticker-text [data-watch-alert="weed:MIAMI"]')).toContainText('in MIAMI — your $1 target is met.');
+  expect(await page.evaluate(() => state.priceWatch)).toEqual([
+    { drugId: 'weed', city: 'FT. LAUDERDALE', target: 700, metDay: null },
+    { drugId: 'weed', city: 'MIAMI', target: 1, metDay: 1 }
+  ]);
+  await closeCompare(page);
+
+  // Watches save with the run and load again.
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved.priceWatch).toEqual([
+    { drugId: 'weed', city: 'FT. LAUDERDALE', target: 700, metDay: null },
+    { drugId: 'weed', city: 'MIAMI', target: 1, metDay: 1 }
+  ]);
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => state.priceWatch.length)).toBe(2);
+  await expect(page.locator('#ticker-text [data-watch-alert="weed:MIAMI"]')).toHaveCount(1);
+  await openCompare(page);
+  await expect(weedCard.locator('[data-watch-chip="FT. LAUDERDALE"]')).toContainText('≥ $700');
+  await expect(weedCard.locator('[data-watch-chip="MIAMI"]')).toHaveAttribute('data-watch-met', 'true');
+
+  // The remove button clears one watch.
+  await weedCard.locator('[data-watch-chip="MIAMI"] button').click();
+  await expect(weedCard.locator('[data-watch-chip="MIAMI"]')).toHaveCount(0);
+  await expect(weedCard.locator('[data-watch-chip="FT. LAUDERDALE"]')).toHaveCount(1);
+  expect(await page.evaluate(() => JSON.parse(JSON.stringify(state.priceWatch)))).toEqual([
+    { drugId: 'weed', city: 'FT. LAUDERDALE', target: 700, metDay: null }
+  ]);
+  await closeCompare(page);
+
+  // An older version 3 save without price watches loads with none.
+  await page.evaluate(key => {
+    const raw = JSON.parse(localStorage.getItem(key));
+    delete raw.priceWatch;
+    localStorage.setItem(key, JSON.stringify(raw));
+  }, SAVE_KEY);
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => state.priceWatch)).toEqual([]);
+  await openCompare(page);
+  await expect(weedCard.locator('[data-watch-chip]')).toHaveCount(0);
+  await closeCompare(page);
+
+  // A broken price watch is rejected and a fresh run starts.
+  await page.evaluate(key => {
+    const raw = JSON.parse(localStorage.getItem(key));
+    raw.priceWatch = [{ drugId: 'weed', city: 'MIAMI', target: -5 }];
+    localStorage.setItem(key, JSON.stringify(raw));
+  }, SAVE_KEY);
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => state.priceWatch)).toEqual([]);
+});
+
+test('price watch: the notebook and ticker mark a watch MET only when you are in that city', async ({ page }) => {
+  await openCompare(page);
+  const weedCard = drugCard(page, WEED);
+  const watchBtn = weedCard.getByRole('button', { name: 'WATCH', exact: true });
+
+  // Watch weed in FT. LAUDERDALE with a target that is far too high.
+  await page.locator('#watch-city-weed').selectOption('FT. LAUDERDALE');
+  await page.locator('#watch-target-weed').fill('999999');
+  await watchBtn.click();
+  await closeCompare(page);
+
+  await travelTo(page, 'FT. LAUDERDALE', 0.2);
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  const day2 = await page.evaluate(() => ({
+    sell: getKnownSellPrice('FT. LAUDERDALE', 'weed'),
+    watch: JSON.parse(JSON.stringify(state.priceWatch[0])),
+  }));
+  expect(day2.sell).toBeGreaterThan(0);
+  expect(day2.watch.metDay).toBeNull();
+  await expect(page.locator('#ticker-text [data-watch-block]')).toHaveCount(0);
+
+  await openCompare(page);
+  const chip = weedCard.locator('[data-watch-chip="FT. LAUDERDALE"]');
+  await expect(chip).toHaveAttribute('data-watch-met', 'false');
+  await expect(chip).toContainText(`now ${money(day2.sell)}`);
+  await expect(chip).not.toContainText('MET');
+
+  // Lower the target to the price seen today. The watch is met and the ticker notes it.
+  const target = Math.floor(day2.sell);
+  await page.locator('#watch-city-weed').selectOption('FT. LAUDERDALE');
+  await page.locator('#watch-target-weed').fill(String(target));
+  await watchBtn.click();
+  await expect(chip).toHaveAttribute('data-watch-met', 'true');
+  await expect(chip).toContainText('MET');
+  await expect(chip).toContainText(`sells for ${money(day2.sell)}`);
+  await expect(page.locator('#ticker-text [data-watch-block]')).toContainText('Price watch — Day 2');
+  await expect(page.locator('#ticker-text [data-watch-alert="weed:FT. LAUDERDALE"]')).toContainText(
+    `Price watch: WEED sells for ${money(day2.sell)} in FT. LAUDERDALE — your ${money(target)} target is met.`
+  );
+  expect(await page.evaluate(() => state.priceWatch[0].metDay)).toBe(2);
+  await closeCompare(page);
+
+  // In another city the watch is not met. The notebook keeps the day 2 price as last seen.
+  await travelTo(page, 'MIAMI', 0.8);
+  await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
+  await expect(page.locator('#ticker-text [data-watch-block]')).toHaveCount(0);
+  await openCompare(page);
+  await expect(chip).toHaveAttribute('data-watch-met', 'false');
+  await expect(chip).toContainText(`last seen ${money(day2.sell)}`);
+  await expect(chip).not.toContainText('MET');
+});
