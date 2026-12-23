@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.16.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.17.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -1255,6 +1255,26 @@
                     <p id="daily-share-line" class="text-[11px] font-semibold text-slate-100 leading-snug break-words select-all"></p>
                     <button id="daily-share-btn" type="button" onclick="copyDailyResult()" class="btn-3d btn-3d-slate w-full mt-2.5 py-2.5 rounded-xl text-[11px] font-extrabold text-slate-200 tracking-wider uppercase">COPY RESULT</button>
                     <p id="daily-share-status" class="hidden text-[10px] mt-1.5 text-emerald-400" role="status"></p>
+                </div>
+
+                <div id="daily-history-wrap" class="hidden w-full card-3d rounded-2xl p-3 mb-4 text-left border-cyan-500/30">
+                    <div class="flex justify-between items-center gap-2 mb-2">
+                        <h3 class="text-[10px] text-accentCyan font-bold uppercase">Daily Challenge History</h3>
+                        <span id="daily-history-count" class="text-[10px] text-slate-500">0 RESULTS</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-2.5">
+                        <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-2.5 py-2">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase">Best Daily</p>
+                            <p id="daily-history-best" class="text-sm font-black text-amber-300">$0</p>
+                            <p id="daily-history-best-date" class="text-[9px] text-slate-500"></p>
+                        </div>
+                        <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-2.5 py-2">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase">Play Streak</p>
+                            <p id="daily-history-streak" class="text-sm font-black text-emerald-300">0 days</p>
+                            <p class="text-[9px] text-slate-500">Consecutive days (UTC)</p>
+                        </div>
+                    </div>
+                    <div id="daily-history-list" class="space-y-1.5 max-h-44 overflow-y-auto custom-scroll pr-0.5"></div>
                 </div>
 
                 <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">

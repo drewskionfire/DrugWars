@@ -339,3 +339,129 @@ test('a new UTC date unlocks a new daily run while yesterday keeps its result', 
   expectClean(second.diagnostics);
   await context.close();
 });
+
+test('daily history lists saved results, play streak, and best daily score', async ({ browser }) => {
+  const player = await createPlayer(browser, { iso: '2026-12-22T12:00:00Z' });
+  const { page } = player;
+
+  await page.evaluate(() => {
+    const base = { day: 30, respect: 60, result: 'survived', location: 'MIAMI', playedAt: 1766400000000 };
+    recordDailyResult('2026-12-18', { ...base, score: 12000 });
+    recordDailyResult('2026-12-19', { ...base, score: 30000 });
+    recordDailyResult('2026-12-20', { ...base, score: 45000 });
+    recordDailyResult('2026-12-21', { day: 5, respect: 10, result: 'police', location: 'MIAMI', playedAt: 1766400000000, score: -500 });
+    initGame('daily');
+    state.day = 30;
+    state.cash = 40000;
+    state.bank = 0;
+    state.debt = 0;
+    state.respect = 200;
+    updateUI();
+    endGame(false);
+  });
+
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#daily-history-wrap')).toBeVisible();
+  await expect(page.locator('#daily-history-count')).toHaveText('5 RESULTS');
+  await expect(page.locator('#daily-history-best')).toHaveText('$45,000');
+  await expect(page.locator('#daily-history-best-date')).toHaveText('DEC 20, 2026');
+  await expect(page.locator('#daily-history-streak')).toHaveText('5 days');
+
+  const rows = page.locator('#daily-history-list > div');
+  await expect(rows).toHaveCount(5);
+  expect(await rows.evaluateAll(items => items.map(item => item.dataset.date))).toEqual([
+    '2026-12-22', '2026-12-21', '2026-12-20', '2026-12-19', '2026-12-18',
+  ]);
+  await expect(rows.nth(0)).toContainText('DEC 22, 2026');
+  await expect(rows.nth(0)).toContainText('$40,000');
+  await expect(rows.nth(0)).toContainText('Day 30');
+  await expect(rows.nth(0)).toContainText('Survived 30 days');
+  await expect(rows.nth(0)).toContainText('TODAY');
+  await expect(rows.nth(1)).toContainText('DEC 21, 2026');
+  await expect(rows.nth(1)).toContainText('-$500');
+  await expect(rows.nth(1)).toContainText('IN DEBT TO THE MOB • Day 5 • Killed by police');
+  await expect(rows.nth(1)).not.toContainText('TODAY');
+  await expect(rows.nth(2)).toContainText('DEC 20, 2026');
+  await expect(rows.nth(2)).toContainText('$45,000');
+
+  // The history also shows on later end screens from other modes.
+  await page.locator('#play-again-btn').click();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await page.evaluate(() => {
+    initGame();
+    state.day = 2;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    updateUI();
+    endGame(true);
+  });
+  await expect(page.locator('#daily-result-wrap')).toBeHidden();
+  await expect(page.locator('#daily-history-wrap')).toBeVisible();
+  await expect(page.locator('#daily-history-count')).toHaveText('5 RESULTS');
+  await expect(page.locator('#daily-history-streak')).toHaveText('5 days');
+  await expect(page.locator('#daily-history-list > div').first()).toContainText('DEC 22, 2026');
+
+  expectClean(player.diagnostics);
+  await player.context.close();
+});
+
+test('daily history stays hidden without saved results, and streak handles gaps and month ends', async ({ browser }) => {
+  const player = await createPlayer(browser, { iso: '2026-12-22T12:00:00Z' });
+  const { page } = player;
+
+  await expect(page.locator('#daily-history-wrap')).toBeHidden();
+  await page.evaluate(() => {
+    initGame();
+    state.day = 2;
+    state.cash = 100;
+    state.bank = 0;
+    state.debt = 0;
+    updateUI();
+    endGame(true);
+  });
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#daily-history-wrap')).toBeHidden();
+
+  const summary = await page.evaluate(() => {
+    const empty = getDailyHistorySummary();
+    const base = { day: 30, respect: 60, result: 'survived', location: 'MIAMI', playedAt: 1766400000000 };
+    recordDailyResult('2026-12-19', { ...base, score: 5000 });
+    recordDailyResult('2026-12-20', { ...base, score: 9000 });
+    recordDailyResult('2026-12-21', { ...base, score: 4000 });
+    const alive = getDailyHistorySummary();
+    recordDailyResult('2026-12-21', { ...base, score: 9000 });
+    const tied = getDailyHistorySummary();
+    return {
+      empty,
+      alive: {
+        entries: alive.entries.map(entry => entry.date),
+        bestScore: alive.bestScore,
+        bestDate: alive.bestDate,
+        streak: alive.streak,
+      },
+      tied: { bestScore: tied.bestScore, bestDate: tied.bestDate },
+      gapToday: getDailyPlayStreak(['2026-12-18', '2026-12-19', '2026-12-21', '2026-12-22'], '2026-12-22'),
+      missedYesterday: getDailyPlayStreak(['2026-12-20', '2026-12-22'], '2026-12-22'),
+      expired: getDailyPlayStreak(['2026-12-20'], '2026-12-22'),
+      monthBoundary: getDailyPlayStreak(['2026-11-30', '2026-12-01'], '2026-12-01'),
+    };
+  });
+  expect(summary).toEqual({
+    empty: { entries: [], bestScore: null, bestDate: null, streak: 0 },
+    alive: {
+      entries: ['2026-12-21', '2026-12-20', '2026-12-19'],
+      bestScore: 9000,
+      bestDate: '2026-12-20',
+      streak: 3,
+    },
+    tied: { bestScore: 9000, bestDate: '2026-12-21' },
+    gapToday: 2,
+    missedYesterday: 1,
+    expired: 0,
+    monthBoundary: 2,
+  });
+
+  expectClean(player.diagnostics);
+  await player.context.close();
+});
