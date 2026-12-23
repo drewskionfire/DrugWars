@@ -74,6 +74,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Bribes and clean escapes do not raise heat.');
   await expect(page.locator('#howto-heat-text')).toContainText('Police heat is tracked for each state, from 0 to 5.');
   await expect(page.locator('#howto-heat-text')).toContainText('The stats panel shows the heat for your state, and the travel list marks heated states.');
+  await expect(page.locator('#text-size-toggle')).toHaveText('LARGE TEXT: OFF');
+  await expect(page.locator('#howto-display-options')).toBeVisible();
+  await expect(page.locator('#howto-display-text')).toContainText('Tap LARGE TEXT at the top of this panel to make the small labels bigger.');
+  await expect(page.locator('#howto-display-text')).toContainText('tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list.');
+  await expect(page.locator('#howto-display-text')).toContainText('Both settings stay on this device.');
   await expect(modal).toContainText('SMALL TIME (25 respect)');
   await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
   await expect(modal).toContainText('KINGPIN (600 respect)');
@@ -200,6 +205,8 @@ test('Help button reopens How to Play during a run and keeps the run as it is', 
   await expect(page.locator('#howto-run-mode-section')).toBeHidden();
   await expect(page.locator('#howto-start-btn')).toHaveText('BACK TO GAME');
   await expect(page.locator('#howto-start-btn')).toBeFocused();
+  await expect(page.locator('#howto-display-options')).toBeVisible();
+  await expect(page.locator('#text-size-toggle')).toHaveText('LARGE TEXT: OFF');
   expect(await page.evaluate(() => document.getElementById('main-play-space').inert)).toBe(true);
 
   await page.locator('#howto-start-btn').click();

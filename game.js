@@ -119,6 +119,8 @@ const RUN_MODES = {
 const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
+const LARGE_TEXT_STORAGE_KEY = 'drugWarsLargeText';
+const GUIDE_FOLDED_STORAGE_KEY = 'drugWarsGuideFolded';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
 const RUN_HISTORY_LIMIT = 5;
@@ -229,6 +231,8 @@ let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
 let firstRunGuidePending = false;
+let largeTextEnabled = false;
+let guideFolded = false;
 let pendingJobMessage = null;
 // Transient amount fields for the bank and loan shark modals. They are not saved.
 let bankDepositAmount = 0;
@@ -1745,6 +1749,7 @@ function selectRunMode(modeId) {
 function openHowToPlay(forHelp = false) {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
+    applyLargeTextPreference();
     howToPlayForHelp = forHelp;
     if (!forHelp && !hasSeenHowToPlay()) firstRunGuidePending = true;
     if (!forHelp) renderRunModePicker();
@@ -2419,6 +2424,64 @@ function getFirstRunGuideGoals() {
     ];
 }
 
+function loadLargeTextPreference() {
+    try {
+        return localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function applyLargeTextPreference() {
+    document.documentElement.classList.toggle('large-text', largeTextEnabled);
+    const button = document.getElementById('text-size-toggle');
+    if (button) {
+        button.setAttribute('aria-pressed', String(largeTextEnabled));
+        button.textContent = largeTextEnabled ? 'LARGE TEXT: ON' : 'LARGE TEXT: OFF';
+        button.className = `btn-3d shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase ${largeTextEnabled ? 'btn-3d-amber text-slate-950' : 'btn-3d-slate text-slate-200'}`;
+    }
+    const note = document.getElementById('text-size-note');
+    if (note) note.textContent = largeTextEnabled ? 'Large text is on.' : 'Make small labels easier to read.';
+}
+
+function toggleLargeText() {
+    largeTextEnabled = !largeTextEnabled;
+    try {
+        localStorage.setItem(LARGE_TEXT_STORAGE_KEY, largeTextEnabled ? '1' : '0');
+    } catch {}
+    applyLargeTextPreference();
+}
+
+function loadGuideFoldedPreference() {
+    try {
+        return localStorage.getItem(GUIDE_FOLDED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function applyGuideFoldState() {
+    const body = document.getElementById('guide-body');
+    const button = document.getElementById('guide-toggle-btn');
+    const icon = document.getElementById('guide-toggle-icon');
+    if (body) body.classList.toggle('hidden', guideFolded);
+    if (button) {
+        button.setAttribute('aria-expanded', String(!guideFolded));
+        const label = guideFolded ? 'Show first run goals' : 'Fold first run goals';
+        button.setAttribute('aria-label', label);
+        button.title = label;
+    }
+    if (icon) icon.setAttribute('href', guideFolded ? '#i-arrow-down' : '#i-arrow-up');
+}
+
+function toggleFirstRunGuide() {
+    guideFolded = !guideFolded;
+    try {
+        localStorage.setItem(GUIDE_FOLDED_STORAGE_KEY, guideFolded ? '1' : '0');
+    } catch {}
+    applyGuideFoldState();
+}
+
 function renderFirstRunGuide() {
     const wrap = document.getElementById('first-run-guide');
     const list = document.getElementById('guide-goal-list');
@@ -2439,6 +2502,7 @@ function renderFirstRunGuide() {
     const visible = !guide.done && !isPlayerDead && withinGuideDays;
     wrap.classList.toggle('hidden', !visible);
     if (!visible) return;
+    applyGuideFoldState();
 
     const dayEl = document.getElementById('guide-day');
     if (dayEl) dayEl.textContent = `DAY ${state.day} OF ${FIRST_RUN_GUIDE_DAYS}`;
@@ -6281,6 +6345,9 @@ function registerServiceWorker() {
 }
 
 preloadAvatarEmotions();
+largeTextEnabled = loadLargeTextPreference();
+guideFolded = loadGuideFoldedPreference();
+applyLargeTextPreference();
 initGameSound();
 initSplashMusic();
 initIntroKeyAudio();

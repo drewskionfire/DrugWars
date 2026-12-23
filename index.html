@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.15.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.16.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -135,16 +135,23 @@
         <!-- First-Run Goals (new players, first few days) -->
         <section id="first-run-guide" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-amber-700/50" aria-labelledby="guide-title">
             <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
-                <span id="guide-title" class="text-accentYellow flex items-center gap-1">
-                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-map"></use></svg>
-                    FIRST RUN GOALS
+                <span id="guide-title" class="min-w-0 text-accentYellow flex items-center gap-1">
+                    <svg class="icon w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#i-map"></use></svg>
+                    <span class="truncate">FIRST RUN GOALS</span>
                 </span>
-                <span id="guide-day" class="text-slate-400">DAY 1 OF 3</span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                    <span id="guide-day" class="text-slate-400">DAY 1 OF 3</span>
+                    <button id="guide-toggle-btn" type="button" onclick="toggleFirstRunGuide()" aria-expanded="true" aria-controls="guide-body" aria-label="Fold first run goals" title="Fold first run goals" class="btn-3d btn-3d-slate w-7 h-7 flex items-center justify-center rounded-lg text-slate-200 hover:text-white">
+                        <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use id="guide-toggle-icon" href="#i-arrow-up"></use></svg>
+                    </button>
+                </span>
             </div>
-            <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
-                <div id="guide-progress-bar" class="bg-gradient-to-r from-amber-500 to-accentYellow h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="guide-body">
+                <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                    <div id="guide-progress-bar" class="bg-gradient-to-r from-amber-500 to-accentYellow h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <ul id="guide-goal-list" class="mt-1.5 space-y-1"></ul>
             </div>
-            <ul id="guide-goal-list" class="mt-1.5 space-y-1"></ul>
         </section>
 
         <!-- Street Job (one active mid-run job after the first-run guide) -->
@@ -224,7 +231,7 @@
             </div>
 
             <!-- Capacity & Health Row -->
-            <div class="grid grid-cols-3 gap-2 text-[11px] card-3d p-2 rounded-xl">
+            <div id="vitals-row" class="grid grid-cols-3 gap-2 text-[11px] card-3d p-2 rounded-xl">
                 <div class="flex items-center gap-1">
                     <svg class="icon w-3.5 h-3.5 text-amber-500" aria-hidden="true"><use href="#i-briefcase"></use></svg>
                     <span class="text-slate-400 font-medium">Coat:</span>
@@ -1299,10 +1306,23 @@
                     </div>
                 </div>
 
+                <div id="howto-display-options" class="shrink-0 flex items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl px-2.5 py-2">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Text Size</p>
+                        <p id="text-size-note" class="text-[9px] text-slate-400 leading-snug">Make small labels easier to read.</p>
+                    </div>
+                    <button id="text-size-toggle" type="button" onclick="toggleLargeText()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">LARGE TEXT: OFF</button>
+                </div>
+
                 <div id="howto-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-accentYellow">30-Day Goal</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Survive 30 days. Your score is cash + bank - debt. Buy low, travel to sell high. Each trip or checkup uses 1 day.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Text Size &amp; First-Run Goals</h3>
+                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT at the top of this panel to make the small labels bigger. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. Both settings stay on this device.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

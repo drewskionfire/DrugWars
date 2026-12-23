@@ -367,3 +367,43 @@
 }
 
 @tailwind utilities;
+
+/* Larger-text option: raises the small label sizes without changing the layout. */
+html.large-text .text-\[9px\] {
+    font-size: 11px;
+}
+
+html.large-text .text-\[10px\] {
+    font-size: 12px;
+}
+
+html.large-text .text-\[11px\] {
+    font-size: 13px;
+}
+
+html.large-text .text-xs {
+    font-size: 0.8125rem;
+}
+
+html.large-text .text-sm {
+    font-size: 0.9375rem;
+}
+
+/* Small-phone polish: keep the bottom nav labels and the vitals row inside the screen. */
+html.large-text #bottom-nav span {
+    letter-spacing: 0;
+    line-height: 1.1;
+    white-space: normal;
+    text-align: center;
+}
+
+html.large-text #vitals-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+}
+
+html.large-text #vitals-row > * {
+    flex: 1 1 auto;
+}
