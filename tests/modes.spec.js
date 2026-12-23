@@ -366,9 +366,9 @@ test('free play: borrowing from Moe and banking it does not grow money', async (
   await expect(page.locator('#bank-modal')).toBeHidden();
 
   // With empty pockets and no drugs, a day passes but money and debt do not change.
-  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3000 });
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3100 });
   await travelTo(page, 'MIAMI');
-  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3000 });
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3100 });
 
   // Retiring locks in the same score: bank still counts and debt still counts.
   await page.locator('#trap-house-btn').click();
@@ -377,8 +377,8 @@ test('free play: borrowing from Moe and banking it does not grow money', async (
   await page.locator('#retire-confirm-btn').click();
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#end-bank')).toHaveText('$52,000');
-  await expect(page.locator('#end-debt')).toHaveText('$3,000');
-  await expect(page.locator('#end-total')).toHaveText('$49,000');
+  await expect(page.locator('#end-debt')).toHaveText('$3,100');
+  await expect(page.locator('#end-total')).toHaveText('$48,900');
 });
 
 test('saves: an older v3 save without a mode loads as CLASSIC, and an unknown mode starts a new run', async ({ page }) => {
