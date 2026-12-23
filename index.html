@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.10.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.11.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -335,6 +335,8 @@
             </div>
 
             <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Your notebook remembers the last price you saw in each visited city and the day. Travel to refresh prices. Coat deals show the best known sell city for your goods.</p>
+
+            <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
             <div id="coat-deals-wrap" class="card-3d rounded-xl p-2.5 mb-2.5 space-y-1.5">
                 <div class="flex justify-between items-center gap-2">
@@ -1207,6 +1209,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Market Prices</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Every city has a starting price for each drug. City starting prices are close together, so the daily swing can change the best buy and sell cities. Daily prices move above or below that start. The swing is ±10% at rank 1 and grows with each respect rank, up to ±20% at KINGPIN. News events push a drug far above or far below its start. The trade sheet shows the city's start price. Daily runs always use a ±10% price swing, no matter your respect rank.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Market Rumors</h3>
+                        <p id="howto-rumors-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The news ticker carries one or two rumors each day, like "Word is WEED is cheap in ATLANTA." Most rumors are true, but some are wrong. A cheap rumor is true when that city has the lowest price for the drug that day. A pays well rumor is true when that city has the highest price that day. Check the PRICE RADAR and your notebook before you spend a day on a trip. Rumors never name faction drugs.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

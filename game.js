@@ -276,6 +276,7 @@ const state = {
     jobIndex: 0,
     favors: {},
     currentEvent: null,
+    rumors: [],
     activeTradeDrug: null,
     tradeMode: 'BUY',
     tradeQty: 0,
@@ -841,6 +842,16 @@ const EVENTS = [
     { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
 ];
 
+// Market rumors: one or two each day on the news ticker. Most are true, but
+// some are wrong. A cheap rumor is true when the named city has the lowest
+// daily price for that drug among the cities that sell it. A pays well rumor
+// is true when the named city has the highest daily price. Faction drugs are
+// left out because their price is the same in every city of their state.
+const RUMOR_MAX_PER_DAY = 2;
+const RUMOR_SECOND_CHANCE = 0.5;
+const RUMOR_TRUE_RATE = 0.7;
+const RUMOR_KINDS = ['cheap', 'high'];
+
 const WEAPONS = [
     { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38' },
     { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
@@ -956,7 +967,8 @@ function getSaveSnapshot() {
             amount: state.job.type === 'pay' ? state.job.amount : null
         } : null,
         jobIndex: state.jobIndex,
-        eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null
+        eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null,
+        rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind }))
     };
 }
 
@@ -1800,6 +1812,19 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
         currentEvent = EVENTS[data.eventIndex];
     }
+    // Older version 3 saves have no rumors. They load with no rumors until the
+    // next new day.
+    const rumors = [];
+    if (data.version >= 3 && data.rumors !== undefined && data.rumors !== null) {
+        if (!Array.isArray(data.rumors) || data.rumors.length > RUMOR_MAX_PER_DAY) return null;
+        for (const rumor of data.rumors) {
+            if (!rumor || typeof rumor !== 'object' || Array.isArray(rumor)) return null;
+            if (!DRUG_DATA.some(drug => drug.id === rumor.drugId)) return null;
+            if (!RUMOR_KINDS.includes(rumor.kind)) return null;
+            if (!LOCATION_NAMES.includes(rumor.city) || !isDrugAvailableInLocation(rumor.drugId, rumor.city)) return null;
+            rumors.push({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind });
+        }
+    }
     // Older saves have no first-run goals. They load without the guide.
     let guide = null;
     if (data.version >= 3 && data.guide !== undefined && data.guide !== null) {
@@ -1909,7 +1934,8 @@ function parseSavedGame(raw) {
         job,
         jobIndex,
         favors,
-        currentEvent
+        currentEvent,
+        rumors
     };
 }
 
@@ -1956,6 +1982,7 @@ function resumeSavedGame() {
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
     state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
+    state.rumors = saved.rumors;
     state.prices = {};
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -2023,6 +2050,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.job = null;
     state.jobIndex = 0;
     state.currentEvent = null;
+    state.rumors = [];
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
@@ -2096,7 +2124,62 @@ function generatePrices() {
         state.currentEvent = chosenEvent;
     }
 
+    state.rumors = generateDailyRumors();
     updateTicker();
+}
+
+// Cities that sell a drug, split into the day's lowest (or highest) price
+// cities and the rest. A cheap rumor points at a leader only when it is true.
+function getRumorTargetCities(drugId, kind) {
+    const cities = LOCATION_NAMES.filter(loc => isDrugAvailableInLocation(drugId, loc));
+    const entries = cities
+        .map(loc => ({ loc, price: state.locationPrices[loc]?.[drugId] ?? 0 }))
+        .filter(entry => entry.price > 0);
+    if (!entries.length) return { leaders: [], others: [] };
+    const prices = entries.map(entry => entry.price);
+    const extreme = kind === 'cheap' ? Math.min(...prices) : Math.max(...prices);
+    return {
+        leaders: entries.filter(entry => entry.price === extreme).map(entry => entry.loc),
+        others: entries.filter(entry => entry.price !== extreme).map(entry => entry.loc)
+    };
+}
+
+function isRumorTrue(rumor) {
+    if (!rumor || !RUMOR_KINDS.includes(rumor.kind)) return false;
+    const { leaders } = getRumorTargetCities(rumor.drugId, rumor.kind);
+    return leaders.includes(rumor.city);
+}
+
+function getRumorText(rumor) {
+    const drug = DRUG_DATA.find(item => item.id === rumor.drugId);
+    if (!drug) return '';
+    const claim = rumor.kind === 'cheap' ? 'is cheap in' : 'pays well in';
+    return `Word is ${drug.name} ${claim} ${rumor.city}.`;
+}
+
+// Each rumor rolls its kind, whether it tells the truth, and its city. A true
+// rumor names a city with the lowest or highest price that day. A false rumor
+// names a city that does not hold that spot. The rolls use gameRandom, so
+// Daily runs get the same rumors for every player on the same date.
+function generateDailyRumors() {
+    const count = gameRandom() < RUMOR_SECOND_CHANCE ? 2 : 1;
+    const rumors = [];
+    for (let i = 0; i < count; i += 1) {
+        const kind = gameRandom() < 0.5 ? 'cheap' : 'high';
+        const wantTrue = gameRandom() < RUMOR_TRUE_RATE;
+        const candidates = DRUG_DATA.filter(drug => {
+            if (rumors.some(rumor => rumor.drugId === drug.id)) return false;
+            const target = getRumorTargetCities(drug.id, kind);
+            return (wantTrue ? target.leaders : target.others).length > 0;
+        });
+        if (!candidates.length) continue;
+        const drug = candidates[Math.floor(gameRandom() * candidates.length)];
+        const target = getRumorTargetCities(drug.id, kind);
+        const cities = wantTrue ? target.leaders : target.others;
+        const city = cities[Math.floor(gameRandom() * cities.length)];
+        rumors.push({ drugId: drug.id, city, kind });
+    }
+    return rumors;
 }
 
 function getVisitedCitiesCount() {
@@ -2584,6 +2667,26 @@ function renderCoatDeals() {
     });
 }
 
+function appendTickerRumors(tickerText) {
+    const rumors = Array.isArray(state.rumors) ? state.rumors : [];
+    if (!rumors.length) return;
+    const block = document.createElement('div');
+    block.dataset.rumorBlock = 'true';
+    block.className = 'mt-1.5 pt-1.5 border-t border-slate-700/60 space-y-0.5';
+    const label = document.createElement('div');
+    label.className = 'text-[9px] font-extrabold uppercase tracking-wide text-amber-300/90';
+    label.textContent = `Rumor mill — Day ${state.day}`;
+    block.appendChild(label);
+    rumors.forEach(rumor => {
+        const line = document.createElement('div');
+        line.dataset.rumor = `${rumor.drugId}:${rumor.city}:${rumor.kind}`;
+        line.className = 'text-[10.5px] text-slate-300 leading-snug';
+        line.textContent = `• ${getRumorText(rumor)}`;
+        block.appendChild(line);
+    });
+    tickerText.appendChild(block);
+}
+
 function showRankUpTicker(rank) {
     const ticker = document.getElementById('event-ticker');
     const tickerText = document.getElementById('ticker-text');
@@ -2593,6 +2696,7 @@ function showRankUpTicker(rank) {
     headline.className = 'text-accentYellow font-extrabold uppercase';
     headline.textContent = `RANK UP — ${rank.name}!`;
     tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(rank.perk));
+    appendTickerRumors(tickerText);
 }
 
 function updateTicker(message = null) {
@@ -2610,6 +2714,7 @@ function updateTicker(message = null) {
         ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
         tickerText.textContent = message || `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
     }
+    appendTickerRumors(tickerText);
 }
 
 function getBaseAvatarEmotion() {
@@ -2861,7 +2966,35 @@ function renderMarketList() {
     });
 }
 
+function renderPriceRumors() {
+    const wrap = document.getElementById('price-compare-rumors');
+    if (!wrap) return;
+    wrap.replaceChildren();
+    const rumors = Array.isArray(state.rumors) ? state.rumors : [];
+    if (!rumors.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    const title = document.createElement('div');
+    title.className = 'text-[9px] font-extrabold uppercase tracking-wide text-amber-300';
+    title.textContent = `Today's rumors — may be wrong (Day ${state.day})`;
+    wrap.appendChild(title);
+    rumors.forEach(rumor => {
+        const line = document.createElement('div');
+        line.dataset.rumor = `${rumor.drugId}:${rumor.city}:${rumor.kind}`;
+        line.className = 'text-[10px] text-slate-300 leading-snug';
+        line.textContent = `• ${getRumorText(rumor)}`;
+        wrap.appendChild(line);
+    });
+    const hint = document.createElement('div');
+    hint.className = 'text-[9px] text-slate-400 leading-snug';
+    hint.textContent = 'Check your notebook prices below before you travel.';
+    wrap.appendChild(hint);
+}
+
 function renderPriceComparison() {
+    renderPriceRumors();
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
