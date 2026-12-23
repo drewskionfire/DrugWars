@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.9.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.10.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -941,6 +941,12 @@
                     <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
                 </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Save Backup</p>
+                    <p class="text-[10px] text-slate-300 leading-snug">Copy a backup code to keep your run, career stats, and run history. Paste a code to restore them on any device.</p>
+                    <button id="open-backup-btn" type="button" onclick="openBackupModal()" class="btn-3d btn-3d-cyan-soft w-full mt-2.5 py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">BACKUP &amp; RESTORE</button>
+                </div>
             </div>
         </div>
 
@@ -992,6 +998,41 @@
                 <div class="card-3d rounded-xl p-3">
                     <h4 class="text-[10px] text-slate-400 font-bold uppercase mb-2">Badges</h4>
                     <div id="career-badge-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Save Backup & Restore Modal -->
+        <div id="backup-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col p-4" role="dialog" aria-modal="true" aria-labelledby="backup-title">
+            <div class="flex justify-between items-center pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-accentCyan flex items-center justify-center shadow-inner">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                    </div>
+                    <div>
+                        <h3 id="backup-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">SAVE BACKUP</h3>
+                        <p class="text-[10px] text-slate-400">Copy and paste a backup code</p>
+                    </div>
+                </div>
+                <button onclick="closeBackupModal()" aria-label="Close Backup" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
+                <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Export Save</h4>
+                    <p id="backup-summary" class="text-[10px] text-slate-300 leading-snug">Includes your active run, career stats, and run history.</p>
+                    <textarea id="backup-code-output" readonly rows="4" aria-label="Backup code" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-all"></textarea>
+                    <button id="copy-backup-btn" type="button" onclick="copyBackupCode()" class="btn-3d btn-3d-amber w-full py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">COPY CODE</button>
+                </div>
+
+                <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Import Save</h4>
+                    <p class="text-[10px] text-slate-300 leading-snug">Paste a backup code to restore it. This replaces the run, career stats, and run history in this browser.</p>
+                    <textarea id="backup-code-input" rows="4" aria-label="Paste backup code" placeholder="Paste your backup code here" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-text"></textarea>
+                    <button id="import-backup-btn" type="button" onclick="importBackupCode()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">IMPORT SAVE</button>
+                    <p id="backup-status" class="hidden text-[10px] leading-snug" role="status" aria-live="polite"></p>
                 </div>
             </div>
         </div>
@@ -1249,6 +1290,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 3 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Save Backup &amp; Restore</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Saves live in this browser only. If you clear browser data or change phones, the run, career stats, and run history are lost. Open Trap House and tap BACKUP &amp; RESTORE to copy a backup code. Paste the code on another device to restore them. Import replaces the run, career stats, and run history in that browser. Backup codes do not include Daily Challenge results.</p>
                     </section>
                 </div>
 
