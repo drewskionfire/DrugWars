@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.12.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.13.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -1181,6 +1181,46 @@
                     </div>
                 </div>
 
+                <div id="run-recap-wrap" class="w-full card-3d rounded-2xl p-3 mb-4 text-left border-amber-500/30">
+                    <div class="flex justify-between items-center gap-2 mb-2">
+                        <h3 class="text-[10px] text-amber-300 font-bold uppercase">Run Recap</h3>
+                        <span id="run-recap-mode" class="text-[10px] text-slate-400">CLASSIC</span>
+                    </div>
+                    <p id="run-recap-line" class="text-[11px] font-semibold text-slate-100 leading-snug break-words select-all"></p>
+                    <div class="mt-2.5 space-y-1">
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Outcome</span>
+                            <span id="run-recap-outcome" class="text-[10px] font-bold text-slate-100 text-right">—</span>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Days played</span>
+                            <span id="run-recap-days" class="text-[10px] font-bold text-slate-100 text-right">—</span>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Sale profit</span>
+                            <span id="run-recap-profit" class="text-[10px] font-bold text-emerald-300 text-right">$0</span>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Best sale</span>
+                            <span id="run-recap-best-sale" class="text-[10px] font-bold text-emerald-300 text-right">$0</span>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Fines paid</span>
+                            <span id="run-recap-fines" class="text-[10px] font-bold text-rose-300 text-right">$0</span>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
+                            <span class="text-[10px] text-slate-400">Cities visited</span>
+                            <span id="run-recap-cities" class="text-[10px] font-bold text-slate-100 text-right">1 / 15</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-[10px] text-slate-400">Fights won</span>
+                            <span id="run-recap-fights" class="text-[10px] font-bold text-slate-100 text-right">0 (0 police • 0 faction)</span>
+                        </div>
+                    </div>
+                    <button id="run-recap-copy-btn" type="button" onclick="copyRunRecap()" class="btn-3d btn-3d-slate w-full mt-2.5 py-2.5 rounded-xl text-[11px] font-extrabold text-slate-200 tracking-wider uppercase">COPY RECAP</button>
+                    <p id="run-recap-copy-status" class="hidden text-[10px] mt-1.5 text-emerald-400" role="status"></p>
+                </div>
+
                 <div id="daily-result-wrap" class="hidden w-full card-3d rounded-2xl p-3 mb-4 text-left border-cyan-500/30">
                     <div class="flex justify-between items-center gap-2 mb-2">
                         <h3 class="text-[10px] text-accentCyan font-bold uppercase">Daily Challenge Result</h3>
@@ -1281,6 +1321,11 @@
                         <div id="howto-mode-list" class="grid grid-cols-3 gap-1.5 mt-1.5"></div>
                         <p id="howto-mode-desc" class="text-[11px] text-slate-300 mt-1.5 leading-snug">The standard 30-day run. Start with $2,000 cash and $5,500 debt.</p>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">Daily gives everyone the same setup each day and one scored run. Free Play unlocks after you finish day 30. Free Play has no day limit. Your debt does not grow. Tap RETIRE in the Trap House to end the run.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Run Recap</h3>
+                        <p id="howto-recap-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Every run in every mode ends with a Run Recap card. It shows the outcome, days played, sale profit, best sale, fines paid, cities visited, and fights won. Tap COPY RECAP to copy a one-line result to share.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

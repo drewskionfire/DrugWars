@@ -290,7 +290,8 @@ const state = {
     scentSpray: 0,
     pendingTravelDestination: null,
     transitScentApplied: false,
-    seizedInventory: null
+    seizedInventory: null,
+    runStats: null
 };
 
 // Each drug high lasts a number of days (one day per travel) and has one bonus
@@ -981,7 +982,15 @@ function getSaveSnapshot() {
         } : null,
         jobIndex: state.jobIndex,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null,
-        rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind }))
+        rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
+        runStats: state.runStats ? {
+            bestSale: state.runStats.bestSale,
+            salesProfit: state.runStats.salesProfit,
+            finesPaid: state.runStats.finesPaid,
+            cities: [...state.runStats.cities],
+            policeWins: state.runStats.policeWins,
+            factionWins: state.runStats.factionWins
+        } : null
     };
 }
 
@@ -1217,8 +1226,13 @@ function checkCareerBadges(context = {}) {
     if (changed) saveCareerData(data);
 }
 
+function createRunStats(city = START_LOCATION) {
+    return { bestSale: 0, salesProfit: 0, finesPaid: 0, cities: [city], policeWins: 0, factionWins: 0 };
+}
+
 function recordCareerCity(loc) {
     if (!LOCATION_NAMES.includes(loc)) return;
+    if (state.runStats && !state.runStats.cities.includes(loc)) state.runStats.cities.push(loc);
     const data = loadCareerData();
     if (data.stats.citiesVisited.includes(loc)) return;
     data.stats.citiesVisited.push(loc);
@@ -1229,6 +1243,10 @@ function recordCareerCity(loc) {
 function recordCareerSale(profit) {
     if (!Number.isFinite(profit) || profit <= 0) return;
     const gained = Math.round(profit);
+    if (state.runStats) {
+        state.runStats.salesProfit += gained;
+        state.runStats.bestSale = Math.max(state.runStats.bestSale, gained);
+    }
     const data = loadCareerData();
     data.stats.totalProfit += gained;
     data.stats.bestSale = Math.max(data.stats.bestSale, gained);
@@ -1239,6 +1257,7 @@ function recordCareerSale(profit) {
 function recordCareerFine(fine) {
     if (!Number.isFinite(fine) || fine <= 0) return;
     const amount = Math.round(fine);
+    if (state.runStats) state.runStats.finesPaid += amount;
     const data = loadCareerData();
     data.stats.biggestFine = Math.max(data.stats.biggestFine, amount);
     saveCareerData(data);
@@ -1532,6 +1551,53 @@ async function copyDailyResult() {
         status.classList.remove('hidden');
         status.className = `text-[10px] mt-1.5 ${copied ? 'text-emerald-400' : 'text-rose-300'}`;
         status.textContent = copied ? 'Copied to clipboard.' : 'Could not copy. Select the result line to copy it.';
+    }
+}
+
+function buildRunRecapLine(totalScore, endedDay, runResult, rankText) {
+    const mode = getRunMode();
+    const dayPart = hasDayLimit() ? `Day ${Math.min(endedDay, state.maxDays)} of ${state.maxDays}` : `Day ${endedDay}`;
+    return `Drug Wars | ${mode.name} | ${formatMoney(totalScore)} | ${dayPart} | ${getRunResultLabel(runResult)} | ${rankText}`;
+}
+
+function renderRunRecap({ totalScore, endedDay, runResult, rankText }) {
+    const stats = state.runStats || createRunStats(state.location);
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    const modeLabel = state.mode === DAILY_MODE_ID && isValidDailyDateKey(state.dailyDate)
+        ? `${getRunMode().name} • ${formatDailyDate(state.dailyDate, true)}`
+        : getRunMode().name;
+    setText('run-recap-mode', modeLabel);
+    setText('run-recap-line', buildRunRecapLine(totalScore, endedDay, runResult, rankText));
+    setText('run-recap-outcome', getRunResultLabel(runResult));
+    setText('run-recap-days', hasDayLimit() ? `${Math.min(endedDay, state.maxDays)} of ${state.maxDays}` : `${endedDay} (no limit)`);
+    setText('run-recap-profit', formatMoney(stats.salesProfit));
+    setText('run-recap-best-sale', formatMoney(stats.bestSale));
+    setText('run-recap-fines', formatMoney(stats.finesPaid));
+    setText('run-recap-cities', `${stats.cities.length} / ${LOCATION_NAMES.length}`);
+    setText('run-recap-fights', `${stats.policeWins + stats.factionWins} (${stats.policeWins} police • ${stats.factionWins} faction)`);
+    const button = document.getElementById('run-recap-copy-btn');
+    if (button) button.textContent = 'COPY RECAP';
+    const status = document.getElementById('run-recap-copy-status');
+    if (status) {
+        status.classList.add('hidden');
+        status.textContent = '';
+    }
+}
+
+async function copyRunRecap() {
+    const line = document.getElementById('run-recap-line')?.textContent || '';
+    const button = document.getElementById('run-recap-copy-btn');
+    const status = document.getElementById('run-recap-copy-status');
+    if (!line) return;
+    const copied = await copyTextToClipboard(line);
+    if (button) button.textContent = copied ? 'COPIED!' : 'COPY RECAP';
+    if (status) {
+        status.classList.remove('hidden');
+        status.className = `text-[10px] mt-1.5 ${copied ? 'text-emerald-400' : 'text-rose-300'}`;
+        status.textContent = copied ? 'Copied to clipboard.' : 'Could not copy. Select the recap line to copy it.';
     }
 }
 
@@ -1913,6 +1979,31 @@ function parseSavedGame(raw) {
     for (const faction of FACTIONS) {
         if (favors[faction.state] === undefined) favors[faction.state] = false;
     }
+    // Older version 3 saves have no run stats. They rebuild them from the save.
+    let runStats = null;
+    if (data.version >= 3 && data.runStats !== undefined && data.runStats !== null) {
+        if (typeof data.runStats !== 'object' || Array.isArray(data.runStats)) return null;
+        const stats = data.runStats;
+        for (const field of ['bestSale', 'salesProfit', 'finesPaid']) {
+            if (typeof stats[field] !== 'number' || !Number.isFinite(stats[field]) || stats[field] < 0) return null;
+        }
+        if (!Number.isInteger(stats.policeWins) || stats.policeWins < 0) return null;
+        if (!Number.isInteger(stats.factionWins) || stats.factionWins < 0) return null;
+        if (!Array.isArray(stats.cities) || stats.cities.length < 1) return null;
+        const cities = [];
+        for (const city of stats.cities) {
+            if (!LOCATION_NAMES.includes(city)) return null;
+            if (!cities.includes(city)) cities.push(city);
+        }
+        runStats = {
+            bestSale: Math.floor(stats.bestSale),
+            salesProfit: Math.floor(stats.salesProfit),
+            finesPaid: Math.floor(stats.finesPaid),
+            cities,
+            policeWins: stats.policeWins,
+            factionWins: stats.factionWins
+        };
+    }
     return {
         mode: mode.id,
         dailyDate,
@@ -1943,7 +2034,8 @@ function parseSavedGame(raw) {
         jobIndex,
         favors,
         currentEvent,
-        rumors
+        rumors,
+        runStats
     };
 }
 
@@ -1991,6 +2083,7 @@ function resumeSavedGame() {
     state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
     state.rumors = saved.rumors;
+    state.runStats = saved.runStats || createRunStats(state.location);
     state.prices = {};
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -2059,6 +2152,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.jobIndex = 0;
     state.currentEvent = null;
     state.rumors = [];
+    state.runStats = createRunStats();
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
     state.tradeQty = 0;
@@ -3796,6 +3890,7 @@ function policeAction(choice, notice = '') {
             playGameSound('win');
             showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
+            if (state.runStats) state.runStats.policeWins += 1;
         } else {
             const damage = Math.floor(gameRandom() * 40) + 20;
             state.health = Math.max(0, state.health - damage);
@@ -4341,6 +4436,7 @@ function factionAction(choice) {
             playGameSound('win');
             showGameMessage(`You held off the ${factionName} and escaped! They will remember this.`, 'success');
             addRespect(FACTION_FIGHT_RESPECT);
+            if (state.runStats) state.runStats.factionWins += 1;
             unlockCareerBadge('faction_breaker');
         } else {
             const damage = (Math.floor(gameRandom() * 40) + 20) * FACTION_TOUGHNESS;
@@ -4787,6 +4883,7 @@ function endGame(died = false, deathCause = 'police') {
     const endedDay = hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day;
     // Free Play ends only by death or by choosing RETIRE in the Trap House.
     const retired = !died && state.mode === RUN_MODES.freeplay.id;
+    const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : (retired ? 'retired' : 'survived');
 
     if (died) {
         const deadAvatar = document.createElement('img');
@@ -4828,7 +4925,6 @@ function endGame(died = false, deathCause = 'police') {
     document.getElementById('end-respect').textContent = `${respectRank.name} • ${state.respect} respect`;
 
     if (!currentRunSummary) {
-        const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : (retired ? 'retired' : 'survived');
         if (state.mode === DAILY_MODE_ID) {
             const dateKey = isValidDailyDateKey(state.dailyDate) ? state.dailyDate : getDailyDateKey();
             recordDailyResult(dateKey, {
@@ -4844,6 +4940,7 @@ function endGame(died = false, deathCause = 'police') {
     }
     renderRunHistory(currentRunSummary);
     renderCareer();
+    renderRunRecap({ totalScore, endedDay, runResult, rankText });
 
     const dailyRecord = state.mode === DAILY_MODE_ID
         ? getDailyResult(isValidDailyDateKey(state.dailyDate) ? state.dailyDate : getDailyDateKey())
