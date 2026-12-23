@@ -266,13 +266,15 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   expect(s.cash).toBe(2000 - 1275);
   expect(s.respect).toBe(75);
 
-  // CONNECT: danger city escape rises from 45% to 55%, so roll 0.5 now escapes. Danger bribe is $2,125.
+  // CONNECT: danger city escape rises from 45% to 55%, so roll 0.5 now escapes.
+  // Danger bribe is $2,125, more than the $725 on hand, so the button is disabled and marked.
   await page.evaluate(() => { state.respect = 150; updateUI(); });
   await expect(page.locator('#stat-rank')).toHaveText('CONNECT');
   await expect(page.locator('#rank-perk')).toHaveText('+10% chance to run from police and factions.');
   await triggerRaid(page, 'MIAMI');
   await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (55% Success)');
-  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,125)');
+  await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,125) — NOT ENOUGH CASH');
+  await expect(page.locator('#police-bribe-btn')).toBeDisabled();
   await setRandom(page, 0.5);
   await clickPolice(page, 'TRY TO RUN');
   await expectGameMessage(page, 'You successfully evaded Officer Hardass on the backstreets!', 'success');

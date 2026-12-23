@@ -502,12 +502,22 @@
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-                <button id="bank-deposit-btn" onclick="bankTransaction('deposit')" class="btn-3d btn-3d-emerald text-slate-950 font-extrabold py-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-arrow-down-to-line"></use></svg> DEPOSIT ALL
-                </button>
-                <button id="bank-withdraw-btn" onclick="bankTransaction('withdraw')" class="btn-3d btn-3d-cyan text-slate-950 font-extrabold py-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-arrow-up-from-line"></use></svg> WITHDRAW ALL
-                </button>
+                <div class="card-3d p-3 rounded-xl space-y-2">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase text-center">Deposit</p>
+                    <div class="flex items-center gap-1.5 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <span class="text-slate-400 font-bold text-sm">$</span>
+                        <input type="number" id="bank-deposit-amount" value="0" min="0" step="1" inputmode="numeric" aria-label="Deposit amount" class="w-full min-w-0 bg-transparent text-center font-extrabold text-slate-100 text-base focus:outline-none" oninput="onBankAmountInput('deposit')" onchange="validateBankAmount('deposit')">
+                    </div>
+                    <button id="bank-deposit-btn" type="button" onclick="bankTransaction('deposit')" class="btn-3d btn-3d-emerald w-full text-slate-950 font-extrabold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5">DEPOSIT</button>
+                </div>
+                <div class="card-3d p-3 rounded-xl space-y-2">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase text-center">Withdraw</p>
+                    <div class="flex items-center gap-1.5 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <span class="text-slate-400 font-bold text-sm">$</span>
+                        <input type="number" id="bank-withdraw-amount" value="0" min="0" step="1" inputmode="numeric" aria-label="Withdraw amount" class="w-full min-w-0 bg-transparent text-center font-extrabold text-slate-100 text-base focus:outline-none" oninput="onBankAmountInput('withdraw')" onchange="validateBankAmount('withdraw')">
+                    </div>
+                    <button id="bank-withdraw-btn" type="button" onclick="bankTransaction('withdraw')" class="btn-3d btn-3d-cyan w-full text-slate-950 font-extrabold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5">WITHDRAW</button>
+                </div>
             </div>
         </div>
 
@@ -549,6 +559,17 @@
             </div>
 
             <p id="shark-limit-note" class="text-[10px] text-slate-400 leading-snug">Moe's loan limit starts at $25,000. It rises 4x when cash + bank passes $100,000. It rises 4x again at $1,000,000, then 4x for each extra $2,000,000. The limit never drops. You can borrow up to the limit minus your debt.</p>
+
+            <div class="card-3d p-3 rounded-xl space-y-2">
+                <div class="flex justify-between items-center gap-2">
+                    <label for="shark-amount" class="text-xs text-slate-400 font-medium">Pay Moe</label>
+                    <span id="shark-pay-max" class="text-[10px] text-slate-400">You can pay up to $2,000</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                    <span class="text-slate-400 font-bold text-sm">$</span>
+                    <input type="number" id="shark-amount" value="0" min="0" step="1" inputmode="numeric" aria-label="Payment amount" class="w-full min-w-0 bg-transparent text-center font-extrabold text-slate-100 text-base focus:outline-none" oninput="onSharkAmountInput()" onchange="validateSharkAmount()">
+                </div>
+            </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <button id="pay-shark-btn" onclick="payLoanShark()" class="btn-3d btn-3d-rose text-white font-extrabold py-3.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
@@ -1250,7 +1271,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Debt</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard. Debt grows 10% each day. Pay it down from the DEBT tile or the SHARK tab.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard. Debt grows 10% each day. Pay any amount you choose from the DEBT tile or the SHARK tab.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1260,7 +1281,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Bank</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Deposit all your cash or withdraw all of it from the BANK tab. Money in the bank grows 5% each day. Cash in your pocket does not earn interest. Your bank balance counts toward your final score and your loan limit.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Deposit or withdraw any amount you choose in the BANK tab. Money in the bank grows 5% each day. Cash in your pocket does not earn interest. Your bank balance counts toward your final score and your loan limit.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1270,7 +1291,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police, Fines &amp; Bribes</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

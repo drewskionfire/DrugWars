@@ -44,7 +44,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('It rises 4x again at $1,000,000, then 4x for each extra $2,000,000');
   await expect(modal).toContainText('The limit never drops');
   await expect(modal).toContainText('You can borrow up to the limit minus your debt');
-  await expect(modal).toContainText('Deposit all your cash or withdraw all of it from the BANK tab.');
+  await expect(modal).toContainText('Pay any amount you choose from the DEBT tile or the SHARK tab.');
+  await expect(modal).toContainText('Deposit or withdraw any amount you choose in the BANK tab.');
   await expect(modal).toContainText('Money in the bank grows 5% each day.');
   await expect(modal).toContainText('Cash in your pocket does not earn interest.');
   await expect(modal).toContainText('Your bank balance counts toward your final score and your loan limit.');
@@ -58,6 +59,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Running works 60% of the time in a safe city and 45% in a dangerous city.');
   await expect(modal).toContainText('A bribe costs $1,500 in a safe city and $2,500 in a dangerous city.');
   await expect(modal).toContainText('It always works if you have the cash.');
+  await expect(modal).toContainText('The bribe button is disabled when you do not have enough cash.');
   await expect(modal).toContainText('the fine takes a share of your cash only, never your bank');
   await expect(modal).toContainText('50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city.');
   await expect(modal).toContainText('A lost fight also costs half your stash.');
