@@ -15,6 +15,7 @@ const MODAL_IDS = [
   'trap-house-modal',
   'transit-modal',
   'buyback-modal',
+  'career-modal',
   'gameover-modal',
   'restart-confirm-modal',
 ];

@@ -186,6 +186,29 @@ const FACTION_TIP_DRUGS = {
     GA: 'weed',
     TX: 'peyote'
 };
+// Career stats and badges are lifetime progress saved in the browser. They stay
+// across runs and restarts, and they never change the version 3 run save.
+const CAREER_STORAGE_KEY = 'drugWarsCareer';
+const CAREER_VERSION = 1;
+const CAREER_BEST_SALE_GOAL = 25000;
+const CAREER_BIG_FINE_GOAL = 5000;
+const CAREER_CORNER_BOSS_SCORE = 10000;
+const CAREER_MILLIONAIRE_SCORE = 1000000;
+const CAREER_KINGPIN_RESPECT = 600;
+const CAREER_BADGES = [
+    { id: 'first_run', name: 'FIRST NIGHT OUT', desc: 'Finish a run.' },
+    { id: 'debt_free', name: 'DEBT FREE', desc: 'Finish a run with $0 debt.' },
+    { id: 'corner_boss', name: 'CORNER BOSS', desc: 'Finish a run with a score of $10,000 or more.' },
+    { id: 'big_payday', name: 'BIG PAYDAY', desc: 'Make one sale profit of $25,000 or more.' },
+    { id: 'deep_pockets', name: 'DEEP POCKETS', desc: 'Pay one fine of $5,000 or more.' },
+    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 15 cities.' },
+    { id: 'three_friends', name: 'THREE FRIENDS', desc: 'Reach Friendly with all 3 factions in one run.' },
+    { id: 'kingpin', name: 'KINGPIN', desc: 'Reach 600 respect in one run.' },
+    { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
+    { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
+    { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
+    { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' }
+];
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -211,6 +234,7 @@ const MODAL_IDS = [
     'trap-house-modal',
     'transit-modal',
     'buyback-modal',
+    'career-modal',
     'gameover-modal',
     'restart-confirm-modal'
 ];
@@ -629,6 +653,7 @@ function adjustFactionReputation(loc, delta) {
     const current = getFactionReputation(faction);
     state.reputation[faction.state] = clamp(current + delta, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
     ensureActiveJob();
+    checkCareerBadges();
 }
 
 function getFriendlyDiscount(drugId) {
@@ -672,6 +697,7 @@ function addRespect(amount) {
     if (getRespectRankIndex() > rankBefore) {
         showRankUpTicker(getRespectRank());
     }
+    checkCareerBadges();
     return gained;
 }
 
@@ -1046,7 +1072,218 @@ function recordRun(score, result) {
         runs: [run, ...history.runs].slice(0, RUN_HISTORY_LIMIT)
     };
     saveRunHistory(next);
+    recordCareerRun(run);
     return { ...next, mode: modeId, bestScore: bestScores[modeId], isNewBest };
+}
+
+function createEmptyCareerData() {
+    return {
+        version: CAREER_VERSION,
+        stats: {
+            runsPlayed: 0,
+            totalProfit: 0,
+            bestSale: 0,
+            biggestFine: 0,
+            citiesVisited: []
+        },
+        badges: {}
+    };
+}
+
+function loadCareerData() {
+    const empty = createEmptyCareerData();
+    let raw = null;
+    try {
+        raw = localStorage.getItem(CAREER_STORAGE_KEY);
+    } catch {
+        return empty;
+    }
+    if (!raw) return empty;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return empty;
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return empty;
+    if (data.version !== CAREER_VERSION) return empty;
+    const stats = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats) ? data.stats : {};
+    const isCount = value => Number.isInteger(value) && value >= 0;
+    const career = createEmptyCareerData();
+    if (isCount(stats.runsPlayed)) career.stats.runsPlayed = stats.runsPlayed;
+    if (isCount(stats.totalProfit)) career.stats.totalProfit = stats.totalProfit;
+    if (isCount(stats.bestSale)) career.stats.bestSale = stats.bestSale;
+    if (isCount(stats.biggestFine)) career.stats.biggestFine = stats.biggestFine;
+    if (Array.isArray(stats.citiesVisited)) {
+        career.stats.citiesVisited = [...new Set(stats.citiesVisited.filter(loc => LOCATION_NAMES.includes(loc)))];
+    }
+    if (data.badges && typeof data.badges === 'object' && !Array.isArray(data.badges)) {
+        CAREER_BADGES.forEach(badge => {
+            if (data.badges[badge.id] === true) career.badges[badge.id] = true;
+        });
+    }
+    return career;
+}
+
+function saveCareerData(data) {
+    try {
+        localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify({
+            version: CAREER_VERSION,
+            stats: data.stats,
+            badges: data.badges
+        }));
+    } catch {}
+}
+
+function getCareerBadge(id) {
+    return CAREER_BADGES.find(badge => badge.id === id) || null;
+}
+
+function getUnlockedBadgeCount(data = loadCareerData()) {
+    return CAREER_BADGES.filter(badge => data.badges[badge.id]).length;
+}
+
+function awardCareerBadge(data, id) {
+    if (!getCareerBadge(id) || data.badges[id]) return false;
+    data.badges[id] = true;
+    return true;
+}
+
+function unlockCareerBadge(id) {
+    const data = loadCareerData();
+    if (!awardCareerBadge(data, id)) return false;
+    saveCareerData(data);
+    return true;
+}
+
+function checkCareerBadges(context = {}) {
+    const data = loadCareerData();
+    const stats = data.stats;
+    const earned = [];
+    if (stats.runsPlayed >= 1) earned.push('first_run');
+    if (context.runEnded && context.debt === 0) earned.push('debt_free');
+    if (context.runEnded && context.score >= CAREER_CORNER_BOSS_SCORE) earned.push('corner_boss');
+    if (context.runEnded && context.score >= CAREER_MILLIONAIRE_SCORE) earned.push('millionaire');
+    if (context.runEnded && context.result === 'survived' && context.mode === 'hard') earned.push('hard_survivor');
+    if (stats.bestSale >= CAREER_BEST_SALE_GOAL) earned.push('big_payday');
+    if (stats.biggestFine >= CAREER_BIG_FINE_GOAL) earned.push('deep_pockets');
+    if (stats.citiesVisited.length >= LOCATION_NAMES.length) earned.push('road_trip');
+    if (FACTIONS.every(faction => getFactionReputation(faction) >= FACTION_FRIENDLY_THRESHOLD)) earned.push('three_friends');
+    if (state.respect >= CAREER_KINGPIN_RESPECT) earned.push('kingpin');
+    let changed = false;
+    earned.forEach(id => {
+        if (awardCareerBadge(data, id)) changed = true;
+    });
+    if (changed) saveCareerData(data);
+}
+
+function recordCareerCity(loc) {
+    if (!LOCATION_NAMES.includes(loc)) return;
+    const data = loadCareerData();
+    if (data.stats.citiesVisited.includes(loc)) return;
+    data.stats.citiesVisited.push(loc);
+    saveCareerData(data);
+    checkCareerBadges();
+}
+
+function recordCareerSale(profit) {
+    if (!Number.isFinite(profit) || profit <= 0) return;
+    const gained = Math.round(profit);
+    const data = loadCareerData();
+    data.stats.totalProfit += gained;
+    data.stats.bestSale = Math.max(data.stats.bestSale, gained);
+    saveCareerData(data);
+    checkCareerBadges();
+}
+
+function recordCareerFine(fine) {
+    if (!Number.isFinite(fine) || fine <= 0) return;
+    const amount = Math.round(fine);
+    const data = loadCareerData();
+    data.stats.biggestFine = Math.max(data.stats.biggestFine, amount);
+    saveCareerData(data);
+    checkCareerBadges();
+}
+
+function recordCareerRun(run) {
+    const data = loadCareerData();
+    data.stats.runsPlayed += 1;
+    saveCareerData(data);
+    checkCareerBadges({
+        runEnded: true,
+        debt: state.debt,
+        score: run.score,
+        result: run.result,
+        mode: run.mode
+    });
+}
+
+function renderCareerBadges(container, options = {}) {
+    if (!container) return;
+    const data = loadCareerData();
+    container.replaceChildren();
+    if (options.compact) {
+        const unlocked = CAREER_BADGES.filter(badge => data.badges[badge.id]);
+        if (unlocked.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'text-[10px] text-slate-400 leading-snug';
+            empty.textContent = 'No badges yet. Finish a run to earn your first.';
+            container.appendChild(empty);
+            return;
+        }
+        unlocked.forEach(badge => {
+            const chip = document.createElement('span');
+            chip.dataset.badge = badge.id;
+            chip.className = 'text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-500/40';
+            chip.textContent = badge.name;
+            container.appendChild(chip);
+        });
+        return;
+    }
+    CAREER_BADGES.forEach(badge => {
+        const unlocked = Boolean(data.badges[badge.id]);
+        const row = document.createElement('div');
+        row.dataset.badge = badge.id;
+        row.className = `rounded-lg border px-2.5 py-2 ${unlocked ? 'bg-amber-950/30 border-amber-700/60' : 'bg-slate-950/50 border-slate-800'}`;
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2';
+        const name = document.createElement('span');
+        name.className = `text-[11px] font-extrabold uppercase tracking-wide ${unlocked ? 'text-amber-300' : 'text-slate-500'}`;
+        name.textContent = badge.name;
+        const status = document.createElement('span');
+        status.className = `shrink-0 text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${unlocked ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-slate-800/60 text-slate-500 border-slate-700'}`;
+        status.textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
+        top.append(name, status);
+        const desc = document.createElement('p');
+        desc.className = 'text-[10px] text-slate-400 mt-0.5 leading-snug';
+        desc.textContent = badge.desc;
+        row.append(top, desc);
+        container.appendChild(row);
+    });
+}
+
+function renderCareer() {
+    const data = loadCareerData();
+    const stats = data.stats;
+    const unlockedCount = getUnlockedBadgeCount(data);
+    const cityCount = Math.min(stats.citiesVisited.length, LOCATION_NAMES.length);
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    const summary = `Runs: ${stats.runsPlayed} • Total profit: ${formatMoney(stats.totalProfit)} • Cities: ${cityCount} / ${LOCATION_NAMES.length}`;
+    setText('trap-career-summary', summary);
+    setText('trap-career-badges', `${unlockedCount} / ${CAREER_BADGES.length} BADGES`);
+    setText('career-runs', String(stats.runsPlayed));
+    setText('career-profit', formatMoney(stats.totalProfit));
+    setText('career-best-sale', formatMoney(stats.bestSale));
+    setText('career-biggest-fine', formatMoney(stats.biggestFine));
+    setText('career-cities', `${cityCount} / ${LOCATION_NAMES.length}`);
+    setText('career-badge-count', `${unlockedCount} / ${CAREER_BADGES.length}`);
+    renderCareerBadges(document.getElementById('career-badge-list'));
+    setText('gameover-career-line', summary);
+    setText('gameover-career-badges', `${unlockedCount} / ${CAREER_BADGES.length} BADGES`);
+    renderCareerBadges(document.getElementById('gameover-badge-list'), { compact: true });
 }
 
 function isValidDailyResult(record) {
@@ -1624,6 +1861,7 @@ function resumeSavedGame() {
     state.seizedInventory = null;
     currentRunSummary = null;
     pendingJobMessage = null;
+    recordCareerCity(state.location);
 
     updateUI();
     updateTicker(state.mode === DAILY_MODE_ID
@@ -1691,6 +1929,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     currentRunSummary = null;
     pendingJobMessage = null;
     selectedRunMode = mode.id === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
+    recordCareerCity(state.location);
 
     generatePrices();
     updateUI();
@@ -2002,6 +2241,7 @@ function settleJobCompletion() {
     state.job = null;
     state.cash += job.rewardCash;
     addRespect(job.rewardRespect);
+    unlockCareerBadge('job_runner');
     const message = `${job.favor ? 'Favor' : 'Job'} complete: ${job.title}! +${formatMoney(job.rewardCash)} and +${job.rewardRespect} respect.`;
     pendingJobMessage = { type: 'success', message };
     return message;
@@ -2369,6 +2609,7 @@ function updateUI() {
     renderRespectState();
     renderFirstRunGuide();
     renderStreetJob();
+    renderCareer();
     if (pendingJobMessage) {
         const notice = pendingJobMessage;
         pendingJobMessage = null;
@@ -2942,6 +3183,7 @@ function executeTrade() {
         const profit = total - costRemoved;
         if (state.guide && profit > 0) state.guide.bestSaleProfit = Math.max(state.guide.bestSaleProfit, profit);
         if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
+        if (profit > 0) recordCareerSale(profit);
     }
 
     closeTradeModal();
@@ -3032,6 +3274,7 @@ function performTravel(loc) {
     if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
     state.location = loc;
+    recordCareerCity(state.location);
     advanceDay();
 
     closeTravelModal();
@@ -3291,6 +3534,7 @@ function policeAction(choice, notice = '') {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            recordCareerFine(fine);
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
             playGameSound('hurt');
             showGameMessage(`${prefix}Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`, 'danger');
@@ -3308,6 +3552,7 @@ function policeAction(choice, notice = '') {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            recordCareerFine(fine);
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
             playGameSound('hurt');
             showGameMessage(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`, 'danger');
@@ -3753,6 +3998,7 @@ function factionAction(choice) {
             return;
         }
         state.cash -= FACTION_AMBUSH_FINE;
+        recordCareerFine(FACTION_AMBUSH_FINE);
         playGameSound('pay');
         showGameMessage(`You paid the ${factionName} ${formatMoney(FACTION_AMBUSH_FINE)} to walk away.`, 'info');
         finishFactionEncounter();
@@ -3767,6 +4013,7 @@ function factionAction(choice) {
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceRunFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            recordCareerFine(fine);
             playGameSound('hurt');
             showGameMessage(`${factionName} caught you! They beat you for ${damage} damage and seized ${formatMoney(fine)} in cash!`, 'danger');
             finishFactionEncounter(true);
@@ -3778,11 +4025,13 @@ function factionAction(choice) {
             playGameSound('win');
             showGameMessage(`You held off the ${factionName} and escaped! They will remember this.`, 'success');
             addRespect(FACTION_FIGHT_RESPECT);
+            unlockCareerBadge('faction_breaker');
         } else {
             const damage = (Math.floor(gameRandom() * 40) + 20) * FACTION_TOUGHNESS;
             state.health = Math.max(0, state.health - damage);
             const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
             state.cash -= fine;
+            recordCareerFine(fine);
             playGameSound('hurt');
             showGameMessage(`${factionName} overpowered you! Took ${damage} damage, lost ${formatMoney(fine)}, and lost half your stash!`, 'danger');
             loseHalfInventory();
@@ -3939,6 +4188,20 @@ function openTrapHouseModal() {
 function closeTrapHouseModal() {
     document.getElementById('trap-house-modal').classList.add('hidden');
     highlightNav('market');
+}
+
+function openCareerModal() {
+    hideAllPopups();
+    document.getElementById('career-modal')?.classList.remove('hidden');
+    highlightNav('market');
+    renderCareer();
+}
+
+function closeCareerModal() {
+    document.getElementById('career-modal')?.classList.add('hidden');
+    document.getElementById('trap-house-modal')?.classList.remove('hidden');
+    highlightNav('market');
+    renderTrapHouse();
 }
 
 function renderTrapHouse() {
@@ -4162,6 +4425,7 @@ function endGame(died = false, deathCause = 'police') {
         currentRunSummary = recordRun(totalScore, runResult);
     }
     renderRunHistory(currentRunSummary);
+    renderCareer();
 
     const dailyRecord = state.mode === DAILY_MODE_ID
         ? getDailyResult(isValidDailyDateKey(state.dailyDate) ? state.dailyDate : getDailyDateKey())
