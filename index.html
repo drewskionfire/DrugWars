@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.14.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.15.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -254,6 +254,21 @@
                     <div id="respect-progress-bar" class="bg-gradient-to-r from-cyan-500 to-accentCyan h-full transition-all duration-300" style="width: 0%"></div>
                 </div>
                 <p id="rank-perk" class="text-[9px] text-slate-400 mt-1 truncate">No perk yet. Sell goods for profit or win fights to earn respect.</p>
+            </div>
+
+            <!-- Police Heat Row -->
+            <div id="heat-status-row" class="card-3d p-2 rounded-xl border-rose-800/50">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-rose-300 flex items-center gap-1">
+                        <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                        Heat: <span id="stat-heat-state" class="text-rose-200">FLORIDA</span>
+                    </span>
+                    <span id="stat-heat-level" class="text-rose-200">0 / 5</span>
+                </div>
+                <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-slate-800/60">
+                    <div id="heat-progress-bar" class="bg-gradient-to-r from-amber-500 to-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p id="stat-heat-effects" class="text-[9px] text-slate-400 mt-1">No extra police raid chance here. Crimes in this state raise heat.</p>
             </div>
 
             <!-- Active Drug High Row -->
@@ -737,6 +752,10 @@
                 <div class="flex justify-between text-xs">
                     <span class="text-slate-400">Your Cash:</span>
                     <span id="police-cash" class="font-bold text-emerald-400">$2,000</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-400">Police Heat:</span>
+                    <span id="police-heat" class="font-bold text-amber-300">FLORIDA 0 / 5</span>
                 </div>
             </div>
 
@@ -1360,7 +1379,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police, Fines &amp; Bribes</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect. Each crime raises police heat in the state: +1 when police catch you or you win a fight against them. Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police Heat</h3>
+                        <p id="howto-heat-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Police heat is tracked for each state, from 0 to 5. When police catch you or you win a fight against them in a state, its heat rises by 1. Each heat level adds 5% to the police raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1. Bribes and clean escapes do not raise heat. The stats panel shows the heat for your state, and the travel list marks heated states.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

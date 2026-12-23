@@ -39,6 +39,12 @@ const DANGER_POLICE_RUN_FINE_RATE = 0.6;
 const POLICE_FIGHT_FINE_RATE = 0.7;
 const DANGER_POLICE_FIGHT_FINE_RATE = 0.8;
 const DANGER_SELL_BONUS = 0.15;
+// Police heat is tracked for each state. Crimes raise it, and each level adds
+// 5% to the police raid chance in that state's cities. Cross-state travel
+// lowers heat in every state by 1.
+const HEAT_MAX = 5;
+const HEAT_RAID_PER_LEVEL = 0.05;
+const HEAT_COOL_PER_CROSS_STATE_TRAVEL = 1;
 // Daily prices move around each city's starting price. The swing is narrow at
 // rank 1 and grows slowly with each respect rank. News events make big moves.
 const PRICE_SWING_BASE = 0.10;
@@ -274,6 +280,7 @@ const state = {
     locationPrices: {},
     priceNotebook: {},
     priceWatch: [],
+    heat: {},
     reputation: {},
     high: null,
     comeDown: 0,
@@ -725,11 +732,58 @@ function getFineMultiplier(mods = getHighModifiers()) {
     return Math.round(rankMult * highMult * 1000) / 1000;
 }
 
+function createEmptyHeat() {
+    return Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
+}
+
+function getHeatForState(stateCode) {
+    const value = state.heat && Number.isInteger(state.heat[stateCode]) ? state.heat[stateCode] : 0;
+    return clamp(value, 0, HEAT_MAX);
+}
+
+function getHeatForLocation(loc = state.location) {
+    return getHeatForState(getLocationStateCode(loc));
+}
+
+function getHeatRaidBonus(loc = state.location) {
+    return getHeatForLocation(loc) * HEAT_RAID_PER_LEVEL;
+}
+
+function addCrimeHeat(loc = state.location) {
+    const stateCode = getLocationStateCode(loc);
+    if (!stateCode) return 0;
+    if (!state.heat || typeof state.heat !== 'object') state.heat = createEmptyHeat();
+    const next = Math.min(HEAT_MAX, getHeatForState(stateCode) + 1);
+    state.heat[stateCode] = next;
+    return next;
+}
+
+// A trip across a state line cools police attention in every state by 1.
+function coolStateHeatOnCrossStateTravel(fromLoc, toLoc) {
+    const fromState = getLocationStateCode(fromLoc);
+    const toState = getLocationStateCode(toLoc);
+    if (!fromState || !toState || fromState === toState) return false;
+    if (!state.heat || typeof state.heat !== 'object') state.heat = createEmptyHeat();
+    let cooled = false;
+    FACTIONS.forEach(faction => {
+        const current = getHeatForState(faction.state);
+        if (current > 0) {
+            state.heat[faction.state] = Math.max(0, current - HEAT_COOL_PER_CROSS_STATE_TRAVEL);
+            cooled = true;
+        }
+    });
+    return cooled;
+}
+
+function createHeatSnapshot() {
+    return Object.fromEntries(FACTIONS.map(faction => [faction.state, getHeatForState(faction.state)]));
+}
+
 function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
     const faction = getFactionForLocation(loc);
     const policeSway = faction && faction.policeSway ? faction.policeSway : 0;
-    return clamp(base + getRunModeRaidBonus() + mods.raidDelta - policeSway, 0, 1);
+    return clamp(base + getRunModeRaidBonus() + mods.raidDelta - policeSway + getHeatRaidBonus(loc), 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -965,6 +1019,7 @@ function getSaveSnapshot() {
         locationPrices: state.locationPrices,
         priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
         priceWatch: (state.priceWatch || []).map(watch => ({ drugId: watch.drugId, city: watch.city, target: watch.target, metDay: watch.metDay ?? null })),
+        heat: createHeatSnapshot(),
         reputation: { ...state.reputation },
         favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
@@ -1855,6 +1910,17 @@ function parseSavedGame(raw) {
             priceWatch.push({ drugId: watch.drugId, city: watch.city, target: Math.floor(watch.target), metDay });
         }
     }
+    // Older version 3 saves have no police heat. They load with zero heat.
+    const heat = createEmptyHeat();
+    if (data.version >= 3 && data.heat !== undefined && data.heat !== null) {
+        if (typeof data.heat !== 'object' || Array.isArray(data.heat)) return null;
+        for (const faction of FACTIONS) {
+            const value = data.heat[faction.state];
+            if (value === undefined) continue;
+            if (!Number.isInteger(value) || value < 0 || value > HEAT_MAX) return null;
+            heat[faction.state] = value;
+        }
+    }
     if (!data.reputation || typeof data.reputation !== 'object') return null;
     const reputation = {};
     for (const faction of FACTIONS) {
@@ -2044,6 +2110,7 @@ function parseSavedGame(raw) {
         locationPrices,
         priceNotebook,
         priceWatch,
+        heat,
         reputation,
         respect,
         costBasis,
@@ -2092,6 +2159,7 @@ function resumeSavedGame() {
     state.locationPrices = saved.locationPrices;
     state.priceNotebook = saved.priceNotebook;
     state.priceWatch = saved.priceWatch || [];
+    state.heat = saved.heat || createEmptyHeat();
     state.reputation = saved.reputation;
     state.favors = saved.favors;
     state.respect = saved.respect;
@@ -2165,6 +2233,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.locationPrices = {};
     state.priceNotebook = {};
     state.priceWatch = [];
+    state.heat = createEmptyHeat();
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
@@ -2941,6 +3010,7 @@ function updateUI() {
     renderHighState();
     renderTrapHouse();
     renderRespectState();
+    renderHeatState();
     renderFirstRunGuide();
     renderStreetJob();
     renderCareer();
@@ -3016,6 +3086,22 @@ function renderRespectState() {
         if (barEl) barEl.style.width = '100%';
         if (respectEl) respectEl.textContent = `${state.respect} (MAX)`;
     }
+}
+
+function renderHeatState() {
+    const stateCode = getLocationStateCode(state.location);
+    const heat = getHeatForState(stateCode);
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    setText('stat-heat-state', STATE_NAMES[stateCode] || stateCode || '');
+    setText('stat-heat-level', `${heat} / ${HEAT_MAX}`);
+    const bar = document.getElementById('heat-progress-bar');
+    if (bar) bar.style.width = `${clamp((heat / HEAT_MAX) * 100, 0, 100)}%`;
+    setText('stat-heat-effects', heat > 0
+        ? `+${Math.round(heat * HEAT_RAID_PER_LEVEL * 100)}% police raid chance here. Travel to another state to cool it.`
+        : 'No extra police raid chance here. Crimes in this state raise heat.');
 }
 
 function renderMarketList() {
@@ -3699,6 +3785,12 @@ function openTravelModal() {
     renderTravelList();
 }
 
+function getTravelHeatBadgeHtml(loc) {
+    const heat = getHeatForLocation(loc);
+    if (heat <= 0) return '';
+    return `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border bg-rose-500/15 text-rose-300 border-rose-500/40 shrink-0" data-travel-heat="${loc}">HEAT ${heat}/${HEAT_MAX}</span>`;
+}
+
 function renderTravelList() {
     const list = document.getElementById('travel-list');
     list.replaceChildren();
@@ -3714,7 +3806,10 @@ function renderTravelList() {
             <div class="flex items-center gap-3 min-w-0">
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
-                    <span class="font-bold text-sm text-slate-100">${loc}</span>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-bold text-sm text-slate-100">${loc}</span>
+                        ${getTravelHeatBadgeHtml(loc)}
+                    </div>
                     <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
                 </div>
             </div>
@@ -3768,6 +3863,7 @@ function travelTo(loc) {
 function performTravel(loc) {
     if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
+    coolStateHeatOnCrossStateTravel(state.location, loc);
     state.location = loc;
     recordCareerCity(state.location);
     advanceDay();
@@ -3998,6 +4094,13 @@ function triggerPoliceRaid() {
     document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('police-weapon').textContent = state.weapon;
     document.getElementById('police-cash').textContent = formatMoney(state.cash);
+    const heatEl = document.getElementById('police-heat');
+    if (heatEl) {
+        const stateCode = getLocationStateCode(state.location);
+        const heat = getHeatForState(stateCode);
+        const percent = Math.round(heat * HEAT_RAID_PER_LEVEL * 100);
+        heatEl.textContent = `${STATE_NAMES[stateCode] || stateCode} ${heat} / ${HEAT_MAX}${heat > 0 ? ` (+${percent}% raid)` : ''}`;
+    }
     const runBtn = document.getElementById('police-run-btn');
     const bribeBtn = document.getElementById('police-bribe-btn');
     const bribeCost = getPoliceBribeCost(state.location);
@@ -4038,6 +4141,7 @@ function policeAction(choice, notice = '') {
             state.cash -= fine;
             recordCareerFine(fine);
             adjustFactionReputation(state.location, -FACTION_POLICE_RUN_PENALTY);
+            addCrimeHeat(state.location);
             playGameSound('hurt');
             showGameMessage(`${prefix}Caught! Officer Hardass roughs you up for ${damage} damage and seizes ${formatMoney(fine)} in cash!`, 'danger');
             finishPoliceEncounter(true);
@@ -4050,6 +4154,7 @@ function policeAction(choice, notice = '') {
             showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
             if (state.runStats) state.runStats.policeWins += 1;
+            addCrimeHeat(state.location);
         } else {
             const damage = Math.floor(gameRandom() * 40) + 20;
             state.health = Math.max(0, state.health - damage);
@@ -4057,6 +4162,7 @@ function policeAction(choice, notice = '') {
             state.cash -= fine;
             recordCareerFine(fine);
             adjustFactionReputation(state.location, -FACTION_POLICE_FIGHT_PENALTY);
+            addCrimeHeat(state.location);
             playGameSound('hurt');
             showGameMessage(`You were outgunned! Caught ${damage} damage, lost ${formatMoney(fine)}, and lost some inventory!`, 'danger');
             loseHalfInventory();
