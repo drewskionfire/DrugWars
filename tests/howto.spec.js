@@ -38,7 +38,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Each trip or checkup uses 1 day.');
   await expect(modal).toContainText('Daily runs always use a ±10% price swing, no matter your respect rank.');
   await expect(modal).toContainText('You start $5,500 in debt in Classic and Daily, and $7,500 in debt in Hard.');
-  await expect(modal).toContainText('Debt grows 10% each day');
+  await expect(modal).toContainText('Debt grows 10% each day in Classic, Hard, and Daily. In Free Play, debt does not grow.');
   await expect(modal).toContainText("Moe's loan limit starts at $25,000");
   await expect(modal).toContainText('It rises 4x when cash + bank passes $100,000');
   await expect(modal).toContainText('It rises 4x again at $1,000,000, then 4x for each extra $2,000,000');
@@ -52,6 +52,8 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Tap HP to visit the Street Clinic');
   await expect(modal).toContainText('$1,500 and 1 day');
   await expect(modal).toContainText('The day still adds debt interest, adds bank interest, and advances your high or come-down.');
+  await expect(modal).toContainText('In Free Play, the day adds no debt interest.');
+  await expect(modal).toContainText('Free Play has no day limit. Your debt does not grow. Tap RETIRE in the Trap House to end the run.');
   await expect(modal).toContainText('Combat damage can drop your health to 0, and 0 health ends the run.');
   await expect(modal).toContainText('On day 30, travel and a checkup both spend the last day and end the run.');
   await expect(modal).toContainText('Police raids are 25% likely in a safe city and 40% likely in a dangerous city.');
@@ -97,6 +99,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
   await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');
   await expect(modal).toContainText('Crossing a state line with drugs opens a shipping screen.');
+  await expect(modal).toContainText('Every shipping option is free.');
   await expect(modal).toContainText('Courier works 60% of the time.');
   await expect(modal).toContainText('A large load of 50 or more units of one drug uses Ship by Boat (75% success) or Aircraft Delivery (100% success).');
   await expect(modal).toContainText('A failed shipment is seized by police (you can buy it back) or partly stolen by rivals (they leave 25% to 75%).');

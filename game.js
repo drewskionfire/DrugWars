@@ -107,7 +107,7 @@ const RUN_MODES = {
         startDebt: START_DEBT,
         dayLimit: null,
         raidBonus: 0,
-        description: 'No day limit. Continue your run after day 30 until you get wasted.'
+        description: 'No day limit. Continue after day 30, retire when you want, and your debt does not grow.'
     }
 };
 const SAVE_STORAGE_KEY = 'drugWarsSave';
@@ -247,7 +247,8 @@ const MODAL_IDS = [
     'career-modal',
     'backup-modal',
     'gameover-modal',
-    'restart-confirm-modal'
+    'restart-confirm-modal',
+    'retire-confirm-modal'
 ];
 
 const state = {
@@ -618,7 +619,10 @@ function advanceHighDay() {
 // Advances one day for any action that spends a day (travel or clinic).
 function advanceDay() {
     state.day += 1;
-    state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    // Free Play has no day limit, so debt does not grow there.
+    if (state.mode !== RUN_MODES.freeplay.id) {
+        state.debt = Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    }
     state.bank = Math.floor(state.bank * (1 + DAILY_BANK_RATE));
     state.dangerSaleUsed = false;
     advanceHighDay();
@@ -1013,6 +1017,7 @@ function getScoreRank(totalScore) {
 
 function getRunResultLabel(result) {
     if (result === 'survived') return 'Survived 30 days';
+    if (result === 'retired') return 'Retired';
     if (result === 'faction') return 'Killed by faction';
     return 'Killed by police';
 }
@@ -1023,7 +1028,7 @@ function isValidRunRecord(run) {
     if (!Number.isInteger(run.day) || run.day < 1) return false;
     if (run.mode !== undefined && !RUN_MODES[run.mode]) return false;
     if (!Number.isInteger(run.respect) || run.respect < 0) return false;
-    if (!['survived', 'police', 'faction'].includes(run.result)) return false;
+    if (!['survived', 'police', 'faction', 'retired'].includes(run.result)) return false;
     if (!LOCATION_NAMES.includes(run.location)) return false;
     if (typeof run.playedAt !== 'number' || !Number.isFinite(run.playedAt) || run.playedAt <= 0) return false;
     return true;
@@ -2802,7 +2807,10 @@ function updateTicker(message = null) {
         tickerText.replaceChildren(headline, document.createElement('br'), document.createTextNode(state.currentEvent.text));
     } else {
         ticker.className = "shrink-0 mx-3 mt-2.5 mb-2 card-3d rounded-xl p-2.5 flex items-start gap-2.5 transition-all";
-        tickerText.textContent = message || `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+        const defaultMessage = state.mode === RUN_MODES.freeplay.id
+            ? `Welcome to ${state.location}! Debt does not grow in Free Play. Trade goods to profit.`
+            : `Welcome to ${state.location}! Debt compounds daily at 10%. Trade goods to profit.`;
+        tickerText.textContent = message || defaultMessage;
     }
     appendTickerRumors(tickerText);
 }
@@ -3662,11 +3670,11 @@ function openTransitModal(dest) {
         const options = large
             ? [
                 { key: 'boat', label: 'SHIP BY BOAT', desc: 'Cheap, less reliable' },
-                { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Guaranteed 100%' }
+                { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Free, guaranteed 100%' }
             ]
             : [
                 { key: 'courier', label: 'COURIER', desc: 'Cheap, risky' },
-                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Expensive, guaranteed' }
+                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Free, guaranteed' }
             ];
         options.forEach(option => {
             const button = document.createElement('button');
@@ -4137,7 +4145,9 @@ function getClinicAvailability() {
         label: `FULL CHECKUP — ${formatMoney(CLINIC_COST)} + 1 DAY`,
         note: isLastRunDay()
             ? 'Today is the last day. The checkup heals you, spends the last day, and ends the run.'
-            : 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
+            : state.mode === RUN_MODES.freeplay.id
+                ? 'One day passes: debt does not grow, bank earns 5%, and any high or come-down advances.'
+                : 'One day passes: debt grows 10%, bank earns 5%, and any high or come-down advances.'
     };
 }
 
@@ -4162,7 +4172,8 @@ function renderClinicState() {
     setText('clinic-hp-current', `${state.health}/${state.maxHealth}`);
     setText('clinic-hp-after', `${state.maxHealth}/${state.maxHealth}`);
     setText('clinic-cash-after', state.cash >= CLINIC_COST ? formatMoney(state.cash - CLINIC_COST) : '—');
-    setText('clinic-debt-after', formatMoney(Math.floor(state.debt * (1 + DAILY_DEBT_RATE))));
+    const debtAfterVisit = state.mode === RUN_MODES.freeplay.id ? state.debt : Math.floor(state.debt * (1 + DAILY_DEBT_RATE));
+    setText('clinic-debt-after', formatMoney(debtAfterVisit));
     const availability = getClinicAvailability();
     setText('clinic-heal-label', availability.label);
     setText('clinic-note', availability.note);
@@ -4713,6 +4724,9 @@ function renderTrapHouse() {
         if (el) el.textContent = text;
     };
 
+    const retireWrap = document.getElementById('trap-retire-wrap');
+    if (retireWrap) retireWrap.classList.toggle('hidden', state.mode !== RUN_MODES.freeplay.id);
+
     const emotion = getAvatarEmotion();
     const avatar = document.getElementById('trap-avatar');
     if (avatar) {
@@ -4867,7 +4881,9 @@ function endGame(died = false, deathCause = 'police') {
     const finalDebt = state.debt;
     const totalScore = finalCash + finalBank - finalDebt;
     const endedDay = hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day;
-    const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : 'survived';
+    // Free Play ends only by death or by choosing RETIRE in the Trap House.
+    const retired = !died && state.mode === RUN_MODES.freeplay.id;
+    const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : (retired ? 'retired' : 'survived');
 
     if (died) {
         const deadAvatar = document.createElement('img');
@@ -4882,6 +4898,12 @@ function endGame(died = false, deathCause = 'police') {
         subtitle.textContent = deathCause === 'faction' && faction
             ? `The ${faction.name} got you. Game ended on Day ${endedDay}`
             : `Officer Hardass got you. Game ended on Day ${endedDay}`;
+    } else if (retired) {
+        iconBox.innerHTML = '<svg class="icon w-10 h-10 text-emerald-400" aria-hidden="true"><use href="#i-trophy"></use></svg>';
+        iconBox.className = "w-20 h-20 bg-emerald-500/10 border border-emerald-500 rounded-full flex items-center justify-center mb-5";
+        title.textContent = "RETIRED";
+        title.className = "text-2xl font-black text-emerald-400 tracking-wider";
+        subtitle.textContent = `You retired on Day ${endedDay}. Your final score is locked in.`;
     } else {
         iconBox.innerHTML = '<svg class="icon w-10 h-10 text-amber-500" aria-hidden="true"><use href="#i-trophy"></use></svg>';
         iconBox.className = "w-20 h-20 bg-amber-500/10 border border-amber-500 rounded-full flex items-center justify-center mb-5";
@@ -4988,6 +5010,26 @@ function closeRestartConfirm() {
     document.querySelector('button[aria-label="Restart Game"]')?.focus({ preventScroll: true });
 }
 
+function openRetireConfirm() {
+    if (state.mode !== RUN_MODES.freeplay.id) return;
+    const modal = document.getElementById('retire-confirm-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    document.getElementById('retire-cancel-btn')?.focus({ preventScroll: true });
+}
+
+function closeRetireConfirm() {
+    const modal = document.getElementById('retire-confirm-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    document.getElementById('retire-btn')?.focus({ preventScroll: true });
+}
+
+function retireFreePlay() {
+    if (state.mode !== RUN_MODES.freeplay.id) return;
+    endGame(false);
+}
+
 function restartRun() {
     initGame(state.mode === RUN_MODES.freeplay.id ? DEFAULT_RUN_MODE : state.mode);
 }
@@ -4999,9 +5041,9 @@ function continueFreePlay() {
     currentRunSummary = null;
     document.getElementById('gameover-modal').classList.add('hidden');
     highlightNav('market');
-    generatePrices();
+    // Do not refresh prices here. Free Play starts with the prices from the last day.
     updateUI();
-    updateTicker(`FREE PLAY — no day limit. Keep trading from Day ${state.day}.`);
+    updateTicker(`FREE PLAY — no day limit. Your debt stops growing. Retire from the Trap House when you want.`);
     saveGame();
 }
 
