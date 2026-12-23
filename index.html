@@ -71,7 +71,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.8.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.9.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -932,6 +932,67 @@
                     <p class="text-[10px] text-slate-400 font-bold uppercase mb-2">Faction Status</p>
                     <div id="trap-factions" class="space-y-2"></div>
                 </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <div class="flex justify-between items-center gap-2 mb-1">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
+                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 12 BADGES</span>
+                    </div>
+                    <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Career Stats & Badges Modal -->
+        <div id="career-modal" class="hidden absolute inset-0 bg-[#060913] z-50 flex flex-col p-4" role="dialog" aria-modal="true" aria-labelledby="career-title">
+            <div class="flex justify-between items-center pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-accentYellow flex items-center justify-center shadow-inner">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-star"></use></svg>
+                    </div>
+                    <div>
+                        <h3 id="career-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">CAREER &amp; BADGES</h3>
+                        <p class="text-[10px] text-slate-400">Lifetime stats saved in this browser</p>
+                    </div>
+                </div>
+                <button onclick="closeCareerModal()" aria-label="Close Career" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase">Runs Played</p>
+                        <p id="career-runs" class="text-sm font-extrabold text-slate-100 mt-0.5">0</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-emerald-400 font-bold uppercase">Total Profit</p>
+                        <p id="career-profit" class="text-sm font-extrabold text-emerald-300 mt-0.5">$0</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-cyan-400 font-bold uppercase">Best Sale</p>
+                        <p id="career-best-sale" class="text-sm font-extrabold text-cyan-300 mt-0.5">$0</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-rose-400 font-bold uppercase">Biggest Fine</p>
+                        <p id="career-biggest-fine" class="text-sm font-extrabold text-rose-300 mt-0.5">$0</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-amber-400 font-bold uppercase">Cities Visited</p>
+                        <p id="career-cities" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 15</p>
+                    </div>
+                    <div class="card-3d rounded-xl p-2.5">
+                        <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
+                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 12</p>
+                    </div>
+                </div>
+
+                <div class="card-3d rounded-xl p-3">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase mb-2">Badges</h4>
+                    <div id="career-badge-list" class="space-y-1.5"></div>
+                </div>
             </div>
         </div>
 
@@ -1055,6 +1116,15 @@
                     <div id="run-history-list" class="space-y-1.5 max-h-44 overflow-y-auto custom-scroll pr-0.5"></div>
                 </div>
 
+                <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">
+                    <div class="flex justify-between items-center gap-2 mb-1.5">
+                        <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
+                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 12 BADGES</span>
+                    </div>
+                    <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
+                </div>
+
                 <button id="play-again-btn" type="button" onclick="playAgain()" class="btn-3d btn-3d-amber w-full py-4 text-slate-950 font-black rounded-2xl text-sm tracking-widest uppercase shrink-0">
                     PLAY AGAIN
                 </button>
@@ -1174,6 +1244,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 3 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
                 </div>
 
