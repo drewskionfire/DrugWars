@@ -285,10 +285,10 @@ test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run
   await expect(page.locator('#ticker-text')).toContainText('Your debt stops growing');
   expect(await readState(page)).toMatchObject({ mode: 'freeplay', maxDays: null, day: 31, debt: 1100 });
 
-  // A day in Free Play keeps debt the same and still pays bank interest.
+  // A day in Free Play keeps debt and bank the same.
   await page.evaluate(() => { state.bank = 1000; updateUI(); });
   await travelTo(page, 'MIAMI');
-  expect(await readState(page)).toMatchObject({ mode: 'freeplay', day: 32, location: 'MIAMI', debt: 1100, bank: 1050 });
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', day: 32, location: 'MIAMI', debt: 1100, bank: 1000 });
   await expect(page.locator('#ticker-text')).toContainText('Debt does not grow in Free Play.');
 
   // The clinic preview shows that debt stays the same in Free Play.
@@ -296,7 +296,7 @@ test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run
   await page.locator('#clinic-stat-btn').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-debt-after')).toHaveText('$1,100');
-  await expect(page.locator('#clinic-note')).toHaveText('One day passes: debt does not grow, bank earns 5%, and any high or come-down advances.');
+  await expect(page.locator('#clinic-note')).toHaveText('One day passes: debt does not grow, bank pays no interest, and any high or come-down advances.');
   await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
   await expect(page.locator('#clinic-modal')).toBeHidden();
 
@@ -318,15 +318,15 @@ test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run
   await expect(page.locator('#gameover-title')).toHaveText('RETIRED');
   await expect(page.locator('#gameover-subtitle')).toHaveText('You retired on Day 32. Your final score is locked in.');
   await expect(page.locator('#end-mode')).toHaveText('FREE PLAY');
-  await expect(page.locator('#end-total')).toHaveText('$49,950');
+  await expect(page.locator('#end-total')).toHaveText('$49,900');
   await expect(page.locator('#end-debt')).toHaveText('$1,100');
   await expect(page.locator('#gameover-freeplay-wrap')).toBeHidden();
   expect(await page.evaluate(key => localStorage.getItem(key), SAVE_KEY)).toBeNull();
   const history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), HISTORY_KEY);
   expect(history.runs).toHaveLength(2);
-  expect(history.runs[0]).toMatchObject({ mode: 'freeplay', day: 32, result: 'retired', score: 49950 });
+  expect(history.runs[0]).toMatchObject({ mode: 'freeplay', day: 32, result: 'retired', score: 49900 });
   expect(history.runs[1]).toMatchObject({ mode: 'classic', day: 30, result: 'survived', score: 48900 });
-  expect(history.bestScores).toEqual({ classic: 48900, hard: null, daily: null, freeplay: 49950 });
+  expect(history.bestScores).toEqual({ classic: 48900, hard: null, daily: null, freeplay: 49900 });
   await expect(page.locator('#run-history-list > div').first()).toContainText('FREE PLAY • Day 32 • Retired');
 
   // A fresh CLASSIC run does not show the RETIRE button.
@@ -334,6 +334,51 @@ test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-retire-wrap')).toBeHidden();
+});
+
+test('free play: borrowing from Moe and banking it does not grow money', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    state.day = 30;
+    state.cash = 50000;
+    state.bank = 0;
+    state.debt = 1000;
+    updateUI();
+  });
+
+  await travelTo(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await page.locator('#freeplay-btn').click();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+
+  // Borrow from Moe, then put the borrowed cash in the bank.
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  await page.locator('#shark-modal button').filter({ hasText: 'BORROW $2,000' }).click();
+  await page.locator('#shark-modal [aria-label="Close Loan Shark"]').click();
+  await expect(page.locator('#shark-modal')).toBeHidden();
+  await page.locator('#nav-bank').click();
+  await expect(page.locator('#bank-modal')).toBeVisible();
+  await expect(page.locator('#bank-subtitle')).toHaveText('Secure your cash • No interest in Free Play');
+  await page.locator('#bank-deposit-btn').click();
+  await expect(page.locator('#bank-bal-display')).toHaveText('$52,000');
+  await page.locator('#bank-modal [aria-label="Close Bank"]').click();
+  await expect(page.locator('#bank-modal')).toBeHidden();
+
+  // With empty pockets and no drugs, a day passes but money and debt do not change.
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3100 });
+  await travelTo(page, 'MIAMI');
+  expect(await readState(page)).toMatchObject({ mode: 'freeplay', cash: 0, bank: 52000, debt: 3100 });
+
+  // Retiring locks in the same score: bank still counts and debt still counts.
+  await page.locator('#trap-house-btn').click();
+  await page.locator('#retire-btn').click();
+  await expect(page.locator('#retire-confirm-modal')).toBeVisible();
+  await page.locator('#retire-confirm-btn').click();
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#end-bank')).toHaveText('$52,000');
+  await expect(page.locator('#end-debt')).toHaveText('$3,100');
+  await expect(page.locator('#end-total')).toHaveText('$48,900');
 });
 
 test('saves: an older v3 save without a mode loads as CLASSIC, and an unknown mode starts a new run', async ({ page }) => {

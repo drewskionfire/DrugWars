@@ -1069,6 +1069,7 @@ test('in-game messages replace browser alerts for trade errors and can be dismis
 test('bank and debt: deposit, 5% bank growth, 10% debt growth, withdraw, borrow, and repay', async ({ page }) => {
   await setRandom(page, 0.99);
   await openBank(page);
+  await expect(page.locator('#bank-subtitle')).toHaveText('Secure your cash • Earn 5% daily interest');
   await expect(page.locator('#bank-cash-display')).toHaveText('$2,000');
   await expect(page.locator('#bank-bal-display')).toHaveText('$0');
   await expect(page.locator('#bank-withdraw-btn')).toBeDisabled();
