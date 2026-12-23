@@ -146,6 +146,7 @@ test('stealth delivery preserves inventory', async ({ page }) => {
   await page.locator('#nav-travel').click();
   await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveAttribute('title', 'Free, guaranteed');
   await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
   const inventory = await page.evaluate(() => state.inventory.cocaine);
@@ -249,6 +250,7 @@ test('large loads of 50 units offer boat and aircraft delivery', async ({ page }
   await openTransitToAtlanta(page);
   await expect(page.getByRole('button', { name: 'SHIP BY BOAT', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toHaveAttribute('title', 'Free, guaranteed 100%');
   await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true }).click();

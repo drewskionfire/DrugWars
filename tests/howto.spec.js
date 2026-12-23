@@ -97,6 +97,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
   await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');
   await expect(modal).toContainText('Crossing a state line with drugs opens a shipping screen.');
+  await expect(modal).toContainText('Every shipping option is free.');
   await expect(modal).toContainText('Courier works 60% of the time.');
   await expect(modal).toContainText('A large load of 50 or more units of one drug uses Ship by Boat (75% success) or Aircraft Delivery (100% success).');
   await expect(modal).toContainText('A failed shipment is seized by police (you can buy it back) or partly stolen by rivals (they leave 25% to 75%).');

@@ -3567,11 +3567,11 @@ function openTransitModal(dest) {
         const options = large
             ? [
                 { key: 'boat', label: 'SHIP BY BOAT', desc: 'Cheap, less reliable' },
-                { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Guaranteed 100%' }
+                { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Free, guaranteed 100%' }
             ]
             : [
                 { key: 'courier', label: 'COURIER', desc: 'Cheap, risky' },
-                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Expensive, guaranteed' }
+                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Free, guaranteed' }
             ];
         options.forEach(option => {
             const button = document.createElement('button');
