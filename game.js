@@ -209,6 +209,11 @@ const CAREER_BADGES = [
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
     { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' }
 ];
+// Save backups let players move a run, career stats, and run history to
+// another browser with a copy-paste code. The code holds no daily results.
+const BACKUP_APP = 'drugwars-backup';
+const BACKUP_CODE_PREFIX = 'DWB1.';
+const BACKUP_VERSION = 1;
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
@@ -235,6 +240,7 @@ const MODAL_IDS = [
     'transit-modal',
     'buyback-modal',
     'career-modal',
+    'backup-modal',
     'gameover-modal',
     'restart-confirm-modal'
 ];
@@ -997,24 +1003,10 @@ function createEmptyBestScores() {
     return Object.fromEntries(Object.keys(RUN_MODES).map(modeId => [modeId, null]));
 }
 
-function loadRunHistory() {
-    const empty = { bestScores: createEmptyBestScores(), runs: [] };
-    let raw = null;
-    try {
-        raw = localStorage.getItem(RUN_HISTORY_STORAGE_KEY);
-    } catch {
-        return empty;
-    }
-    if (!raw) return empty;
-    let data;
-    try {
-        data = JSON.parse(raw);
-    } catch {
-        return empty;
-    }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return empty;
+function normalizeRunHistory(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
     const isLegacy = data.version === 1;
-    if (!isLegacy && data.version !== RUN_HISTORY_VERSION) return empty;
+    if (!isLegacy && data.version !== RUN_HISTORY_VERSION) return null;
     const runs = Array.isArray(data.runs)
         ? data.runs.filter(isValidRunRecord).slice(0, RUN_HISTORY_LIMIT).map(run => ({ ...run, mode: run.mode || DEFAULT_RUN_MODE }))
         : [];
@@ -1039,6 +1031,24 @@ function loadRunHistory() {
         }
     }
     return { bestScores, runs };
+}
+
+function loadRunHistory() {
+    const empty = { bestScores: createEmptyBestScores(), runs: [] };
+    let raw = null;
+    try {
+        raw = localStorage.getItem(RUN_HISTORY_STORAGE_KEY);
+    } catch {
+        return empty;
+    }
+    if (!raw) return empty;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return empty;
+    }
+    return normalizeRunHistory(data) || empty;
 }
 
 function saveRunHistory(history) {
@@ -1090,23 +1100,9 @@ function createEmptyCareerData() {
     };
 }
 
-function loadCareerData() {
-    const empty = createEmptyCareerData();
-    let raw = null;
-    try {
-        raw = localStorage.getItem(CAREER_STORAGE_KEY);
-    } catch {
-        return empty;
-    }
-    if (!raw) return empty;
-    let data;
-    try {
-        data = JSON.parse(raw);
-    } catch {
-        return empty;
-    }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return empty;
-    if (data.version !== CAREER_VERSION) return empty;
+function normalizeCareerData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    if (data.version !== CAREER_VERSION) return null;
     const stats = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats) ? data.stats : {};
     const isCount = value => Number.isInteger(value) && value >= 0;
     const career = createEmptyCareerData();
@@ -1123,6 +1119,24 @@ function loadCareerData() {
         });
     }
     return career;
+}
+
+function loadCareerData() {
+    const empty = createEmptyCareerData();
+    let raw = null;
+    try {
+        raw = localStorage.getItem(CAREER_STORAGE_KEY);
+    } catch {
+        return empty;
+    }
+    if (!raw) return empty;
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return empty;
+    }
+    return normalizeCareerData(data) || empty;
 }
 
 function saveCareerData(data) {
@@ -1286,6 +1300,94 @@ function renderCareer() {
     renderCareerBadges(document.getElementById('gameover-badge-list'), { compact: true });
 }
 
+function encodeBackupCode(payload) {
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return `${BACKUP_CODE_PREFIX}${btoa(binary)}`;
+}
+
+// Returns null for an invalid code, an { error } object for a valid code that
+// cannot be restored, or the normalized save data from a good code.
+function decodeBackupCode(code) {
+    const compact = String(code ?? '').replace(/\s+/g, '');
+    if (!compact.startsWith(BACKUP_CODE_PREFIX)) return null;
+    const body = compact.slice(BACKUP_CODE_PREFIX.length);
+    if (!body) return null;
+    let data;
+    try {
+        const binary = atob(body);
+        const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+        data = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+        return null;
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    if (data.app !== BACKUP_APP || data.version !== BACKUP_VERSION) return null;
+    const backup = { save: null, history: null, career: null };
+    if (data.save !== null && data.save !== undefined) {
+        const savedGame = parseSavedGame(JSON.stringify(data.save));
+        if (!savedGame) return null;
+        if (savedGame.mode === DAILY_MODE_ID && hasCompletedDailyChallenge(savedGame.dailyDate)) {
+            return { error: 'This backup is a completed Daily Challenge run. It cannot be restored.' };
+        }
+        backup.save = data.save;
+    }
+    if (data.history !== null && data.history !== undefined) {
+        const history = normalizeRunHistory(data.history);
+        if (!history) return null;
+        backup.history = history;
+    }
+    if (data.career !== null && data.career !== undefined) {
+        const career = normalizeCareerData(data.career);
+        if (!career) return null;
+        backup.career = career;
+    }
+    if (!backup.save && !backup.history && !backup.career) return null;
+    return backup;
+}
+
+function getBackupSavedGame() {
+    try {
+        const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return parseSavedGame(JSON.stringify(data)) ? data : null;
+    } catch {
+        return null;
+    }
+}
+
+function buildBackupCode() {
+    const history = loadRunHistory();
+    const career = loadCareerData();
+    return encodeBackupCode({
+        app: BACKUP_APP,
+        version: BACKUP_VERSION,
+        exportedAt: Date.now(),
+        save: getBackupSavedGame(),
+        history: { version: RUN_HISTORY_VERSION, bestScores: history.bestScores, runs: history.runs },
+        career: { version: CAREER_VERSION, stats: career.stats, badges: career.badges }
+    });
+}
+
+function getBackupSummaryText(save) {
+    const career = loadCareerData();
+    const history = loadRunHistory();
+    const badgeCount = getUnlockedBadgeCount(career);
+    const parts = [];
+    if (save) {
+        const isFreePlay = save.mode === RUN_MODES.freeplay.id;
+        const dayText = isFreePlay || !Number.isInteger(save.maxDays) ? `Day ${save.day}` : `Day ${save.day} of ${save.maxDays}`;
+        parts.push(`Active run: ${getRunMode(save.mode || DEFAULT_RUN_MODE).name}, ${dayText}, ${save.location}`);
+    } else {
+        parts.push('No active run');
+    }
+    parts.push(`career stats (${badgeCount} / ${CAREER_BADGES.length} badges)`);
+    parts.push(`run history (${history.runs.length} ${history.runs.length === 1 ? 'run' : 'runs'})`);
+    return `Includes: ${parts.join(' • ')}`;
+}
+
 function isValidDailyResult(record) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
     if (!Number.isInteger(record.score)) return false;
@@ -1371,31 +1473,34 @@ function buildDailyShareLine(record) {
     return `Drug Wars Daily ${dateKey} | ${formatMoney(record.score)} | Day ${record.day} | ${getRunResultLabel(record.result)} | ${getScoreRank(record.score)}`;
 }
 
+async function copyTextToClipboard(text) {
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {}
+    let copied = false;
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    try {
+        copied = document.execCommand('copy');
+    } catch {}
+    helper.remove();
+    return copied;
+}
+
 async function copyDailyResult() {
     const line = document.getElementById('daily-share-line')?.textContent || '';
     const button = document.getElementById('daily-share-btn');
     const status = document.getElementById('daily-share-status');
     if (!line) return;
-    let copied = false;
-    try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(line);
-            copied = true;
-        }
-    } catch {}
-    if (!copied) {
-        const helper = document.createElement('textarea');
-        helper.value = line;
-        helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-        helper.select();
-        try {
-            copied = document.execCommand('copy');
-        } catch {}
-        helper.remove();
-    }
+    const copied = await copyTextToClipboard(line);
     if (button) button.textContent = copied ? 'COPIED!' : 'COPY RESULT';
     if (status) {
         status.classList.remove('hidden');
@@ -4202,6 +4307,98 @@ function closeCareerModal() {
     document.getElementById('trap-house-modal')?.classList.remove('hidden');
     highlightNav('market');
     renderTrapHouse();
+}
+
+function setBackupStatus(text, type = 'success') {
+    const status = document.getElementById('backup-status');
+    if (!status) return;
+    status.classList.remove('hidden');
+    status.className = `text-[10px] leading-snug ${type === 'danger' ? 'text-rose-300' : 'text-emerald-400'}`;
+    status.textContent = text;
+}
+
+function clearBackupStatus() {
+    const status = document.getElementById('backup-status');
+    if (!status) return;
+    status.classList.add('hidden');
+    status.textContent = '';
+}
+
+function renderBackupModal() {
+    const output = document.getElementById('backup-code-output');
+    const input = document.getElementById('backup-code-input');
+    const summary = document.getElementById('backup-summary');
+    const copyBtn = document.getElementById('copy-backup-btn');
+    if (output) output.value = buildBackupCode();
+    if (input) input.value = '';
+    if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
+    if (copyBtn) copyBtn.textContent = 'COPY CODE';
+    clearBackupStatus();
+}
+
+function openBackupModal() {
+    saveGame();
+    hideAllPopups();
+    document.getElementById('backup-modal')?.classList.remove('hidden');
+    highlightNav('market');
+    renderBackupModal();
+}
+
+function closeBackupModal() {
+    document.getElementById('backup-modal')?.classList.add('hidden');
+    document.getElementById('trap-house-modal')?.classList.remove('hidden');
+    highlightNav('market');
+    renderTrapHouse();
+}
+
+async function copyBackupCode() {
+    const output = document.getElementById('backup-code-output');
+    const button = document.getElementById('copy-backup-btn');
+    if (!output || !output.value) return;
+    const copied = await copyTextToClipboard(output.value);
+    if (button) button.textContent = copied ? 'COPIED!' : 'COPY CODE';
+    setBackupStatus(copied ? 'Backup code copied to clipboard.' : 'Could not copy. Select the code and copy it.', copied ? 'success' : 'danger');
+}
+
+function importBackupCode() {
+    const input = document.getElementById('backup-code-input');
+    const rawCode = input ? input.value.trim() : '';
+    if (!rawCode) {
+        setBackupStatus('Paste a backup code first.', 'danger');
+        return;
+    }
+    const backup = decodeBackupCode(rawCode);
+    if (!backup) {
+        setBackupStatus('That backup code is not valid.', 'danger');
+        return;
+    }
+    if (backup.error) {
+        setBackupStatus(backup.error, 'danger');
+        return;
+    }
+    if (backup.career) saveCareerData(backup.career);
+    if (backup.history) saveRunHistory(backup.history);
+    if (backup.save) {
+        try {
+            localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(backup.save));
+        } catch {
+            setBackupStatus('Could not store the backup in this browser.', 'danger');
+            return;
+        }
+        if (!resumeSavedGame()) {
+            clearSavedGame();
+            setBackupStatus('Could not restore the saved run.', 'danger');
+            return;
+        }
+        dismissGameMessage();
+        showGameMessage(`Backup restored — Day ${state.day} in ${state.location}.`, 'success');
+        return;
+    }
+    updateUI();
+    if (input) input.value = '';
+    const summary = document.getElementById('backup-summary');
+    if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
+    setBackupStatus('Backup restored: career stats and run history. This backup had no active run.', 'success');
 }
 
 function renderTrapHouse() {
