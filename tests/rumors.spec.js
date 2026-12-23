@@ -262,7 +262,7 @@ test('the Price Radar shows the day rumors, How to Play explains them, and old s
   await expect(radar).toBeVisible();
   await expect(radar).toContainText("Today's rumors — may be wrong (Day 1)");
   expect(await radar.locator('[data-rumor]').allTextContents()).toEqual(day1.texts.map(text => `• ${text}`));
-  await expect(radar).toContainText('Check your notebook prices below before you travel.');
+  await expect(radar).toContainText('Check the city prices below before you travel.');
   await page.locator('#price-compare-modal [aria-label="Close Price Comparison"]').click();
   await expect(page.locator('#price-compare-modal')).toBeHidden();
 
@@ -274,7 +274,7 @@ test('the Price Radar shows the day rumors, How to Play explains them, and old s
   await expect(help).toContainText('Most rumors are true, but some are wrong.');
   await expect(help).toContainText('A cheap rumor is true when that city has the lowest price for the drug that day.');
   await expect(help).toContainText('A pays well rumor is true when that city has the highest price that day.');
-  await expect(help).toContainText('Check the PRICE RADAR and your notebook before you spend a day on a trip.');
+  await expect(help).toContainText('Check the PRICE RADAR before you spend a day on a trip.');
   await expect(help).toContainText('Rumors never name faction drugs.');
   await page.locator('#howto-start-btn').click();
   await expect(page.locator('#howto-modal')).toBeHidden();
@@ -293,6 +293,7 @@ test('the Price Radar shows the day rumors, How to Play explains them, and old s
     });
     const badSave = { ...base, rumors: [{ drugId: 'nope', city: 'MIAMI', kind: 'cheap' }] };
     const parsedValid = parseSavedGame(withRumors([valid]));
+    const newDrugValid = parseSavedGame(withRumors([{ drugId: 'crystal-meth', city: 'MIAMI', kind: 'cheap' }]));
     return {
       storedVersion: base.version,
       storedRumors: base.rumors,
@@ -300,7 +301,7 @@ test('the Price Radar shows the day rumors, How to Play explains them, and old s
       badDrug: parseSavedGame(withRumors([{ drugId: 'nope', city: 'MIAMI', kind: 'cheap' }])),
       factionDrug: parseSavedGame(withRumors([{ drugId: 'flake', city: 'MIAMI', kind: 'cheap' }])),
       badKind: parseSavedGame(withRumors([{ drugId: 'weed', city: 'MIAMI', kind: 'best' }])),
-      notSoldThere: parseSavedGame(withRumors([{ drugId: 'crystal-meth', city: 'MIAMI', kind: 'cheap' }])),
+      newDrugRumor: newDrugValid ? newDrugValid.rumors : null,
       unknownCity: parseSavedGame(withRumors([{ drugId: 'weed', city: 'NOPE', kind: 'cheap' }])),
       notArray: parseSavedGame(withRumors('weed')),
       tooMany: parseSavedGame(withRumors([
@@ -318,7 +319,7 @@ test('the Price Radar shows the day rumors, How to Play explains them, and old s
   expect(checks.badDrug).toBeNull();
   expect(checks.factionDrug).toBeNull();
   expect(checks.badKind).toBeNull();
-  expect(checks.notSoldThere).toBeNull();
+  expect(checks.newDrugRumor).toEqual([{ drugId: 'crystal-meth', city: 'MIAMI', kind: 'cheap' }]);
   expect(checks.unknownCity).toBeNull();
   expect(checks.notArray).toBeNull();
   expect(checks.tooMany).toBeNull();

@@ -352,7 +352,7 @@ test('highs: high details and trade sheet fit a 320px phone', async ({ page }) =
     };
   });
   expect(marketLayout.listOverflow).toBe(false);
-  expect(marketLayout.cards).toHaveLength(11);
+  expect(marketLayout.cards).toHaveLength(12);
   for (const card of marketLayout.cards) {
     expect(card.overflowX, `${card.name} market card overflow`).toBe(false);
   }

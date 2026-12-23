@@ -20,23 +20,6 @@ const DRUG_ICON_FILES = {
   redrock: 'red-rock',
 };
 const NEW_DRUGS = ['painkillers', 'morphine', 'crystal-meth'];
-const EXPECTED_AVAILABILITY = {
-  painkillers: {
-    FL: ['MIAMI', 'FT. LAUDERDALE', 'WEST PALM BEACH', 'TALLAHASSEE', 'JACKSONVILLE', 'GAINESVILLE'],
-    GA: ['ATLANTA', 'SAVANNAH'],
-    TX: ['DALLAS', 'HOUSTON', 'AUSTIN'],
-  },
-  morphine: {
-    FL: ['MIAMI', 'FT. LAUDERDALE', 'JACKSONVILLE'],
-    GA: ['ATLANTA'],
-    TX: ['DALLAS', 'HOUSTON', 'AUSTIN'],
-  },
-  'crystal-meth': {
-    FL: ['PALM BAY', 'LAKE CITY', 'GAINESVILLE', 'PANAMA CITY'],
-    GA: ['SAVANNAH'],
-    TX: ['AUSTIN'],
-  },
-};
 
 test.beforeEach(async ({ page }) => {
   page._dialogs = [];
@@ -103,7 +86,7 @@ async function travelTo(page, destination) {
   await expect(page.locator('#police-modal')).toBeHidden();
 }
 
-test('new drugs have set values, highs, and availability by city and state', async ({ page }) => {
+test('new drugs have set values, highs, and sell in every city', async ({ page }) => {
   const info = await page.evaluate(() => ({
     drugs: DRUG_DATA.map(drug => ({
       id: drug.id,
@@ -112,7 +95,7 @@ test('new drugs have set values, highs, and availability by city and state', asy
       high: drug.high,
       miamiPrice: getStartingPrice('MIAMI', drug.id),
     })),
-    availability: DRUG_AVAILABILITY,
+    availability: Object.fromEntries(DRUG_DATA.map(drug => [drug.id, LOCATION_NAMES.filter(loc => isDrugAvailableInLocation(drug.id, loc))])),
     helpText: getDrugAvailabilityHelpText(),
     locations: LOCATIONS,
     accounted: Object.fromEntries(LOCATION_NAMES.map(loc => [loc, getAccountedDrugsForLocation(loc).map(drug => drug.id)])),
@@ -141,50 +124,54 @@ test('new drugs have set values, highs, and availability by city and state', asy
     miamiPrice: 1250,
   });
 
-  const flatAvailability = Object.fromEntries(Object.entries(EXPECTED_AVAILABILITY)
-    .map(([drugId, states]) => [drugId, Object.values(states).flat()]));
-  expect(info.availability).toEqual(flatAvailability);
-  for (const [drugId, cities] of Object.entries(flatAvailability)) {
+  const allLocations = info.locations.map(loc => loc.name);
+  for (const drug of info.drugs) {
+    expect(info.availability[drug.id], `${drug.id} sells in every city`).toEqual(allLocations);
     for (const loc of info.locations) {
-      const shouldSell = cities.includes(loc.name);
-      expect(info.accounted[loc.name].includes(drugId), `${drugId} in ${loc.name}`).toBe(shouldSell);
+      expect(info.accounted[loc.name].includes(drug.id), `${drug.id} in ${loc.name}`).toBe(true);
     }
   }
-
-  // The How to Play text is built from the availability data, grouped by state.
-  const drugNames = { painkillers: 'PAINKILLERS', morphine: 'MORPHINE', 'crystal-meth': 'CRYSTAL METH' };
-  const stateNames = { FL: 'FLORIDA', GA: 'GEORGIA', TX: 'TEXAS' };
-  const stateParts = Object.entries(EXPECTED_AVAILABILITY).map(([drugId, states]) => {
-    const parts = Object.entries(states).map(([code, cities]) => `${stateNames[code]} (${cities.join(', ')})`);
-    return `${drugNames[drugId]}: ${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
-  });
-  expect(info.helpText).toContain(`${stateParts.join('. ')}. Compare Prices shows Not sold here for cities that do not sell that drug, and No price yet for cities where you have not checked the price.`);
+  expect(info.helpText).toBe(`Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today's buy price for every regular drug in all 15 cities, with arrows against your current city.`);
 });
 
-test('market and Compare Prices show only local stock and mark missing cities', async ({ page }) => {
+test('market sells every regular drug in every city and Compare Prices shows all city prices', async ({ page }) => {
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
   let names = await marketCardNames(page);
   expect(names).toContain('PAINKILLERS');
   expect(names).toContain('MORPHINE');
-  expect(names).not.toContain('CRYSTAL METH');
+  expect(names).toContain('CRYSTAL METH');
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
   await expect(page.locator('#market-list > div').filter({ hasText: 'PAINKILLERS' })).toContainText('$260');
   await expect(page.locator('#market-list > div').filter({ hasText: 'MORPHINE' })).toContainText('$4,200');
+  await expect(page.locator('#market-list > div').filter({ hasText: 'CRYSTAL METH' })).toContainText('$1,250');
   await closeMarket(page);
 
   await openCompare(page);
   await expect(page.locator('#price-comparison-list > div')).toHaveCount(11);
-  const crystalCard = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
-  await expect(crystalCard).toContainText('Here (MIAMI): Not sold here');
-  const crystalRows = crystalCard.locator('.grid.grid-cols-2 > div');
-  await expect(crystalRows.nth(0)).toContainText('Not sold here');
-  await expect(crystalRows.nth(1)).toContainText('Not sold here');
-  await expect(crystalRows.nth(8)).toContainText('No price yet');
-  await expect(crystalRows.nth(8)).not.toContainText('Not sold here');
+  const cards = page.locator('#price-comparison-list > div');
+  for (let i = 0; i < 11; i += 1) {
+    const card = cards.nth(i);
+    await expect(card).toContainText('Here (MIAMI): $');
+    await expect(card).not.toContainText('No price yet');
+    await expect(card).not.toContainText('Not sold here');
+    const rows = card.locator('.grid.grid-cols-2 > div');
+    await expect(rows).toHaveCount(15);
+    for (let j = 0; j < 15; j += 1) {
+      await expect(rows.nth(j), `card ${i} row ${j}`).toContainText('$');
+    }
+  }
 
+  const crystalCard = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
+  await expect(crystalCard).toContainText('Here (MIAMI): $1,250');
+  const crystalRows = crystalCard.locator('.grid.grid-cols-2 > div');
+  await expect(crystalRows.nth(0)).toContainText('MIAMI');
+  await expect(crystalRows.nth(0)).toContainText('$1,250');
+  await expect(crystalRows.nth(8)).toContainText('GAINESVILLE');
+  await expect(crystalRows.nth(8)).toContainText('$');
+  await expect(crystalCard.locator('[title]')).not.toHaveCount(0);
   const painkillerCard = page.locator('#price-comparison-list > div').filter({ hasText: 'PAINKILLERS' });
   await expect(painkillerCard).toContainText('Here (MIAMI): $260');
-  await expect(painkillerCard.locator('.grid.grid-cols-2 > div').nth(8)).toContainText('No price yet');
   await closeCompare(page);
 
   await travelTo(page, 'LAKE CITY');
@@ -192,27 +179,26 @@ test('market and Compare Prices show only local stock and mark missing cities', 
   await expect(page.locator('#street-market-modal')).toBeVisible();
   names = await marketCardNames(page);
   expect(names).toContain('CRYSTAL METH');
-  expect(names).not.toContain('PAINKILLERS');
-  expect(names).not.toContain('MORPHINE');
+  expect(names).toContain('PAINKILLERS');
+  expect(names).toContain('MORPHINE');
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
   await closeMarket(page);
 
   await openCompare(page);
   const lakeCrystal = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
   await expect(lakeCrystal).toContainText('Here (LAKE CITY): $');
-  await expect(lakeCrystal.locator('.grid.grid-cols-2 > div').nth(0)).toContainText('Not sold here');
+  await expect(lakeCrystal.locator('.grid.grid-cols-2 > div').nth(0)).toContainText('$');
   const lakePainkillers = page.locator('#price-comparison-list > div').filter({ hasText: 'PAINKILLERS' });
-  await expect(lakePainkillers).toContainText('Here (LAKE CITY): Not sold here');
-  await expect(lakePainkillers.locator('[title]')).toHaveCount(0);
+  await expect(lakePainkillers).toContainText('Here (LAKE CITY): $');
+  await expect(lakePainkillers).not.toContainText('Not sold here');
   await closeCompare(page);
 
-  // Back in MIAMI, a drug not sold here shows no price arrows against visited cities.
+  // Back in MIAMI, every drug compares against the current city in all 15 cities.
   await travelTo(page, 'MIAMI');
   await openCompare(page);
   const miamiCrystal = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
-  await expect(miamiCrystal).toContainText('Here (MIAMI): Not sold here');
-  await expect(miamiCrystal.locator('[title]')).toHaveCount(0);
-  await expect(miamiCrystal.locator('.grid.grid-cols-2 > div').nth(5)).toContainText('DAY 2');
-  // A drug sold in both cities still compares against the current city.
+  await expect(miamiCrystal).toContainText('Here (MIAMI): $');
+  await expect(miamiCrystal.locator('[title]')).not.toHaveCount(0);
   const miamiCocaine = page.locator('#price-comparison-list > div').filter({ hasText: 'COCAINE' });
   await expect(miamiCocaine.locator('[title="Lower than MIAMI"]')).not.toHaveCount(0);
   await closeCompare(page);
@@ -306,7 +292,7 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
   };
 
   const miamiIcons = await collectMarketIcons('MIAMI');
-  expect(miamiIcons).toHaveLength(11);
+  expect(miamiIcons).toHaveLength(12);
   expect(miamiIcons.find(icon => icon.id === 'flake').src).toBe('./assets/drug-icons/svg/pure-flake.svg');
 
   await openCompare(page);
@@ -427,6 +413,7 @@ test('an older version 3 save without the new drugs loads and fills start prices
   await openCompare(page);
   const painkillers = page.locator('#price-comparison-list > div').filter({ hasText: 'PAINKILLERS' });
   await expect(painkillers).toContainText('Here (FT. LAUDERDALE): $265');
-  await expect(painkillers.locator('.grid.grid-cols-2 > div').nth(0)).toContainText('No price yet');
+  await expect(painkillers.locator('.grid.grid-cols-2 > div').nth(0)).toContainText('$260');
+  await expect(painkillers).not.toContainText('No price yet');
   await closeCompare(page);
 });

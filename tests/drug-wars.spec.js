@@ -304,7 +304,7 @@ async function expectFreshGame(page) {
 test('locations: starts in Miami with 15 cities across three states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('1 of 15 cities visited • Last seen prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 1 prices');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([
@@ -543,7 +543,7 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
-  await expect(page.locator('#market-list > div')).toHaveCount(11);
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
   await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
   await expect(syrupCard).toContainText('$9,000');
@@ -963,7 +963,7 @@ test('trading: buy and sell update cash, inventory, coat, and totals correctly',
 
   await page.locator('#nav-market').click();
   await expect(page.locator('#street-market-modal')).toBeVisible();
-  await expect(page.locator('#market-list > div')).toHaveCount(11);
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
   const weedCard = page.locator('#market-list > div').filter({ hasText: 'WEED' });
   await expect(weedCard).toContainText('$550');
   await expect(weedCard).toContainText('Own: 0');
