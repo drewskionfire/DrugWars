@@ -188,12 +188,14 @@ const FACTION_AMBUSH_FINE = 2000;
 const FACTION_FAVOR_POOL = {
     FL: { factionId: 'fl-cartel', title: 'CARTEL FLAKE RUN', drugId: 'flake', quantity: 1, destination: 'ATLANTA', days: 5, rewardCash: 32000, rewardRespect: 25 },
     GA: { factionId: 'ga-ministries', title: 'HARVEST SYRUP RUN', drugId: 'syrup', quantity: 2, destination: 'DALLAS', days: 5, rewardCash: 19000, rewardRespect: 25 },
-    TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 }
+    TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 },
+    AL: { factionId: 'al-front', title: 'PATRIOT MOONSHINE RUN', drugId: 'moonshine', quantity: 1, destination: 'TALLAHASSEE', days: 5, rewardCash: 15000, rewardRespect: 25 }
 };
 const FACTION_TIP_DRUGS = {
     FL: 'cocaine',
     GA: 'weed',
-    TX: 'peyote'
+    TX: 'peyote',
+    AL: 'speed'
 };
 // Career stats and badges are lifetime progress saved in the browser. They stay
 // across runs and restarts, and they never change the version 3 run save.
@@ -210,8 +212,8 @@ const CAREER_BADGES = [
     { id: 'corner_boss', name: 'CORNER BOSS', desc: 'Finish a run with a score of $10,000 or more.' },
     { id: 'big_payday', name: 'BIG PAYDAY', desc: 'Make one sale profit of $25,000 or more.' },
     { id: 'deep_pockets', name: 'DEEP POCKETS', desc: 'Pay one fine of $5,000 or more.' },
-    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 15 cities.' },
-    { id: 'three_friends', name: 'THREE FRIENDS', desc: 'Reach Friendly with all 3 factions in one run.' },
+    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 25 cities.' },
+    { id: 'three_friends', name: 'FOUR FRIENDS', desc: 'Reach Friendly with all 4 factions in one run.' },
     { id: 'kingpin', name: 'KINGPIN', desc: 'Reach 600 respect in one run.' },
     { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
@@ -356,14 +358,25 @@ const LOCATIONS = [
     { name: 'SAVANNAH', danger: false, state: 'GA' },
     { name: 'DALLAS', danger: true, state: 'TX' },
     { name: 'HOUSTON', danger: true, state: 'TX' },
-    { name: 'AUSTIN', danger: false, state: 'TX' }
+    { name: 'AUSTIN', danger: false, state: 'TX' },
+    { name: 'HUNTSVILLE', danger: false, state: 'AL' },
+    { name: 'MOBILE', danger: true, state: 'AL' },
+    { name: 'BIRMINGHAM', danger: true, state: 'AL' },
+    { name: 'MONTGOMERY', danger: false, state: 'AL' },
+    { name: 'ANNISTON', danger: false, state: 'AL' },
+    { name: 'SELMA', danger: true, state: 'AL' },
+    { name: 'TALLADEGA', danger: false, state: 'AL' },
+    { name: 'TUSKEGEE', danger: false, state: 'AL' },
+    { name: 'FAIRFIELD', danger: true, state: 'AL' },
+    { name: 'BESSEMER', danger: true, state: 'AL' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
 // Every regular drug is sold in every city. Faction exclusive drugs sell in every city of their state.
 const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
-    TX: 'TEXAS'
+    TX: 'TEXAS',
+    AL: 'ALABAMA'
 };
 // Each city has a starting price for every drug. The city gaps are kept close
 // (no drug starts more than 20% higher in one city than another) so the daily
@@ -384,7 +397,17 @@ const CITY_START_PRICES = {
     'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840, painkillers: 280, morphine: 4500, 'crystal-meth': 1310 },
     'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830, painkillers: 252, morphine: 4050, 'crystal-meth': 1240 },
     'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850, painkillers: 246, morphine: 3920, 'crystal-meth': 1210 },
-    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, painkillers: 256, morphine: 4180, 'crystal-meth': 1270 }
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, painkillers: 256, morphine: 4180, 'crystal-meth': 1270 },
+    'HUNTSVILLE': { cocaine: 19400, heroin: 9000, acid: 1980, weed: 540, speed: 164, ludes: 35, pcp: 520, peyote: 800, painkillers: 262, morphine: 4100, 'crystal-meth': 1210 },
+    'MOBILE': { cocaine: 20000, heroin: 8850, acid: 2020, weed: 560, speed: 152, ludes: 35, pcp: 535, peyote: 790, painkillers: 250, morphine: 4200, 'crystal-meth': 1240 },
+    'BIRMINGHAM': { cocaine: 20500, heroin: 9200, acid: 1960, weed: 565, speed: 160, ludes: 36, pcp: 515, peyote: 810, painkillers: 258, morphine: 4280, 'crystal-meth': 1260 },
+    'MONTGOMERY': { cocaine: 19600, heroin: 9100, acid: 2000, weed: 550, speed: 156, ludes: 34, pcp: 525, peyote: 795, painkillers: 266, morphine: 4150, 'crystal-meth': 1190 },
+    'ANNISTON': { cocaine: 19200, heroin: 8950, acid: 1940, weed: 530, speed: 162, ludes: 34, pcp: 510, peyote: 775, painkillers: 254, morphine: 4020, 'crystal-meth': 1170 },
+    'SELMA': { cocaine: 19900, heroin: 9050, acid: 1910, weed: 525, speed: 150, ludes: 33, pcp: 505, peyote: 780, painkillers: 246, morphine: 3960, 'crystal-meth': 1160 },
+    'TALLADEGA': { cocaine: 19500, heroin: 8900, acid: 2040, weed: 535, speed: 166, ludes: 35, pcp: 528, peyote: 785, painkillers: 258, morphine: 4080, 'crystal-meth': 1230 },
+    'TUSKEGEE': { cocaine: 19150, heroin: 9150, acid: 1950, weed: 545, speed: 168, ludes: 34, pcp: 518, peyote: 770, painkillers: 270, morphine: 4180, 'crystal-meth': 1195 },
+    'FAIRFIELD': { cocaine: 20300, heroin: 8980, acid: 1930, weed: 570, speed: 158, ludes: 35, pcp: 540, peyote: 820, painkillers: 268, morphine: 4350, 'crystal-meth': 1290 },
+    'BESSEMER': { cocaine: 20700, heroin: 9300, acid: 2060, weed: 555, speed: 154, ludes: 36, pcp: 538, peyote: 830, painkillers: 272, morphine: 4380, 'crystal-meth': 1300 }
 };
 const FACTIONS = [
     {
@@ -409,6 +432,15 @@ const FACTIONS = [
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
         exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/svg/red-rock.svg', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
+    },
+    {
+        id: 'al-front',
+        state: 'AL',
+        name: 'NATIONALIST PATRIOT FRONT',
+        description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
+        sourceDiscounts: { speed: 0.15 },
+        policeSway: 0.10,
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+20% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.20, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -3892,11 +3924,12 @@ function executeTrade() {
 
 // State postcard images. List only files that exist, because a missing file
 // logs a 404 error in the browser console. A state with no entry here shows the
-// cream "Greetings from" text card instead. Add AL / TX lines when those states
-// have cities and their images are in assets/media/.
+// cream "Greetings from" text card instead. Add a TX line when its image is in
+// assets/media/.
 const STATE_POSTCARDS = {
     FL: './assets/media/florida-postcard.jpg',
-    GA: './assets/media/georgia-postcard.jpg'
+    GA: './assets/media/georgia-postcard.jpg',
+    AL: './assets/media/alabama-postcard.jpg'
 };
 
 let activeTravelLoader = null;
@@ -5046,7 +5079,10 @@ function getFactionPriceTip(faction) {
         if (!best || price > best.price) best = { city: loc, price };
     });
     if (!best) return '';
-    const subject = faction.state === 'FL' ? 'The cartel' : faction.state === 'GA' ? 'The ministry' : 'The outlaws';
+    const subject = faction.state === 'FL' ? 'The cartel'
+        : faction.state === 'GA' ? 'The ministry'
+        : faction.state === 'AL' ? 'The front'
+        : 'The outlaws';
     return `Hot tip: ${subject} hears ${drug.name} pays best in ${best.city} today (${formatMoney(best.price)}).`;
 }
 

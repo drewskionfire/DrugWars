@@ -293,7 +293,7 @@ test('a backup with no active run restores career stats and history and keeps th
   await expect(page.locator('#backup-modal')).toBeHidden();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#trap-career-badges')).toHaveText('4 / 12 BADGES');
-  await expect(page.locator('#trap-career-summary')).toHaveText('Runs: 3 • Total profit: $42,000 • Cities: 2 / 15');
+  await expect(page.locator('#trap-career-summary')).toHaveText('Runs: 3 • Total profit: $42,000 • Cities: 2 / 25');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
 

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="jarClip">
+      <path d="M176 168 C152 200 146 236 150 268 C128 296 118 336 122 382 C126 436 176 466 256 466 C336 466 386 436 390 382 C394 336 384 296 362 268 C366 236 360 200 336 168 Z"/>
+    </clipPath>
+    <clipPath id="labelClip">
+      <rect x="156" y="286" width="200" height="112" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-3 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground shadow and hard offset ink shadow -->
+    <ellipse cx="272" cy="472" rx="150" ry="18" fill="#181411"/>
+    <path d="M176 168 C152 200 146 236 150 268 C128 296 118 336 122 382 C126 436 176 466 256 466 C336 466 386 436 390 382 C394 336 384 296 362 268 C366 236 360 200 336 168 Z" transform="translate(12 14)" fill="#181411"/>
+
+    <!-- glass jar -->
+    <path d="M176 168 C152 200 146 236 150 268 C128 296 118 336 122 382 C126 436 176 466 256 466 C336 466 386 436 390 382 C394 336 384 296 362 268 C366 236 360 200 336 168 Z" fill="#f3ead8"/>
+
+    <g clip-path="url(#jarClip)">
+      <rect x="110" y="160" width="300" height="316" fill="#f3ead8"/>
+
+      <!-- amber moonshine -->
+      <path d="M112 272 Q256 296 400 270 L404 480 L108 480 Z" fill="#d98b2b"/>
+      <path d="M112 272 Q256 296 400 270 L402 300 Q256 326 110 302 Z" fill="#f4b24d"/>
+      <path d="M112 272 Q256 296 400 270" fill="none" stroke="#8f5115" stroke-width="6" opacity=".7"/>
+
+      <!-- shaded right side -->
+      <path d="M336 168 C370 214 368 250 356 280 C390 320 398 372 380 428 C360 456 320 470 280 472 L512 472 L512 160 Z" fill="#b46a1e" opacity=".55"/>
+      <path d="M340 170 C376 218 372 254 360 284 C392 324 396 376 378 430 C358 458 318 470 280 472 L512 472 L512 160 Z" fill="url(#htSoft)" opacity=".42"/>
+
+      <!-- left glass highlights -->
+      <path d="M172 218 C160 252 158 282 166 310" fill="none" stroke="#fffaf0" stroke-width="12" opacity=".85"/>
+      <path d="M150 330 C144 360 146 392 158 420" fill="none" stroke="#fffaf0" stroke-width="10" opacity=".72"/>
+
+      <!-- bubbles in the jar -->
+      <circle cx="196" cy="402" r="7" fill="#f8d68a" stroke="#8f5115" stroke-width="4"/>
+      <circle cx="308" cy="418" r="5" fill="#f8d68a" stroke="#8f5115" stroke-width="3.5"/>
+      <circle cx="326" cy="254" r="4" fill="#f8d68a" stroke="#8f5115" stroke-width="3"/>
+    </g>
+
+    <!-- jar outline -->
+    <path d="M176 168 C152 200 146 236 150 268 C128 296 118 336 122 382 C126 436 176 466 256 466 C336 466 386 436 390 382 C394 336 384 296 362 268 C366 236 360 200 336 168 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- label -->
+    <rect x="156" y="286" width="200" height="112" rx="14" fill="#f3ead8"/>
+    <g clip-path="url(#labelClip)">
+      <path d="M156 300 H356" stroke="#c43a2e" stroke-width="14"/>
+      <path d="M156 384 H356" stroke="#c43a2e" stroke-width="14"/>
+      <path d="M300 286 L340 286 L300 398 L260 398 Z" fill="url(#htSoft)" opacity=".4"/>
+      <g stroke="#181411" stroke-width="12" fill="none">
+        <path d="M190 322 L224 362 M224 322 L190 362"/>
+        <path d="M238 322 L272 362 M272 322 L238 362"/>
+        <path d="M286 322 L320 362 M320 322 L286 362"/>
+      </g>
+    </g>
+    <rect x="156" y="286" width="200" height="112" rx="14" fill="none" stroke="#181411" stroke-width="10"/>
+
+    <!-- neck -->
+    <path d="M180 168 L184 112 Q256 96 328 112 L332 168 Q256 184 180 168 Z" fill="#f3ead8" stroke="#181411" stroke-width="11"/>
+    <path d="M190 132 Q256 118 322 132" fill="none" stroke="#fffaf0" stroke-width="8" opacity=".85"/>
+    <path d="M196 154 Q256 142 316 154" fill="none" stroke="#181411" stroke-width="5" opacity=".35"/>
+
+    <!-- rope around neck -->
+    <path d="M186 150 Q256 168 326 150" fill="none" stroke="#b5874a" stroke-width="16"/>
+    <path d="M186 150 Q256 168 326 150" fill="none" stroke="#181411" stroke-width="8" stroke-dasharray="2 14"/>
+
+    <!-- cork stopper -->
+    <path d="M196 112 Q256 92 316 112 L310 66 Q256 50 202 66 Z" fill="#c99b62" stroke="#181411" stroke-width="11"/>
+    <path d="M212 100 Q256 86 300 100" fill="none" stroke="#9a6f3c" stroke-width="7" opacity=".8"/>
+    <path d="M218 78 Q256 68 294 78" fill="none" stroke="#e6c18d" stroke-width="6" opacity=".85"/>
+    <circle cx="238" cy="92" r="4" fill="#9a6f3c"/>
+    <circle cx="276" cy="96" r="3.5" fill="#9a6f3c"/>
+  </g>
+</svg>

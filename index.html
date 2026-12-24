@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.18.1</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.19.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -348,7 +348,7 @@
                     </div>
                     <div>
                         <h3 class="text-base font-extrabold text-slate-100 tracking-wide uppercase">PRICE RADAR</h3>
-                        <p id="compare-modal-subtitle" class="text-[10px] text-slate-400">All 15 cities in 3 states • Day 1 prices</p>
+                        <p id="compare-modal-subtitle" class="text-[10px] text-slate-400">All 25 cities in 4 states • Day 1 prices</p>
                     </div>
                 </div>
                 <button onclick="closePriceComparisonModal()" aria-label="Close Price Comparison" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -369,7 +369,7 @@
                 <span class="text-slate-500">vs. Current</span>
             </div>
 
-            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 15 cities across Florida, Georgia, and Texas. Green and red arrows compare each city with your current city. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
+            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 25 cities across Florida, Georgia, Texas, and Alabama. Green and red arrows compare each city with your current city. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
 
             <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
@@ -1000,7 +1000,7 @@
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
                         <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 12 BADGES</span>
                     </div>
-                    <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
                 </div>
 
@@ -1055,7 +1055,7 @@
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Cities Visited</p>
-                        <p id="career-cities" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 15</p>
+                        <p id="career-cities" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 25</p>
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
@@ -1236,7 +1236,7 @@
                         </div>
                         <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
                             <span class="text-[10px] text-slate-400">Cities visited</span>
-                            <span id="run-recap-cities" class="text-[10px] font-bold text-slate-100 text-right">1 / 15</span>
+                            <span id="run-recap-cities" class="text-[10px] font-bold text-slate-100 text-right">1 / 25</span>
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-[10px] text-slate-400">Fights won</span>
@@ -1290,7 +1290,7 @@
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
                         <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 12 BADGES</span>
                     </div>
-                    <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
                 </div>
 
@@ -1445,12 +1445,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, and the NATIONALIST PATRIOT FRONT runs Alabama. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 3 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1540,7 +1540,7 @@
                 <img id="travel-postcard-img" alt="" width="1248" height="832" draggable="false" class="hidden w-full h-auto">
                 <div id="travel-postcard-fallback" class="hidden w-full aspect-[3/2] bg-[#f0e6d2] text-[#0d0e12] flex flex-col items-center justify-center p-6 text-center">
                     <p class="font-mono text-[10px] font-black uppercase tracking-[0.2em]">Greetings from</p>
-                    <p id="travel-postcard-fallback-state" class="text-3xl font-black uppercase tracking-wide mt-1">GEORGIA</p>
+                    <p id="travel-postcard-fallback-state" class="text-3xl font-black uppercase tracking-wide mt-1">TEXAS</p>
                 </div>
             </div>
         </div>

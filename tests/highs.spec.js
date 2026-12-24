@@ -112,7 +112,7 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
 
   expect(drugs.map(drug => drug.id)).toEqual([
     'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote',
-    'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock',
+    'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock', 'moonshine',
   ]);
 
   for (const drug of drugs) {
