@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.21.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.22.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -1327,12 +1327,21 @@
                     </div>
                 </div>
 
-                <div id="howto-display-options" class="shrink-0 flex items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl px-2.5 py-2">
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Text Size</p>
-                        <p id="text-size-note" class="text-[9px] text-slate-400 leading-snug">Make small labels easier to read.</p>
+                <div id="howto-display-options" class="shrink-0 flex flex-col gap-1.5 bg-slate-950/60 border border-slate-800 rounded-xl px-2.5 py-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Text Size</p>
+                            <p id="text-size-note" class="text-[9px] text-slate-400 leading-snug">Make small labels easier to read.</p>
+                        </div>
+                        <button id="text-size-toggle" type="button" onclick="toggleLargeText()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">LARGE TEXT: OFF</button>
                     </div>
-                    <button id="text-size-toggle" type="button" onclick="toggleLargeText()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">LARGE TEXT: OFF</button>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Reduced Motion</p>
+                            <p id="reduce-motion-note" class="text-[9px] text-slate-400 leading-snug">Cut screen motion and show the postcard loader at once.</p>
+                        </div>
+                        <button id="reduce-motion-toggle" type="button" onclick="toggleReducedMotion()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">REDUCED MOTION: OFF</button>
+                    </div>
                 </div>
 
                 <div id="howto-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
@@ -1342,8 +1351,8 @@
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
-                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Text Size &amp; First-Run Goals</h3>
-                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT at the top of this panel to make the small labels bigger. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. Both settings stay on this device.</p>
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Display &amp; First-Run Goals</h3>
+                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT or REDUCED MOTION at the top of this panel to make the small labels bigger or cut screen motion. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. All three settings stay on this device.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

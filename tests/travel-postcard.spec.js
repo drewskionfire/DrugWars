@@ -181,3 +181,95 @@ test('cross-state travel with drugs shows the postcard after the shipping check'
   expect(await page.evaluate(() => ({ day: state.day, location: state.location, cocaine: state.inventory.cocaine })))
     .toEqual({ day: 2, location: 'ATLANTA', cocaine: 5 });
 });
+
+test('a state postcard the player has seen before shows Skip and travel completes without Done', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__travelComplete = [];
+    window.addEventListener('travel:complete', event => window.__travelComplete.push(event.detail));
+  });
+
+  // First Georgia trip: full loader, no Skip button.
+  await pickDestination(page, 'ATLANTA');
+  const postcard = page.locator('#travel-postcard-modal');
+  const frame = page.locator('#travel-postcard-frame');
+  await expect(postcard).toBeVisible();
+  await expect(frame.locator('.tl-skip-btn')).toBeHidden();
+  await expect(frame.locator('.tl-done-btn')).toBeHidden();
+  await frame.locator('.tl-done-btn').click({ timeout: 5000 });
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSeenPostcards')))).toEqual(['GA']);
+
+  // Florida first visit uses the full loader and records Florida as seen.
+  await pickDestination(page, 'MIAMI');
+  await expect(postcard).toBeVisible();
+  await frame.locator('.tl-done-btn').click({ timeout: 5000 });
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
+
+  // Back to Georgia: Skip is shown at once and finishes travel.
+  await pickDestination(page, 'ATLANTA');
+  await expect(postcard).toBeVisible();
+  await expect(frame.locator('.tl-skip-btn')).toBeVisible();
+  await frame.locator('.tl-skip-btn').click();
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+  await expect(page.locator('#day-text')).toHaveText('DAY 4 / 30');
+  const events = await page.evaluate(() => window.__travelComplete);
+  expect(events).toHaveLength(3);
+  expect(events[2]).toMatchObject({ destination: 'GEORGIA', triggerEncounters: true });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSeenPostcards')))).toEqual(['GA', 'FL']);
+});
+
+test('a repeat state postcard uses a shorter loader that finishes before the first-view loader', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('drugWarsSeenPostcards', JSON.stringify(['GA'])));
+  const startedAt = Date.now();
+  await pickDestination(page, 'ATLANTA');
+  const postcard = page.locator('#travel-postcard-modal');
+  const frame = page.locator('#travel-postcard-frame');
+  await expect(postcard).toBeVisible();
+  await expect(frame.locator('.tl-skip-btn')).toBeVisible();
+  await expect(frame.locator('.tl-done-btn')).toBeVisible({ timeout: 1500 });
+  expect(Date.now() - startedAt).toBeLessThan(2500);
+  await expect(frame.locator('.tl-label')).toHaveText('ARRIVING...');
+  await expect(frame.locator('.tl-loader-fill')).toHaveClass(/is-full/);
+  await expect(frame.locator('.tl-skip-btn')).toBeHidden();
+  await frame.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+});
+
+test('the reduced motion option shows the postcard Done button at once', async ({ page }) => {
+  await page.locator('#help-btn').click();
+  const howto = page.locator('#howto-modal');
+  await expect(howto).toBeVisible();
+  await page.locator('#reduce-motion-toggle').click();
+  await expect(page.locator('#reduce-motion-toggle')).toHaveText('REDUCED MOTION: ON');
+  await page.locator('#howto-start-btn').click();
+  await expect(howto).toBeHidden();
+
+  await pickDestination(page, 'ATLANTA');
+  const postcard = page.locator('#travel-postcard-modal');
+  const frame = page.locator('#travel-postcard-frame');
+  await expect(postcard).toBeVisible();
+  await expect(frame.locator('.tl-done-btn')).toBeVisible({ timeout: 300 });
+  await expect(frame.locator('.tl-loader-shell')).toBeHidden();
+  await expect(frame.locator('.tl-skip-btn')).toBeHidden();
+  await frame.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+});
+
+test('the system reduced-motion setting also shows the postcard Done button at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await pickDestination(page, 'ATLANTA');
+  const postcard = page.locator('#travel-postcard-modal');
+  const frame = page.locator('#travel-postcard-frame');
+  await expect(postcard).toBeVisible();
+  await expect(frame.locator('.tl-done-btn')).toBeVisible({ timeout: 300 });
+  await expect(frame.locator('.tl-loader-shell')).toBeHidden();
+  await frame.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+});
