@@ -105,7 +105,10 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last.');
   await expect(modal).toContainText('The danger bonus does not apply to a local sale that pays the local buy price.');
   await expect(modal).toContainText('Each day spent, by travel or a checkup, uses 1 high day.');
-  await expect(modal).toContainText('A repeat dose of the same drug while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose).');
+  await expect(modal).toContainText('Buying a drug does not get you high.');
+  await expect(modal).toContainText('Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry.');
+  await expect(modal).toContainText('Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose).');
+  await expect(modal).toContainText('Using a different drug replaces the current high.');
   await expect(modal).toContainText('When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%.');
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');

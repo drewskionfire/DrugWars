@@ -119,21 +119,21 @@ test('new drugs have set values, highs, and sell in every city', async ({ page }
     id: 'painkillers',
     name: 'PAINKILLERS',
     icon: './assets/drug-icons/svg/painkillers.svg',
-    high: { days: 3, bonus: '+5 health each day', downside: '-10% escape chance', effects: { healthPerDay: 5, escapeBonus: -0.10 } },
+    high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } },
     miamiPrice: 260,
   });
   expect(byId.morphine).toEqual({
     id: 'morphine',
     name: 'MORPHINE',
     icon: './assets/drug-icons/svg/morphine.svg',
-    high: { days: 3, bonus: '+8 health each day', downside: '-20% escape chance', effects: { healthPerDay: 8, escapeBonus: -0.20 } },
+    high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } },
     miamiPrice: 4200,
   });
   expect(byId['crystal-meth']).toEqual({
     id: 'crystal-meth',
     name: 'CRYSTAL METH',
     icon: './assets/drug-icons/svg/crystal-meth.svg',
-    high: { days: 3, bonus: '+15% escape chance, +10% fight odds', downside: '-6 health each day', effects: { escapeBonus: 0.15, fightBonus: 0.10, healthPerDay: -6 } },
+    high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } },
     miamiPrice: 1250,
   });
 
