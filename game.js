@@ -3892,9 +3892,10 @@ function executeTrade() {
 
 // State postcard images. List only files that exist, because a missing file
 // logs a 404 error in the browser console. A state with no entry here shows the
-// cream "Greetings from" text card instead. Add FL / TX lines when their images
-// are in assets/media/.
+// cream "Greetings from" text card instead. Add AL / TX lines when those states
+// have cities and their images are in assets/media/.
 const STATE_POSTCARDS = {
+    FL: './assets/media/florida-postcard.jpg',
     GA: './assets/media/georgia-postcard.jpg'
 };
 

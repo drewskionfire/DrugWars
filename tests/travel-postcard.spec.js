@@ -90,6 +90,29 @@ test('cross-state travel shows the Georgia postcard and holds travel until Done'
   expect(typeof events[0].timestamp).toBe('number');
 });
 
+test('cross-state travel to Florida shows the Florida postcard image', async ({ page }) => {
+  // Go to Georgia first, then return to Florida so travel crosses a state line.
+  await pickDestination(page, 'ATLANTA');
+  await page.locator('#travel-postcard-modal .tl-done-btn').click();
+  await expect(page.locator('#travel-postcard-modal')).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('ATLANTA');
+
+  await pickDestination(page, 'MIAMI');
+  const postcard = page.locator('#travel-postcard-modal');
+  await expect(postcard).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('travel-postcard-img');
+    return img.complete && img.naturalWidth === 1248 && img.naturalHeight === 832 && !img.classList.contains('hidden');
+  })).toBe(true);
+  await expect(page.locator('#travel-postcard-img')).toHaveAttribute('src', './assets/media/florida-postcard.jpg');
+  await expect(page.locator('#travel-postcard-img')).toHaveAttribute('alt', 'Greetings from FLORIDA postcard');
+  await expect(page.locator('#travel-postcard-fallback')).toBeHidden();
+
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
+});
+
 test('travel inside the same state does not show a postcard', async ({ page }) => {
   await pickDestination(page, 'FT. LAUDERDALE');
   await expect(page.locator('#travel-postcard-modal')).toBeHidden();
