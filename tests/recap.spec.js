@@ -45,7 +45,7 @@ test('recap: classic victory shows the run recap and copies the recap line', asy
   await expect(page.locator('#run-recap-profit')).toHaveText('$1,650');
   await expect(page.locator('#run-recap-best-sale')).toHaveText('$1,200');
   await expect(page.locator('#run-recap-fines')).toHaveText('$300');
-  await expect(page.locator('#run-recap-cities')).toHaveText('2 / 15');
+  await expect(page.locator('#run-recap-cities')).toHaveText('2 / 25');
   await expect(page.locator('#run-recap-fights')).toHaveText('3 (2 police • 1 faction)');
   await expect(page.locator('#daily-result-wrap')).toBeHidden();
 
@@ -83,7 +83,7 @@ test('recap: hard mode death shows the hard recap', async ({ page }) => {
   await expect(page.locator('#run-recap-profit')).toHaveText('$800');
   await expect(page.locator('#run-recap-best-sale')).toHaveText('$800');
   await expect(page.locator('#run-recap-fines')).toHaveText('$250');
-  await expect(page.locator('#run-recap-cities')).toHaveText('2 / 15');
+  await expect(page.locator('#run-recap-cities')).toHaveText('2 / 25');
   await expect(page.locator('#run-recap-fights')).toHaveText('1 (0 police • 1 faction)');
   await expect(page.locator('#daily-result-wrap')).toBeHidden();
   await expect(page.locator('#gameover-freeplay-wrap')).toBeHidden();

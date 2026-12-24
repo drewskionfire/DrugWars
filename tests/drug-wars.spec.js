@@ -313,10 +313,10 @@ async function expectFreshGame(page) {
   await expect(page.locator('#boot-screen')).toBeHidden();
 }
 
-test('locations: starts in Miami with 15 cities across three states and hidden danger flags', async ({ page }) => {
+test('locations: starts in Miami with 25 cities across four states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 1 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 1 prices');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([
@@ -335,21 +335,34 @@ test('locations: starts in Miami with 15 cities across three states and hidden d
     { name: 'DALLAS', danger: true },
     { name: 'HOUSTON', danger: true },
     { name: 'AUSTIN', danger: false },
+    { name: 'HUNTSVILLE', danger: false },
+    { name: 'MOBILE', danger: true },
+    { name: 'BIRMINGHAM', danger: true },
+    { name: 'MONTGOMERY', danger: false },
+    { name: 'ANNISTON', danger: false },
+    { name: 'SELMA', danger: true },
+    { name: 'TALLADEGA', danger: false },
+    { name: 'TUSKEGEE', danger: false },
+    { name: 'FAIRFIELD', danger: true },
+    { name: 'BESSEMER', danger: true },
   ]);
 
   await openTravel(page);
   const rows = page.locator('#travel-list > div');
-  await expect(rows).toHaveCount(15);
+  await expect(rows).toHaveCount(25);
   await expect(rows.locator('span.font-bold.text-sm')).toHaveText(locations.map(loc => loc.name));
   await expect(page.locator('#travel-list')).not.toContainText('*');
   await expect(rows.nth(0).locator('p')).toHaveText('FLORIDA • Current Location');
   await expect(rows.nth(10).locator('p')).toHaveText('GEORGIA • Highway drive');
   await expect(rows.nth(12).locator('p')).toHaveText('TEXAS • Highway drive');
+  await expect(rows.nth(15).locator('p')).toHaveText('ALABAMA • Highway drive');
   await expect(page.locator('#travel-list')).not.toContainText('Advances 1 Day');
-  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(14);
+  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(24);
 });
 
 test('danger: dangerous cities raid more often and stay unmarked in the travel list', async ({ page }) => {
+  // This route visits all 25 cities and waits for each cross-state postcard.
+  test.setTimeout(120_000);
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   let current = (await readState(page)).location;
   // Carry one drug so every arrival runs its checks. Cross-state trips ship it by stealth delivery.
@@ -357,7 +370,7 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
 
   for (const loc of locations) {
     if (loc.name === current) continue;
-    // 0.29 is above the safe raid chance (0.25) and below Georgia's danger raid chance after police sway (0.30).
+    // 0.29 is above the safe raid chance and below the danger raid chance in Georgia and Alabama after police sway (0.30).
     await setTravelRandom(page, 0.5, 0.29);
     await openTravel(page);
     await expect(page.locator('#travel-list')).not.toContainText('*');
@@ -447,7 +460,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
     flakePrice: state.prices.flake,
     flakeOwned: state.inventory.flake,
   }));
-  expect(new Set(info.states)).toEqual(new Set(['FL', 'GA', 'TX']));
+  expect(new Set(info.states)).toEqual(new Set(['FL', 'GA', 'TX', 'AL']));
   expect(info.factions).toEqual([
     {
       state: 'FL',
@@ -494,6 +507,22 @@ test('factions: each state has one faction that starts neutral with a custom exc
           bonus: 'Fines 40% lower',
           downside: '+10% police raid chance',
           effects: { fineMult: 0.6, raidDelta: 0.10 },
+        },
+      },
+    },
+    {
+      state: 'AL',
+      name: 'NATIONALIST PATRIOT FRONT',
+      drug: {
+        id: 'moonshine',
+        name: 'MOONSHINE',
+        price: 12000,
+        icon: './assets/drug-icons/svg/moonshine.svg',
+        high: {
+          days: 3,
+          bonus: '+20% fight odds',
+          downside: '-10% escape chance',
+          effects: { fightBonus: 0.20, escapeBonus: -0.10 },
         },
       },
     },
@@ -553,7 +582,8 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
     ga: getFactionReputation(getFactionForLocation('ATLANTA')),
     fl: getFactionReputation(getFactionForLocation('MIAMI')),
     tx: getFactionReputation(getFactionForLocation('DALLAS')),
-  }))).toEqual({ ga: 20, fl: 0, tx: 0 });
+    al: getFactionReputation(getFactionForLocation('HUNTSVILLE')),
+  }))).toEqual({ ga: 20, fl: 0, tx: 0, al: 0 });
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
@@ -710,6 +740,52 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   });
 });
 
+test('factions: Nationalist Patriot Front cuts speed prices and police raids in Alabama', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  const info = await page.evaluate(() => ({
+    huntsvilleRaid: getPoliceRaidChance('HUNTSVILLE'),
+    mobileRaid: getPoliceRaidChance('MOBILE'),
+    huntsvilleSpeed: getBuyPrice(state.locationPrices.HUNTSVILLE.speed, 'speed', 'HUNTSVILLE'),
+    mobileSpeed: getBuyPrice(state.locationPrices.MOBILE.speed, 'speed', 'MOBILE'),
+    miamiSpeed: getBuyPrice(state.locationPrices.MIAMI.speed, 'speed', 'MIAMI'),
+    faction: getFactionForLocation('BIRMINGHAM').name,
+    moonshine: getExclusiveDrugPrice(getFactionForLocation('BIRMINGHAM'), 'BIRMINGHAM'),
+  }));
+  expect(info.huntsvilleRaid).toBeCloseTo(0.15, 5);
+  expect(info.mobileRaid).toBeCloseTo(0.30, 5);
+  // HUNTSVILLE starts SPEED at $164: 15% off is $139. MOBILE starts at $152: 15% off is $129. MIAMI stays $160.
+  expect(info.huntsvilleSpeed).toBe(139);
+  expect(info.mobileSpeed).toBe(129);
+  expect(info.miamiSpeed).toBe(160);
+  expect(info.faction).toBe('NATIONALIST PATRIOT FRONT');
+  expect(info.moonshine).toBe(12000);
+
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'HUNTSVILLE');
+  await expect(page.locator('#current-location')).toHaveText('HUNTSVILLE');
+  await expect(page.locator('#faction-panel-name')).toHaveText('NATIONALIST PATRIOT FRONT');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-title')).toHaveText('NATIONALIST PATRIOT FRONT');
+  await expect(page.locator('#faction-modal-state')).toHaveText('ALABAMA STATE FACTION');
+  await expect(page.locator('#faction-description')).toContainText('A militant patriot group that runs Alabama');
+  await expect(page.locator('#faction-exclusive-name')).toContainText('MOONSHINE');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$12,000 high retail');
+  await expect(page.locator('#faction-effects')).toContainText('Speed costs 15% less to buy and sells for 15% less here.');
+  await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  await page.locator('#nav-market').click();
+  const speedCard = page.locator('#market-list > div').filter({ hasText: 'SPEED' });
+  await expect(speedCard).toContainText('LOCAL SOURCE • 15% OFF');
+  await expect(speedCard).toContainText('$139');
+  const moonshineCard = page.locator('#market-list > div').filter({ hasText: 'MOONSHINE' });
+  await expect(moonshineCard).toContainText('FACTION EXCLUSIVE');
+  await expect(moonshineCard).toContainText('$12,000');
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
+  await closeMarket(page);
+});
+
 test('trap house: modal shows avatar, status, level, money, loadout, inventory, factions, and vitals', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await expect(page.locator('#trap-house-btn')).toBeVisible();
@@ -736,10 +812,13 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/svg/syrup.svg');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/svg/red-rock.svg');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'MOONSHINE' }).locator('img[data-drug-icon="moonshine"]')).toHaveAttribute('src', './assets/drug-icons/svg/moonshine.svg');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
   await expect(page.locator('#trap-factions')).toContainText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#trap-factions')).toContainText('TEXAS OUTLAWS');
+  await expect(page.locator('#trap-factions')).toContainText('ALABAMA');
+  await expect(page.locator('#trap-factions')).toContainText('NATIONALIST PATRIOT FRONT');
   await expect(page.locator('#trap-factions')).toContainText('NEUTRAL');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();

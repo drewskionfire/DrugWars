@@ -62,7 +62,7 @@ test('the ticker shows one or two rumors each day, saves them, and keeps them ac
   expect(day1.rumors).toHaveLength(2);
   expect(day1.rumors[0].drugId).not.toBe(day1.rumors[1].drugId);
   for (const rumor of day1.rumors) {
-    expect(rumor.drugId).not.toMatch(/^(flake|syrup|redrock)$/);
+    expect(rumor.drugId).not.toMatch(/^(flake|syrup|redrock|moonshine)$/);
     expect(['cheap', 'high']).toContain(rumor.kind);
   }
   expect(day1.saved.version).toBe(3);

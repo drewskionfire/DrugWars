@@ -150,7 +150,7 @@ test('career stats track profit, best sale, fines, and cities, and persist acros
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#trap-career-badges')).toHaveText('1 / 12 BADGES');
-  await expect(page.locator('#trap-career-summary')).toHaveText(`Runs: 0 • Total profit: ${money(expectedProfit)} • Cities: 3 / 15`);
+  await expect(page.locator('#trap-career-summary')).toHaveText(`Runs: 0 • Total profit: ${money(expectedProfit)} • Cities: 3 / 25`);
   await page.locator('#open-career-btn').click();
   await expect(page.locator('#career-modal')).toBeVisible();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
@@ -158,7 +158,7 @@ test('career stats track profit, best sale, fines, and cities, and persist acros
   await expect(page.locator('#career-profit')).toHaveText(money(expectedProfit));
   await expect(page.locator('#career-best-sale')).toHaveText(money(expectedProfit));
   await expect(page.locator('#career-biggest-fine')).toHaveText('$5,400');
-  await expect(page.locator('#career-cities')).toHaveText('3 / 15');
+  await expect(page.locator('#career-cities')).toHaveText('3 / 25');
   await expect(page.locator('#career-badge-count')).toHaveText('1 / 12');
   await expect(page.locator('#career-badge-list > div')).toHaveCount(12);
   await expect(page.locator('#career-badge-list [data-badge="deep_pockets"]')).toContainText('UNLOCKED');
@@ -175,7 +175,7 @@ test('career stats track profit, best sale, fines, and cities, and persist acros
   await openCareer(page);
   await expect(page.locator('#career-profit')).toHaveText(money(expectedProfit));
   await expect(page.locator('#career-biggest-fine')).toHaveText('$5,400');
-  await expect(page.locator('#career-cities')).toHaveText('3 / 15');
+  await expect(page.locator('#career-cities')).toHaveText('3 / 25');
   await expect(page.locator('#career-badge-list [data-badge="deep_pockets"]')).toContainText('UNLOCKED');
 });
 
@@ -263,9 +263,9 @@ test('faction, respect, job, and fight badges unlock and save', async ({ page })
   let career = await readCareer(page);
   expect(career.badges).toEqual({ kingpin: true });
 
-  // Pay tribute in each state until all 3 factions are Friendly.
-  await page.evaluate(() => { state.cash = 10000; updateUI(); });
-  for (const city of ['MIAMI', 'ATLANTA', 'DALLAS']) {
+  // Pay tribute in each state until all 4 factions are Friendly.
+  await page.evaluate(() => { state.cash = 12000; updateUI(); });
+  for (const city of ['MIAMI', 'ATLANTA', 'DALLAS', 'HUNTSVILLE']) {
     if (city !== 'MIAMI') await travelTo(page, city);
     await page.locator('#faction-panel-btn').click();
     await expect(page.locator('#faction-modal')).toBeVisible();
@@ -344,7 +344,7 @@ test('career data stays out of the v3 run save and bad career data starts clean'
   await openCareer(page);
   await expect(page.locator('#career-runs')).toHaveText('0');
   await expect(page.locator('#career-profit')).toHaveText('$0');
-  await expect(page.locator('#career-cities')).toHaveText('1 / 15');
+  await expect(page.locator('#career-cities')).toHaveText('1 / 25');
   await expect(page.locator('#career-badge-count')).toHaveText('0 / 12');
   await expect(page.locator('#career-badge-list > div')).toHaveCount(12);
   await expect(page.locator('#career-badge-list')).toContainText('LOCKED');
