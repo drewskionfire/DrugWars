@@ -407,3 +407,172 @@ html.large-text #vitals-row {
 html.large-text #vitals-row > * {
     flex: 1 1 auto;
 }
+
+/* Travel loading overlay for destination state postcards. */
+:root {
+    --tl-ink-black: #0D0E12;
+    --tl-cerulean: #2B8FB8;
+    --tl-terracotta: #B57A70;
+    --tl-warm-cream: #F0E6D2;
+    --tl-alert-red: #D6382B;
+}
+
+.tl-action-anchor {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(18px, 6.5%, 52px);
+    transform: translateX(-50%);
+    width: min(37.2%, 264px);
+    min-width: 132px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    line-height: 1;
+}
+
+.tl-loader-shell {
+    position: relative;
+    width: 100%;
+    background: var(--tl-warm-cream);
+    border: 3px solid var(--tl-ink-black);
+    box-shadow: 4px 4px 0 var(--tl-ink-black);
+    padding: 4px;
+}
+
+.tl-loader-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0 1px 3px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+    font-size: clamp(7px, 1.1vw, 9px);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tl-ink-black);
+}
+
+.tl-loader-track {
+    position: relative;
+    width: 100%;
+    height: clamp(14px, 2.5vw, 19px);
+    background: #dfd3b9;
+    border: 2px solid var(--tl-ink-black);
+    overflow: hidden;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(13, 14, 18, 0.08) 0px,
+        rgba(13, 14, 18, 0.08) 3px,
+        transparent 3px,
+        transparent 8px
+    );
+}
+
+.tl-loader-fill {
+    position: relative;
+    height: 100%;
+    width: 0%;
+    background-color: var(--tl-alert-red);
+    background-image:
+        repeating-linear-gradient(
+            -45deg,
+            rgba(13, 14, 18, 0.28) 0px,
+            rgba(13, 14, 18, 0.28) 5px,
+            transparent 5px,
+            transparent 12px
+        ),
+        linear-gradient(
+            180deg,
+            rgba(240, 230, 210, 0.25) 0%,
+            rgba(240, 230, 210, 0.25) 28%,
+            transparent 28%,
+            transparent 72%,
+            rgba(13, 14, 18, 0.22) 72%
+        );
+    border-right: 2px solid var(--tl-ink-black);
+    will-change: width;
+}
+
+.tl-loader-fill.is-full {
+    background-color: var(--tl-cerulean);
+    border-right-width: 0;
+    animation: tlInkPulse 0.45s steps(2, end) infinite;
+}
+
+.tl-loader-ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+        90deg,
+        transparent 0,
+        transparent calc(10% - 2px),
+        rgba(13, 14, 18, 0.35) calc(10% - 2px),
+        rgba(13, 14, 18, 0.35) 10%
+    );
+}
+
+@keyframes tlInkPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.14); }
+}
+
+.tl-done-btn {
+    display: none;
+    width: 100%;
+    min-height: clamp(28px, 4.5vw, 34px);
+    background-color: var(--tl-alert-red);
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(13, 14, 18, 0.14) 0px,
+        rgba(13, 14, 18, 0.14) 4px,
+        transparent 4px,
+        transparent 10px
+    );
+    color: var(--tl-warm-cream);
+    border: 3px solid var(--tl-ink-black);
+    box-shadow: 4px 4px 0 var(--tl-ink-black);
+    font-family: 'Impact', 'Arial Black', 'Trebuchet MS', sans-serif;
+    font-size: clamp(12px, 2.2vw, 16px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0 var(--tl-ink-black);
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    animation: tlButtonPop 0.2s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+.tl-done-btn:hover {
+    background-color: var(--tl-cerulean);
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--tl-ink-black);
+}
+
+.tl-done-btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0 var(--tl-ink-black);
+}
+
+.tl-done-btn:focus-visible {
+    outline: 3px solid var(--tl-warm-cream);
+    outline-offset: 2px;
+}
+
+.tl-done-btn.is-visible {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes tlButtonPop {
+    0% { transform: scale(0.92); }
+    100% { transform: scale(1); }
+}
+
+@media (max-width: 520px) {
+    .tl-action-anchor {
+        width: 49%;
+        bottom: 14px;
+    }
+}

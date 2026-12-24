@@ -34,6 +34,17 @@ async function openGame(page) {
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function travelTo(page, destination) {
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
@@ -42,6 +53,7 @@ async function travelTo(page, destination) {
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
   await expect(page.locator('#police-modal')).toBeHidden();
 }
 
@@ -164,6 +176,8 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
   await expect(page.locator('#transit-modal')).toBeVisible();
   await page.locator('#transit-shipping-options').getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await page.locator('#travel-postcard-modal .tl-done-btn').click();
+  await expect(page.locator('#travel-postcard-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 5 / 30');
   await expect(jobCard).toBeVisible();
   await expect(page.locator('#job-days-left')).toHaveText('4 DAYS LEFT');

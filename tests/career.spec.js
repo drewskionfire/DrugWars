@@ -44,6 +44,17 @@ async function readCareer(page) {
   return page.evaluate(key => JSON.parse(localStorage.getItem(key)), CAREER_KEY);
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function travelTo(page, destination) {
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
@@ -52,6 +63,7 @@ async function travelTo(page, destination) {
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
 }
 
 async function openCareer(page) {

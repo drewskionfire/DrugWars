@@ -32,6 +32,13 @@ async function openTransitToAtlanta(page) {
   await expect(page.locator('#transit-modal')).toBeVisible();
 }
 
+async function finishTravelPostcard(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  await expect(postcard).toBeVisible();
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 test('travel with no drugs skips all checks and negative encounters', async ({ page }) => {
   // All zero rolls: a courier check or a police raid would both fail.
   await page.evaluate(() => { Math.random = () => 0; });
@@ -40,6 +47,7 @@ test('travel with no drugs skips all checks and negative encounters', async ({ p
   await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
   await expect(page.locator('#travel-modal')).toBeHidden();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await finishTravelPostcard(page);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
   const s = await page.evaluate(() => ({
@@ -149,6 +157,7 @@ test('stealth delivery preserves inventory', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveAttribute('title', 'Free, guaranteed');
   await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await finishTravelPostcard(page);
   const inventory = await page.evaluate(() => state.inventory.cocaine);
   expect(inventory).toBe(5);
 });
@@ -175,6 +184,7 @@ test('courier failure lets rivals steal part of the stash', async ({ page }) => 
   await openTransitToAtlanta(page);
   await page.getByRole('button', { name: 'COURIER', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await finishTravelPostcard(page);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#buyback-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Rivals robbed part of your shipment in transit!');
@@ -200,6 +210,7 @@ test('police seizure opens the buy-back modal', async ({ page }) => {
   await setRandomSequence(page, [0.7, 0.0]);
   await openTransitToAtlanta(page);
   await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await finishTravelPostcard(page);
   await expect(page.locator('#buyback-modal')).toBeVisible();
   await expect(page.locator('#game-message-text')).toHaveText('Police seized your shipment in transit!');
   const s = await page.evaluate(() => ({
@@ -224,6 +235,7 @@ test('buying back the seized stash restores inventory and costs cash', async ({ 
   await setRandomSequence(page, [0.7, 0.0]);
   await openTransitToAtlanta(page);
   await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await finishTravelPostcard(page);
   await expect(page.locator('#buyback-modal')).toBeVisible();
   const before = await page.evaluate(() => ({
     cash: state.cash,
@@ -255,6 +267,7 @@ test('large loads of 50 units offer boat and aircraft delivery', async ({ page }
   await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await finishTravelPostcard(page);
   await expect(page.locator('#buyback-modal')).toBeHidden();
   const s = await page.evaluate(() => ({
     day: state.day,
@@ -296,6 +309,7 @@ test('scent spray makes a courier shipment arrive safely', async ({ page }) => {
   await expect(scentBtn).toHaveText('SCENT SPRAY APPLIED');
   await page.getByRole('button', { name: 'COURIER', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await finishTravelPostcard(page);
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#buyback-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Your shipment arrived safely.');
@@ -352,6 +366,7 @@ test('declining the buy-back keeps the stash seized', async ({ page }) => {
   await setRandomSequence(page, [0.7, 0.0]);
   await openTransitToAtlanta(page);
   await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await finishTravelPostcard(page);
   await expect(page.locator('#buyback-modal')).toBeVisible();
   await page.locator('#buyback-modal').getByRole('button', { name: 'LEAVE IT', exact: true }).click();
   await expect(page.locator('#buyback-modal')).toBeHidden();
