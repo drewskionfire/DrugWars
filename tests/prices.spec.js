@@ -445,15 +445,15 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
                   const expectedSell = applySellBonuses(getLocalBaseSellPrice(basePrice, loc), loc, mods, drug.id);
                   if (sell !== expectedSell) fail(rowLabel, `local sale is ${sell}, expected ${expectedSell}`);
                   if (offCitySaleHigh) {
-                    // A sale-price high pays in other cities. A buy in this city starts
-                    // the high here, so local sales then pay the local buy price.
+                    // A sale-price high pays in other cities. Using the drug in this city
+                    // starts the high here, so local sales then pay the local buy price.
                     const savedHigh = state.high;
                     startDrugHigh(findDrug(high.drugId));
                     const resetMods = getHighModifiers();
                     const resetBuy = getBuyPrice(basePrice, drug.id, loc, resetMods);
                     const resetSell = getSellPrice(basePrice, loc, resetMods, drug.id);
-                    if (!isHighPriceLockedAtLocation(loc, resetMods)) fail(rowLabel, 'a buy here did not lock local sales');
-                    if (resetBuy !== null && resetSell !== resetBuy) fail(rowLabel, `after a buy here, local sale is ${resetSell}, local buy is ${resetBuy}`);
+                    if (!isHighPriceLockedAtLocation(loc, resetMods)) fail(rowLabel, 'using a high here did not lock local sales');
+                    if (resetBuy !== null && resetSell !== resetBuy) fail(rowLabel, `after using the drug here, local sale is ${resetSell}, local buy is ${resetBuy}`);
                     state.high = savedHigh;
                     continue;
                   }

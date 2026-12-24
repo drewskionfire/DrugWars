@@ -192,10 +192,19 @@ test('coat deals uses live prices when a notebook save has no sell prices', asyn
 
 test('coat deals drops the cocaine high sell bonus after the high ends', async ({ page }) => {
   await page.evaluate(() => {
-    state.cash = 40000;
+    state.cash = 80000;
     updateUI();
   });
-  await buyInMarket(page, 'COCAINE', 1);
+  await buyInMarket(page, 'COCAINE', 2);
+  // Use 1 unit in the Trap House: the high starts in MIAMI, and 1 unit stays in the coat.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await page.locator('#test-stash-btn').click();
+  await expect(page.locator('#stash-tester')).toBeVisible();
+  await page.locator('#stash-tester [data-use-drug="cocaine"]').click();
+  await expect(page.locator('#trap-high')).toHaveText('COCAINE — 3 days left');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
   expect(await page.evaluate(() => ({
     price: state.prices.cocaine,
     high: state.high && state.high.drugId,
@@ -215,23 +224,23 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
   });
 
   // The high started in MIAMI, so local sales pay the buy price: no same-city loop.
-  // Other cities get +20%, so dangerous HOUSTON pays $32,728 per unit.
+  // Other cities get +25%, so dangerous HOUSTON pays $34,092 per unit.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
-  await expect(deal).toContainText('Best sell: HOUSTON $32,728/unit');
-  await expect(deal).toContainText('PROFIT +$10,768/UNIT');
+  await expect(deal).toContainText('Best sell: HOUSTON $34,092/unit');
+  await expect(deal).toContainText('PROFIT +$12,132/UNIT');
   await closeCompare(page);
 
-  // In another city the high still adds +20%. HOUSTON starts COCAINE at $21,600: base sell $24,839, then $29,806 with the high.
+  // In another city the high still adds +25%. HOUSTON starts COCAINE at $21,600: base sell $24,839, then $31,048 with the high.
   await travelTo(page, 'FT. LAUDERDALE', 0.5);
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
-  await expect(deal).toContainText('Best sell: HOUSTON $29,806/unit');
-  await expect(deal).toContainText('PROFIT +$7,846/UNIT');
+  await expect(deal).toContainText('Best sell: HOUSTON $31,048/unit');
+  await expect(deal).toContainText('PROFIT +$9,088/UNIT');
   await closeCompare(page);
 
-  // Two more travel days end the cocaine high. The old +20% bonus must be gone.
+  // Two more travel days end the cocaine high. The old +25% bonus must be gone.
   await travelTo(page, 'KEY LARGO', 0.5);
   await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
   await travelTo(page, 'PALM BAY', 0.5);
@@ -246,7 +255,7 @@ test('coat deals drops the cocaine high sell bonus after the high ends', async (
   deal = page.locator('#coat-deals-list [data-deal-drug="cocaine"]');
   await expect(deal).toContainText('Best sell: HOUSTON $24,839/unit');
   await expect(deal).toContainText('PROFIT +$2,879/UNIT');
-  await expect(deal).not.toContainText('29,806');
+  await expect(deal).not.toContainText('31,048');
 });
 
 test('coat deals and live sell prices apply the current faction status instead of an old friendly bonus', async ({ page }) => {

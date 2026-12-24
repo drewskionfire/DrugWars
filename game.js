@@ -237,6 +237,7 @@ let howToPlayForHelp = false;
 let firstRunGuidePending = false;
 let largeTextEnabled = false;
 let reducedMotionEnabled = false;
+let stashTesterOpen = false;
 let guideFolded = false;
 let pendingJobMessage = null;
 // Transient amount fields for the bank and loan shark modals. They are not saved.
@@ -311,20 +312,22 @@ const state = {
     runStats: null
 };
 
-// Each drug high lasts a number of days (one day per travel) and has one bonus
-// and one downside. The stoned avatar stays on while the high is active.
+// Each drug high lasts a number of days (one day per travel or checkup) and
+// has one bonus and one downside. A player starts a high by using 1 unit of the
+// drug with TEST YOUR STASH in the Trap House. The stoned avatar stays on while
+// the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/svg/cocaine.svg', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
-    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/svg/heroin.svg', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
-    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/svg/acid.svg', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/svg/weed.svg', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/svg/speed.svg', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/svg/ludes.svg', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/svg/pcp.svg', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/svg/peyote.svg', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } },
-    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/svg/painkillers.svg', high: { days: 3, bonus: '+5 health each day', downside: '-10% escape chance', effects: { healthPerDay: 5, escapeBonus: -0.10 } } },
-    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/svg/morphine.svg', high: { days: 3, bonus: '+8 health each day', downside: '-20% escape chance', effects: { healthPerDay: 8, escapeBonus: -0.20 } } },
-    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/svg/crystal-meth.svg', high: { days: 3, bonus: '+15% escape chance, +10% fight odds', downside: '-6 health each day', effects: { escapeBonus: 0.15, fightBonus: 0.10, healthPerDay: -6 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/svg/cocaine.svg', high: { days: 3, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
+    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/svg/heroin.svg', high: { days: 4, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/svg/acid.svg', high: { days: 3, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
+    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/svg/weed.svg', high: { days: 2, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/svg/speed.svg', high: { days: 2, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/svg/ludes.svg', high: { days: 2, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/svg/pcp.svg', high: { days: 3, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/svg/peyote.svg', high: { days: 3, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
+    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/svg/painkillers.svg', high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
+    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/svg/morphine.svg', high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
+    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/svg/crystal-meth.svg', high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -418,7 +421,7 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/svg/pure-flake.svg', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/svg/pure-flake.svg', high: { days: 3, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {
         id: 'ga-ministries',
@@ -427,14 +430,14 @@ const FACTIONS = [
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/svg/syrup.svg', high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/svg/syrup.svg', high: { days: 3, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/svg/red-rock.svg', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/svg/red-rock.svg', high: { days: 4, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
     },
     {
         id: 'al-front',
@@ -443,7 +446,7 @@ const FACTIONS = [
         description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+20% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.20, escapeBonus: -0.10 } } }
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -614,9 +617,8 @@ function startDrugHigh(drug) {
     const active = getActiveHigh();
     const isRepeat = active && active.drug.id === drug.id;
     const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
-    // The starting city keeps the high's sale bonus out. Every purchase starts
-    // or restarts the high here, so buying and selling in the same city never
-    // makes a resale loop.
+    // The city where the drug is used keeps the high's sale bonus out, so
+    // buying and selling in the same city never makes a resale loop.
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
@@ -3716,7 +3718,6 @@ function updateTradeModalUI(preserveQtyInput = false) {
     }
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
-    updateTradeHighReplaceWarning(drug, isBuy);
 
     const qtyInput = document.getElementById('trade-qty');
     qtyInput.max = String(state.maxTrade);
@@ -3816,7 +3817,7 @@ function updateTradeHighInfo(drug) {
         if (numbers) numbers.classList.add('hidden');
         return;
     }
-    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
+    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (USE IN TRAP HOUSE)`;
     if (range) range.textContent = getHighDayRangeText(drug.high.days);
     const active = getActiveHigh();
     if (toleranceEl) {
@@ -3848,23 +3849,6 @@ function updateTradeHighInfo(drug) {
             numbers.appendChild(row);
         });
     }
-}
-
-function updateTradeHighReplaceWarning(drug, isBuy) {
-    const box = document.getElementById('modal-high-replace-warning');
-    const text = document.getElementById('modal-high-replace-text');
-    if (!box || !text) return;
-    const active = getActiveHigh();
-    if (!isBuy || !drug.high || !active) {
-        box.classList.add('hidden');
-        text.textContent = '';
-        return;
-    }
-    const daysLeft = `${active.remaining} ${active.remaining === 1 ? 'day' : 'days'} left`;
-    text.textContent = active.drug.id === drug.id
-        ? `Your active ${active.drug.name} high will end, and a new one will start. ${daysLeft}.`
-        : `Your active ${active.drug.name} high will end if you buy ${drug.name}. ${daysLeft}.`;
-    box.classList.remove('hidden');
 }
 
 function adjustQuantity(delta) {
@@ -3953,10 +3937,6 @@ function executeTrade() {
 
     closeTradeModal();
     playGameSound(isSale ? 'sell' : 'buy');
-    if (!isSale) {
-        startDrugHigh(drug);
-        clearAvatarReaction();
-    }
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     saveGame();
@@ -5393,14 +5373,47 @@ function closeFactionModal() {
 
 function openTrapHouseModal() {
     hideAllPopups();
+    stashTesterOpen = false;
     document.getElementById('trap-house-modal').classList.remove('hidden');
     highlightNav('market');
     updateUI();
 }
 
 function closeTrapHouseModal() {
+    stashTesterOpen = false;
     document.getElementById('trap-house-modal').classList.add('hidden');
     highlightNav('market');
+}
+
+function toggleStashTester() {
+    stashTesterOpen = !stashTesterOpen;
+    renderTrapHouse();
+}
+
+function closeStashTester() {
+    stashTesterOpen = false;
+    renderTrapHouse();
+}
+
+function useStashDrug(drugId) {
+    const drug = findDrug(drugId);
+    if (!drug || !drug.high) return;
+    const owned = state.inventory[drug.id] ?? 0;
+    if (owned < 1) {
+        showGameMessage(`You have no ${drug.name} to use.`, 'danger');
+        renderTrapHouse();
+        return;
+    }
+    const basisBefore = state.costBasis[drug.id] ?? 0;
+    const costRemoved = Math.round(basisBefore / owned);
+    state.inventory[drug.id] = owned - 1;
+    state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
+    startDrugHigh(drug);
+    stashTesterOpen = false;
+    clearAvatarReaction();
+    updateUI();
+    showGameMessage(`Used 1 ${drug.name}. High active for ${drug.high.days} ${drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
+    saveGame();
 }
 
 function openCareerModal() {
@@ -5549,7 +5562,68 @@ function renderTrapHouse() {
     setText('trap-location', state.location);
     const activeHigh = getActiveHigh();
     setText('trap-high', activeHigh ? `${activeHigh.drug.name} — ${activeHigh.remaining} ${activeHigh.remaining === 1 ? 'day' : 'days'} left` : 'None');
-    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Buy a drug to get high. Each high gives a bonus and a downside.');
+    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Use TEST YOUR STASH to take a drug. Each high gives a bonus and a downside.');
+
+    const testStashBtn = document.getElementById('test-stash-btn');
+    const stashTester = document.getElementById('stash-tester');
+    const stashNote = document.getElementById('stash-tester-note');
+    const stashList = document.getElementById('stash-tester-list');
+    if (testStashBtn) testStashBtn.setAttribute('aria-expanded', stashTesterOpen ? 'true' : 'false');
+    if (stashTester) stashTester.classList.toggle('hidden', !stashTesterOpen);
+    if (stashNote) {
+        stashNote.textContent = activeHigh
+            ? 'Using the same drug raises tolerance. A different drug replaces your active high.'
+            : 'Using 1 unit starts its high. Each travel or checkup day uses 1 high day.';
+    }
+    if (stashList) {
+        stashList.replaceChildren();
+        const carried = getAllDrugs().filter(drug => (state.inventory[drug.id] ?? 0) > 0);
+        if (carried.length === 0) {
+            const empty = document.createElement('p');
+            empty.id = 'stash-empty';
+            empty.className = 'text-[10px] text-slate-400 leading-snug';
+            empty.textContent = 'No drugs in your stash.';
+            stashList.appendChild(empty);
+        } else {
+            carried.forEach(drug => {
+                const amount = state.inventory[drug.id] ?? 0;
+                const row = document.createElement('div');
+                row.className = 'rounded-lg border border-slate-700/80 bg-slate-950/85 px-2.5 py-2';
+                row.dataset.stashDrug = drug.id;
+                const top = document.createElement('div');
+                top.className = 'flex items-center justify-between gap-2';
+                const name = document.createElement('span');
+                name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
+                const icon = document.createElement('span');
+                icon.className = 'inline-flex items-center';
+                icon.innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
+                const label = document.createElement('span');
+                label.className = 'truncate';
+                label.textContent = drug.name;
+                name.append(icon, label);
+                const count = document.createElement('span');
+                count.className = 'text-xs font-extrabold text-accentCyan';
+                count.textContent = `x${amount}`;
+                top.append(name, count);
+                const days = document.createElement('p');
+                days.className = 'text-[10px] font-bold text-amber-300 mt-1 uppercase';
+                days.textContent = `${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} • Bonus: ${drug.high.bonus}`;
+                const downside = document.createElement('p');
+                downside.className = 'text-[10px] text-slate-400 leading-snug';
+                downside.textContent = `Downside: ${drug.high.downside}`;
+                const useBtn = document.createElement('button');
+                useBtn.type = 'button';
+                useBtn.dataset.useDrug = drug.id;
+                useBtn.setAttribute('aria-label', `USE 1 ${drug.name}`);
+                useBtn.className = 'btn-3d btn-3d-emerald w-full mt-2 py-2 rounded-lg text-slate-950 font-black text-[10px] tracking-wider uppercase';
+                useBtn.textContent = 'USE 1';
+                useBtn.addEventListener('click', () => useStashDrug(drug.id));
+                row.append(top, days, downside, useBtn);
+                stashList.appendChild(row);
+            });
+        }
+    }
+
     setText('trap-cash', formatMoney(state.cash));
     setText('trap-bank', formatMoney(state.bank));
     setText('trap-debt', formatMoney(state.debt));

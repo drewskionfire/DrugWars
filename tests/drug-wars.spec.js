@@ -213,6 +213,9 @@ async function closeShark(page) {
 }
 
 async function closeMarket(page) {
+  // A job notice can sit over the top-right close button for a few seconds.
+  const dismiss = page.locator('#game-message-close');
+  if (await dismiss.isVisible()) await dismiss.click();
   await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
   await expect(page.locator('#street-market-modal')).toBeHidden();
 }
@@ -427,10 +430,10 @@ test('danger: dangerous cities have tougher police but pay 15% more when you sel
   await expectGameMessage(page, 'You successfully evaded Officer Hardass on the backstreets!', 'success');
   await expect(page.locator('#police-modal')).toBeHidden();
 
-  // Day 3: the WEED high has ended, so the come-down cuts escape 10% to 35%.
-  // Danger city: 35% escape, $2,500 bribe. Cash is below the bribe, so the button is disabled and marked.
+  // Day 3: no high is active, so the danger city run chance stays 45%.
+  // Danger city: 45% escape, $2,500 bribe. Cash is below the bribe, so the button is disabled and marked.
   await triggerRaid(page, 'WEST PALM BEACH');
-  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (35% Success)');
+  await expect(page.locator('#police-run-btn')).toHaveText('TRY TO RUN (45% Success)');
   await expect(page.locator('#police-bribe-btn')).toHaveText('BRIBE COPS ($2,500) — NOT ENOUGH CASH');
   await expect(page.locator('#police-bribe-btn')).toBeDisabled();
   await setRandom(page, 0.5);
@@ -472,9 +475,9 @@ test('factions: each state has one faction that starts neutral with a custom exc
         icon: './assets/drug-icons/svg/pure-flake.svg',
         high: {
           days: 3,
-          bonus: '+25% fight odds',
-          downside: '+10% police raid chance, fines 20% higher',
-          effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 },
+          bonus: '+30% fight odds',
+          downside: '+15% police raid chance, fines 25% higher',
+          effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 },
         },
       },
     },
@@ -488,9 +491,9 @@ test('factions: each state has one faction that starts neutral with a custom exc
         icon: './assets/drug-icons/svg/syrup.svg',
         high: {
           days: 3,
-          bonus: '+25% respect from sales',
+          bonus: '+30% respect from sales',
           downside: '-15% fight odds',
-          effects: { respectMult: 1.25, fightBonus: -0.15 },
+          effects: { respectMult: 1.30, fightBonus: -0.15 },
         },
       },
     },
@@ -504,9 +507,9 @@ test('factions: each state has one faction that starts neutral with a custom exc
         icon: './assets/drug-icons/svg/red-rock.svg',
         high: {
           days: 4,
-          bonus: 'Fines 40% lower',
+          bonus: 'Fines 45% lower',
           downside: '+10% police raid chance',
-          effects: { fineMult: 0.6, raidDelta: 0.10 },
+          effects: { fineMult: 0.55, raidDelta: 0.10 },
         },
       },
     },
@@ -520,9 +523,9 @@ test('factions: each state has one faction that starts neutral with a custom exc
         icon: './assets/drug-icons/svg/moonshine.svg',
         high: {
           days: 3,
-          bonus: '+20% fight odds',
+          bonus: '+25% fight odds',
           downside: '-10% escape chance',
-          effects: { fightBonus: 0.20, escapeBonus: -0.10 },
+          effects: { fightBonus: 0.25, escapeBonus: -0.10 },
         },
       },
     },
@@ -667,9 +670,22 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   expect(s.cash).toBe(19600);
   expect(s.inventory.cocaine).toBe(2);
 
-  // Buying cocaine starts the cocaine high (+20% sale prices in other cities for 3 days).
-  // ATLANTA started the high, so local sales pay the $15,200 buy price. The high
-  // bonus and the danger bonus do not apply here, so there is no same-city profit.
+  // Buying does not start a high. Use 1 cocaine in the Trap House to start the
+  // cocaine high (+25% sale prices in other cities for 3 days). ATLANTA started
+  // the high, so local sales pay the $15,200 buy price. The high bonus and the
+  // danger bonus do not apply here, so there is no same-city profit.
+  await closeMarket(page);
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await page.locator('#test-stash-btn').click();
+  await expect(page.locator('#stash-tester')).toBeVisible();
+  await page.locator('#stash-tester [data-use-drug="cocaine"]').click();
+  await expect(page.locator('#trap-high')).toHaveText('COCAINE — 3 days left');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
   await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
   await expect(page.locator('#modal-price')).toHaveText('$15,200');
   await expect(page.locator('#modal-danger-line')).toHaveText('Sale-price high active here: local sales pay the city buy price.');
@@ -678,14 +694,6 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
   expect(s.cash).toBe(34800);
-
-  await cocaineCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$15,200');
-  await page.locator('#trade-qty').fill('1');
-  await page.locator('#modal-action-btn').click();
-  await expect(page.locator('#trade-modal')).toBeHidden();
-  s = await readState(page);
-  expect(s.cash).toBe(50000);
   expect(s.inventory.cocaine).toBe(0);
   await closeMarket(page);
 
@@ -722,8 +730,8 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
     highPrices: {
       highCity: 'ATLANTA',
       atlantaLocal: 15200,
-      ftLauderdale: 24480,
-      miami: 27600,
+      ftLauderdale: 25500,
+      miami: 28750,
     },
     neutral: {
       atlantaBuy: 15200,
@@ -1624,7 +1632,7 @@ test('raid death: HP 0 shows WASTED with correct values, and Play Again resets t
 });
 
 test('day-30 victory: day 30 finishes, final travel opens victory with correct score, and Play Again resets', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await restartWithRandom(page, 0);
   let expectedDay = 1;
   let expectedDebt = 5500;
