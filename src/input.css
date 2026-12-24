@@ -408,6 +408,27 @@ html.large-text #vitals-row > * {
     flex: 1 1 auto;
 }
 
+/* Reduced motion option and OS setting: cut transitions and looping motion. */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 /* Travel loading overlay for destination state postcards. */
 :root {
     --tl-ink-black: #0D0E12;
@@ -516,6 +537,30 @@ html.large-text #vitals-row > * {
 @keyframes tlInkPulse {
     0%, 100% { filter: brightness(1); }
     50% { filter: brightness(1.14); }
+}
+
+.tl-skip-btn {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    background-color: var(--tl-ink-black);
+    color: var(--tl-warm-cream);
+    border: 2px solid var(--tl-warm-cream);
+    box-shadow: 2px 2px 0 var(--tl-warm-cream);
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+    font-size: clamp(8px, 1.4vw, 10px);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tl-skip-btn:focus-visible {
+    outline: 3px solid var(--tl-warm-cream);
+    outline-offset: 2px;
 }
 
 .tl-done-btn {

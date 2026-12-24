@@ -120,6 +120,8 @@ const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
 const LARGE_TEXT_STORAGE_KEY = 'drugWarsLargeText';
+const REDUCED_MOTION_STORAGE_KEY = 'drugWarsReducedMotion';
+const SEEN_POSTCARDS_STORAGE_KEY = 'drugWarsSeenPostcards';
 const GUIDE_FOLDED_STORAGE_KEY = 'drugWarsGuideFolded';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
@@ -234,6 +236,7 @@ let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
 let firstRunGuidePending = false;
 let largeTextEnabled = false;
+let reducedMotionEnabled = false;
 let guideFolded = false;
 let pendingJobMessage = null;
 // Transient amount fields for the bank and loan shark modals. They are not saved.
@@ -2562,6 +2565,43 @@ function toggleLargeText() {
     applyLargeTextPreference();
 }
 
+function loadReducedMotionPreference() {
+    try {
+        return localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function isReducedMotionEnabled() {
+    if (reducedMotionEnabled) return true;
+    try {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+        return false;
+    }
+}
+
+function applyReducedMotionPreference() {
+    document.documentElement.classList.toggle('reduce-motion', reducedMotionEnabled);
+    const button = document.getElementById('reduce-motion-toggle');
+    if (button) {
+        button.setAttribute('aria-pressed', String(reducedMotionEnabled));
+        button.textContent = reducedMotionEnabled ? 'REDUCED MOTION: ON' : 'REDUCED MOTION: OFF';
+        button.className = `btn-3d shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase ${reducedMotionEnabled ? 'btn-3d-amber text-slate-950' : 'btn-3d-slate text-slate-200'}`;
+    }
+    const note = document.getElementById('reduce-motion-note');
+    if (note) note.textContent = reducedMotionEnabled ? 'Reduced motion is on.' : 'Cut screen motion and show the postcard loader at once.';
+}
+
+function toggleReducedMotion() {
+    reducedMotionEnabled = !reducedMotionEnabled;
+    try {
+        localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, reducedMotionEnabled ? '1' : '0');
+    } catch {}
+    applyReducedMotionPreference();
+}
+
 function loadGuideFoldedPreference() {
     try {
         return localStorage.getItem(GUIDE_FOLDED_STORAGE_KEY) === '1';
@@ -3932,6 +3972,36 @@ const STATE_POSTCARDS = {
     TX: './assets/media/texas-postcard.jpg'
 };
 
+// First view of a state postcard uses the full loader. Later views use a
+// shorter loader and a Skip button. The reduced-motion option shows Done at once.
+const POSTCARD_FIRST_FILL_MS = 2000;
+const POSTCARD_FIRST_DONE_MS = 3000;
+const POSTCARD_REPEAT_FILL_MS = 450;
+const POSTCARD_REPEAT_DONE_MS = 700;
+
+function loadSeenPostcards() {
+    try {
+        const list = JSON.parse(localStorage.getItem(SEEN_POSTCARDS_STORAGE_KEY) || '[]');
+        return Array.isArray(list) ? list.filter(code => typeof code === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function hasSeenPostcard(stateCode) {
+    return Boolean(stateCode) && loadSeenPostcards().includes(stateCode);
+}
+
+function markPostcardSeen(stateCode) {
+    if (!stateCode) return;
+    const seen = loadSeenPostcards();
+    if (seen.includes(stateCode)) return;
+    seen.push(stateCode);
+    try {
+        localStorage.setItem(SEEN_POSTCARDS_STORAGE_KEY, JSON.stringify(seen));
+    } catch {}
+}
+
 let activeTravelLoader = null;
 
 // Travel loading overlay: fills for 2 seconds, holds full for 1 second, then
@@ -3939,8 +4009,9 @@ let activeTravelLoader = null;
 function mountTravelLoader(container, options = {}) {
     const {
         destination = 'Destination',
-        fillDurationMs = 2000,
-        showDoneAtMs = 3000,
+        fillDurationMs = POSTCARD_FIRST_FILL_MS,
+        showDoneAtMs = POSTCARD_FIRST_DONE_MS,
+        allowSkip = false,
         sound = true,
         onComplete = null,
     } = options;
@@ -3970,6 +4041,7 @@ function mountTravelLoader(container, options = {}) {
     const anchor = document.createElement('div');
     anchor.className = 'tl-action-anchor';
     anchor.innerHTML = `
+        <button type="button" class="tl-skip-btn hidden" aria-label="Skip loader and finish travel">Skip</button>
         <div class="tl-loader-shell" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="tl-loader-header">
                 <span class="tl-label">EN ROUTE TO ${String(destination).toUpperCase()}...</span>
@@ -3989,9 +4061,11 @@ function mountTravelLoader(container, options = {}) {
     const pctEl = anchor.querySelector('.tl-pct');
     const fill = anchor.querySelector('.tl-loader-fill');
     const doneBtn = anchor.querySelector('.tl-done-btn');
+    const skipBtn = anchor.querySelector('.tl-skip-btn');
 
     let startTime = 0;
     let switched = false;
+    let completed = false;
 
     function tick(now) {
         const elapsed = now - startTime;
@@ -4008,20 +4082,27 @@ function mountTravelLoader(container, options = {}) {
         }
 
         if (elapsed >= showDoneAtMs && !switched) {
-            switched = true;
-            shell.style.display = 'none';
-            doneBtn.classList.add('is-visible');
-            playTone(523.25, 0.12, 0.06);
-            rafId = null;
+            showDoneState();
             return;
         }
 
         rafId = requestAnimationFrame(tick);
     }
 
+    function showDoneState() {
+        switched = true;
+        skipBtn.classList.add('hidden');
+        shell.style.display = 'none';
+        doneBtn.classList.add('is-visible');
+        playTone(523.25, 0.12, 0.06);
+        rafId = null;
+    }
+
     function start() {
         if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
         switched = false;
+        completed = false;
         shell.style.display = 'block';
         fill.classList.remove('is-full');
         fill.style.width = '0%';
@@ -4029,18 +4110,38 @@ function mountTravelLoader(container, options = {}) {
         pctEl.textContent = '0%';
         shell.setAttribute('aria-valuenow', '0');
         doneBtn.classList.remove('is-visible');
+        skipBtn.classList.toggle('hidden', !allowSkip);
+        if (showDoneAtMs <= 0) {
+            // Reduced motion: show the finished loader state with no fill animation.
+            fill.style.width = '100%';
+            pctEl.textContent = '100%';
+            shell.setAttribute('aria-valuenow', '100');
+            label.textContent = 'ARRIVING...';
+            showDoneState();
+            return;
+        }
         startTime = performance.now();
         rafId = requestAnimationFrame(tick);
     }
 
-    doneBtn.addEventListener('click', () => {
+    function complete() {
+        if (completed) return;
+        completed = true;
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
         doneBtn.classList.remove('is-visible');
+        skipBtn.classList.add('hidden');
         const detail = { destination, triggerEncounters: true, timestamp: Date.now() };
         playTone(659.25, 0.09, 0.07);
         setTimeout(() => playTone(880, 0.16, 0.07), 85);
         window.dispatchEvent(new CustomEvent('travel:complete', { detail }));
         if (typeof onComplete === 'function') onComplete(detail);
-    });
+    }
+
+    doneBtn.addEventListener('click', complete);
+    skipBtn.addEventListener('click', complete);
 
     start();
 
@@ -4092,10 +4193,16 @@ function showTravelPostcard(dest, onDone) {
 
     modal.classList.remove('hidden');
 
+    const reduceMotion = isReducedMotionEnabled();
+    const repeatVisit = hasSeenPostcard(destState) && !reduceMotion;
     activeTravelLoader = mountTravelLoader(frame, {
         destination: stateName,
         sound: true,
+        fillDurationMs: reduceMotion ? 0 : (repeatVisit ? POSTCARD_REPEAT_FILL_MS : POSTCARD_FIRST_FILL_MS),
+        showDoneAtMs: reduceMotion ? 0 : (repeatVisit ? POSTCARD_REPEAT_DONE_MS : POSTCARD_FIRST_DONE_MS),
+        allowSkip: repeatVisit,
         onComplete: () => {
+            markPostcardSeen(destState);
             modal.classList.add('hidden');
             if (activeTravelLoader) {
                 activeTravelLoader.destroy();
@@ -4158,7 +4265,7 @@ function jumpToTravelState(stateCode) {
     const heading = document.getElementById(`travel-state-${stateCode}`);
     if (!list || !heading) return;
     setActiveTravelStateTab(stateCode);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = isReducedMotionEnabled();
     list.scrollTo({ top: heading.offsetTop, behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 
@@ -6712,8 +6819,10 @@ function registerServiceWorker() {
 
 preloadAvatarEmotions();
 largeTextEnabled = loadLargeTextPreference();
+reducedMotionEnabled = loadReducedMotionPreference();
 guideFolded = loadGuideFoldedPreference();
 applyLargeTextPreference();
+applyReducedMotionPreference();
 initGameSound();
 initSplashMusic();
 initIntroKeyAudio();
