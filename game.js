@@ -4119,12 +4119,84 @@ function getTravelHeatBadgeHtml(loc) {
     return `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border bg-rose-500/15 text-rose-300 border-rose-500/40 shrink-0" data-travel-heat="${loc}">HEAT ${heat}/${HEAT_MAX}</span>`;
 }
 
+function getTravelStateOrder() {
+    const order = [];
+    LOCATIONS.forEach(loc => {
+        if (!order.includes(loc.state)) order.push(loc.state);
+    });
+    return order;
+}
+
+function setActiveTravelStateTab(stateCode) {
+    document.querySelectorAll('#travel-state-tabs button').forEach(tab => {
+        const active = tab.dataset.state === stateCode;
+        tab.classList.toggle('bg-accentCyan/20', active);
+        tab.classList.toggle('text-accentCyan', active);
+        tab.classList.toggle('border-accentCyan/50', active);
+        tab.classList.toggle('bg-slate-900/80', !active);
+        tab.classList.toggle('text-slate-300', !active);
+        tab.classList.toggle('border-slate-700', !active);
+        if (active) tab.setAttribute('aria-current', 'true');
+        else tab.removeAttribute('aria-current');
+    });
+}
+
+function updateActiveTravelStateTab() {
+    const list = document.getElementById('travel-list');
+    if (!list) return;
+    const headings = list.querySelectorAll('h4[data-state]');
+    let active = headings[0] ? headings[0].dataset.state : null;
+    const scrollTop = list.scrollTop + 8;
+    headings.forEach(heading => {
+        if (heading.offsetTop <= scrollTop) active = heading.dataset.state;
+    });
+    if (active) setActiveTravelStateTab(active);
+}
+
+function jumpToTravelState(stateCode) {
+    const list = document.getElementById('travel-list');
+    const heading = document.getElementById(`travel-state-${stateCode}`);
+    if (!list || !heading) return;
+    setActiveTravelStateTab(stateCode);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ top: heading.offsetTop, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
 function renderTravelList() {
     const list = document.getElementById('travel-list');
+    const tabs = document.getElementById('travel-state-tabs');
     list.replaceChildren();
+    tabs.replaceChildren();
 
-    LOCATION_NAMES.forEach(loc => {
-        const isCurrent = loc === state.location;
+    const currentState = getLocationStateCode(state.location);
+    const stateOrder = getTravelStateOrder();
+
+    stateOrder.forEach(stateCode => {
+        const stateName = STATE_NAMES[stateCode] || stateCode;
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.dataset.state = stateCode;
+        tab.className = 'shrink-0 px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-colors bg-slate-900/80 text-slate-300 border-slate-700 hover:text-white';
+        tab.textContent = stateName;
+        tab.setAttribute('aria-controls', `travel-state-${stateCode}`);
+        tab.onclick = () => jumpToTravelState(stateCode);
+        tabs.appendChild(tab);
+    });
+
+    let lastState = null;
+    LOCATIONS.forEach(loc => {
+        if (loc.state !== lastState) {
+            lastState = loc.state;
+            const cityCount = LOCATIONS.filter(item => item.state === loc.state).length;
+            const heading = document.createElement('h4');
+            heading.id = `travel-state-${loc.state}`;
+            heading.dataset.state = loc.state;
+            heading.className = 'sticky top-0 z-10 flex items-center justify-between bg-[#060913] px-1 py-1.5 text-[10px] font-black uppercase tracking-widest text-accentCyan border-b border-slate-800/80';
+            heading.innerHTML = `<span>${STATE_NAMES[loc.state] || loc.state}</span><span class="text-[9px] font-bold tracking-normal text-slate-500">${cityCount} ${cityCount === 1 ? 'CITY' : 'CITIES'}</span>`;
+            list.appendChild(heading);
+        }
+
+        const isCurrent = loc.name === state.location;
         const card = document.createElement('div');
         card.className = `card-3d p-3.5 rounded-2xl flex justify-between items-center gap-3 ${
             isCurrent ? 'border-accentCyan/50 text-accentCyan' : ''
@@ -4135,19 +4207,24 @@ function renderTravelList() {
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="font-bold text-sm text-slate-100">${loc}</span>
-                        ${getTravelHeatBadgeHtml(loc)}
+                        <span class="font-bold text-sm text-slate-100">${loc.name}</span>
+                        ${getTravelHeatBadgeHtml(loc.name)}
                     </div>
-                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
+                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc.name)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
                 </div>
             </div>
             ${isCurrent
                 ? '<span class="text-xs font-bold bg-accentCyan/20 text-accentCyan px-3 py-1 rounded-full border border-accentCyan/30 shrink-0">HERE</span>'
-                : `<button onclick="travelTo('${loc}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
+                : `<button onclick="travelTo('${loc.name}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
             }
         `;
         list.appendChild(card);
     });
+
+    list.onscroll = updateActiveTravelStateTab;
+    const currentHeading = document.getElementById(`travel-state-${currentState}`);
+    if (currentHeading) list.scrollTop = currentHeading.offsetTop;
+    updateActiveTravelStateTab();
 }
 
 function closeTravelModal() {
