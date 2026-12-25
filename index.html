@@ -73,6 +73,9 @@
             </div>
         </div>
 
+        <!-- Christmas Snow Overlay (main menu only, pointer events pass through) -->
+        <div id="snow-layer" class="hidden pointer-events-none absolute inset-0 z-[35] overflow-hidden" aria-hidden="true"></div>
+
         <!-- Top Device Status Bar -->
         <div class="shrink-0 px-5 pt-2 pb-1 flex justify-between items-center text-xs text-slate-400 font-medium select-none bg-[#090d16]/65 backdrop-blur-sm">
             <span id="device-time">10:42 AM</span>
@@ -109,9 +112,12 @@
                     <span id="header-faction-status-value" class="text-amber-300">NEUTRAL</span>
                 </p>
             </div>
-            <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none mx-auto">
-                <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+            <span class="relative inline-flex shrink-0 select-none mx-auto">
+                <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner select-none">
+                    <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                    <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                </span>
+                <img id="player-santa-hat" src="./assets/media/santa-hat.svg" alt="" aria-hidden="true" width="50" height="50" draggable="false" class="santa-hat hidden">
             </span>
             <div class="flex flex-col gap-0.5 shrink-0">
                 <button id="sound-btn" type="button" onclick="toggleSound()" aria-label="Mute sound" title="Mute sound" class="btn-3d btn-3d-slate w-10 h-7 flex items-center justify-center rounded-lg text-slate-200 hover:text-white">
@@ -333,7 +339,10 @@
             <button id="trap-house-btn" onclick="openTrapHouseModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
                 <span class="flex items-center gap-2.5 min-w-0">
                     <svg class="icon w-[18px] h-[18px] text-emerald-300 shrink-0" aria-hidden="true"><use href="#i-home"></use></svg>
-                    <span class="truncate">TRAP HOUSE</span>
+                    <span class="flex flex-col items-start min-w-0 text-left">
+                        <span class="truncate">TRAP HOUSE</span>
+                        <span id="trap-house-event-label" class="hidden text-[10px] font-extrabold tracking-normal normal-case text-amber-300"></span>
+                    </span>
                 </span>
                 <span id="trap-house-level-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">LV 1</span>
             </button>
@@ -922,9 +931,12 @@
 
             <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
                 <div class="card-3d rounded-xl p-3.5 flex items-center gap-3.5">
-                    <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none">
-                        <span id="trap-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                        <img id="trap-avatar" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                    <span class="relative inline-flex shrink-0 select-none">
+                        <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner select-none">
+                            <span id="trap-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                            <img id="trap-avatar" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                        </span>
+                        <img id="trap-santa-hat" src="./assets/media/santa-hat.svg" alt="" aria-hidden="true" width="50" height="50" draggable="false" class="santa-hat hidden">
                     </span>
                     <div class="min-w-0 flex-1">
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Status</p>
@@ -1043,6 +1055,28 @@
                     <p class="text-[10px] text-slate-300 leading-snug">End this Free Play run and record your final score.</p>
                     <button id="retire-btn" type="button" onclick="openRetireConfirm()" class="btn-3d btn-3d-rose w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">RETIRE</button>
                 </div>
+            </div>
+            <!-- Santa's gift: shown at a random spot in the Trap House during the Christmas event -->
+            <button id="santa-gift-btn" type="button" onclick="openSantaGift()" aria-label="Open Santa's gift" class="hidden absolute z-20 w-12 h-12 p-1 rounded-xl bg-red-950/85 border-2 border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.65)] active:scale-95">
+                <img src="./assets/media/gift.svg" alt="" width="40" height="40" draggable="false" class="w-full h-full pointer-events-none">
+            </button>
+        </div>
+
+        <!-- Santa Gift Result Modal -->
+        <div id="santa-gift-modal" class="hidden absolute inset-0 z-[65] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-gift-title">
+            <div class="relative w-full max-w-sm card-3d rounded-2xl p-4 space-y-3 border-amber-500/60">
+                <button id="santa-gift-close" type="button" onclick="closeSantaGiftModal()" aria-label="Close Santa gift" class="absolute right-2 top-2 z-10 btn-3d btn-3d-slate p-2 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+                <div class="flex items-center gap-3 pr-9">
+                    <img id="santa-gift-icon" src="./assets/media/gift.svg" alt="" width="48" height="48" draggable="false" class="w-12 h-12 shrink-0 object-contain">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Santa's visit</p>
+                        <h3 id="santa-gift-title" class="text-base font-extrabold text-slate-100 leading-tight">Merry Christmas ya filthy animal!</h3>
+                    </div>
+                </div>
+                <p id="santa-gift-text" class="text-[11px] text-slate-200 leading-snug"></p>
+                <button id="santa-gift-ok" type="button" onclick="closeSantaGiftModal()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">HO HO HO</button>
             </div>
         </div>
 
@@ -1612,7 +1646,7 @@
                             </div>
                         </div>
                     </div>
-                    <button id="enter-miami-btn" type="button" onclick="enterMiami()" class="splash-button-pop hidden h-12 w-full rounded-xl border border-amber-200/80 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.55),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
+                    <button id="enter-miami-btn" type="button" onclick="handleEnterMiamiClick()" class="splash-button-pop hidden h-12 w-full rounded-xl border border-amber-200/80 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.55),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
                         Enter Miami 1986
                     </button>
                     <button id="retry-splash-btn" type="button" onclick="retrySplashAssets()" class="hidden h-12 w-full rounded-xl border border-cyan-200/80 bg-gradient-to-b from-cyan-200 via-cyan-400 to-sky-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.5),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
@@ -1623,6 +1657,21 @@
             <!-- Splash music loop -->
             <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
         </div>
+
+        <!-- Santa Teaser Modal (shown on Enter Miami 1986 before Christmas midnight) -->
+        <div id="santa-teaser-modal" class="hidden absolute inset-0 z-[75] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-teaser-title">
+            <div class="relative w-full max-w-sm">
+                <button id="santa-teaser-close" type="button" onclick="dismissSantaTeaser()" aria-label="Close Santa teaser" class="absolute -right-1 -top-1 z-10 h-10 w-10 flex items-center justify-center rounded-full border-2 border-amber-200 bg-slate-950/95 text-slate-100 shadow-lg hover:text-amber-300 active:scale-95">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+                <img id="santa-teaser-img" src="./assets/media/santa-teaser.jpg" width="1024" height="1024" alt="Santa teaser: Guess who's coming to town? Dec 25. Ho, ho, ho... I do it all for the ho's!" class="w-full h-auto rounded-2xl border-2 border-amber-400/70 shadow-[0_0_35px_rgba(251,191,36,0.35)]" draggable="false">
+                <h2 id="santa-teaser-title" class="sr-only">Santa teaser</h2>
+            </div>
+        </div>
+
+        <!-- Christmas event audio -->
+        <audio id="santa-music" src="./assets/media/santa-claus-loop.mp3" preload="auto" loop playsinline></audio>
+        <audio id="santa-jingle" src="./assets/media/jingle-bells-loop.mp3" preload="auto" loop playsinline></audio>
 
     </div>
 
