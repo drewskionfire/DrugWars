@@ -32,7 +32,7 @@ async function prepareMenu(page, iso, { skipBoot = true, random = 0.99 } = {}) {
 
 test('naughty phase: Enter Miami shows the Santa teaser with jingle bells, then Coal and the bad bad man bonus', async ({ page }) => {
   test.setTimeout(45_000);
-  await prepareMenu(page, '2026-12-25T02:00:00Z', { skipBoot: false });
+  await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: false });
 
   await page.goto('/');
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 25_000 });
@@ -151,7 +151,7 @@ function isJinglePaused(page) {
 
 test('Coal bonus is granted once per player: reload, loaded save, backup import, and new run cannot grant it again', async ({ page }) => {
   test.setTimeout(60_000);
-  await prepareMenu(page, '2026-12-25T02:00:00Z', { skipBoot: true });
+  await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: true });
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
@@ -246,8 +246,8 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
 });
 
 test('Christmas phase: Trap House says "See what Santa brought me!" and the gift gives 1000 units of a random drug', async ({ page }) => {
-  // Dec 25, 2026 9:00 AM EST. Math.random = 0 picks the first drug (COCAINE).
-  await prepareMenu(page, '2026-12-25T14:00:00Z', { skipBoot: true, random: 0 });
+  // Dec 26, 2026 9:00 AM EST. Math.random = 0 picks the first drug (COCAINE).
+  await prepareMenu(page, '2026-12-26T14:00:00Z', { skipBoot: true, random: 0 });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -289,8 +289,8 @@ test('Christmas phase: Trap House says "See what Santa brought me!" and the gift
 });
 
 test('after the event window the Christmas theme, music, labels, and gift are off', async ({ page }) => {
-  // Dec 26, 2026 3:00 AM EST (the 30 hours are over).
-  await prepareMenu(page, '2026-12-26T08:00:00Z', { skipBoot: true });
+  // Dec 27, 2026 3:00 AM EST (the 30 hours are over).
+  await prepareMenu(page, '2026-12-27T08:00:00Z', { skipBoot: true });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -310,17 +310,17 @@ test('after the event window the Christmas theme, music, labels, and gift are of
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
 });
 
-test('event times are pinned to 8:00 PM EST Dec 24, midnight Dec 25, and 30 hours', async ({ page }) => {
-  await prepareMenu(page, '2026-12-25T02:00:00Z');
+test('event times are pinned to 8:00 PM EST Dec 25, midnight Dec 26, and 30 hours', async ({ page }) => {
+  await prepareMenu(page, '2026-12-26T02:00:00Z');
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   const phases = await page.evaluate(() => ({
-    beforeStart: getSantaEventPhase(Date.UTC(2026, 11, 25, 0, 59, 59)), // 7:59:59 PM EST Dec 24
-    startNaughty: getSantaEventPhase(Date.UTC(2026, 11, 25, 1, 0, 0)), // 8:00 PM EST Dec 24
-    beforeMidnight: getSantaEventPhase(Date.UTC(2026, 11, 25, 4, 59, 59)), // 11:59:59 PM EST Dec 24
-    midnightChristmas: getSantaEventPhase(Date.UTC(2026, 11, 25, 5, 0, 0)), // 12:00 AM EST Dec 25
-    beforeEnd: getSantaEventPhase(Date.UTC(2026, 11, 26, 6, 59, 59)), // 1:59:59 AM EST Dec 26
-    atEnd: getSantaEventPhase(Date.UTC(2026, 11, 26, 7, 0, 0)), // 2:00 AM EST Dec 26
+    beforeStart: getSantaEventPhase(Date.UTC(2026, 11, 26, 0, 59, 59)), // 7:59:59 PM EST Dec 25
+    startNaughty: getSantaEventPhase(Date.UTC(2026, 11, 26, 1, 0, 0)), // 8:00 PM EST Dec 25
+    beforeMidnight: getSantaEventPhase(Date.UTC(2026, 11, 26, 4, 59, 59)), // 11:59:59 PM EST Dec 25
+    midnightChristmas: getSantaEventPhase(Date.UTC(2026, 11, 26, 5, 0, 0)), // 12:00 AM EST Dec 26
+    beforeEnd: getSantaEventPhase(Date.UTC(2026, 11, 27, 6, 59, 59)), // 1:59:59 AM EST Dec 27
+    atEnd: getSantaEventPhase(Date.UTC(2026, 11, 27, 7, 0, 0)), // 2:00 AM EST Dec 27
   }));
   expect(phases).toEqual({
     beforeStart: 'off',
