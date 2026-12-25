@@ -10,7 +10,9 @@ function replaceOnce(source, search, replacement, label) {
     if (!source.includes(search)) {
         throw new Error(`Could not find ${label}`);
     }
-    return source.replace(search, replacement);
+    // Use a function so `$` sequences in the replacement (such as `$$` in
+    // game.js money formatting) are inserted literally.
+    return source.replace(search, () => replacement);
 }
 
 let html = readText('index.html');
