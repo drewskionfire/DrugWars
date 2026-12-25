@@ -500,6 +500,6 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
   expect(report.failures).toEqual([]);
   expect(report.failureCount).toBe(0);
   expect(report.checked).toEqual(report.expected);
-  expect(report.expected).toEqual({ cities: 25, drugs: 15, factions: 3, highs: 91, events: 9, dangerStates: 2 });
+  expect(report.expected).toEqual({ cities: 25, drugs: 15, factions: 3, highs: 91, events: 14, dangerStates: 2 });
   expect(report.rows).toBeGreaterThan(100000);
 });

@@ -999,7 +999,12 @@ const EVENTS = [
     { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 2.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null },
+    { text: "Clinics report a Painkiller shortage across the South!", drug: 'painkillers', factor: 2.2, msg: "PAINKILLER PRICES SURGE!", targetLoc: null },
+    { text: "A hospital bust dumps Morphine on the street!", drug: 'morphine', factor: 0.5, msg: "MORPHINE PRICES DROP!", targetLoc: null },
+    { text: "A lab raid cuts Crystal Meth supply!", drug: 'crystal-meth', factor: 1.9, msg: "CRYSTAL METH SPIKES!", targetLoc: null },
+    { text: "A truck hijack floods Miami with cheap Speed!", drug: 'speed', factor: 0.5, msg: "SPEED PRICES CRASH!", targetLoc: 'MIAMI' },
+    { text: "A festival drives Weed demand in Atlanta!", drug: 'weed', factor: 2.0, msg: "WEED PRICES SURGE IN ATLANTA!", targetLoc: 'ATLANTA' }
 ];
 
 // Market rumors: one or two each day on the news ticker. Most are true, but
@@ -1137,6 +1142,7 @@ function getSaveSnapshot() {
         coal: state.coal === true,
         santaClaim: state.santaClaim || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
+        eventLog: (state.eventLog || []).map(entry => ({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor })),
         runStats: state.runStats ? {
             bestSale: state.runStats.bestSale,
             salesProfit: state.runStats.salesProfit,
@@ -2200,6 +2206,19 @@ function parseSavedGame(raw) {
             rumors.push({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind });
         }
     }
+    // Older version 3 saves have no event log. They load with an empty log.
+    const eventLog = [];
+    if (data.version >= 3 && data.eventLog !== undefined && data.eventLog !== null) {
+        if (!Array.isArray(data.eventLog) || data.eventLog.length > 8) return null;
+        for (const entry of data.eventLog) {
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+            if (!Number.isInteger(entry.day) || entry.day < 1) return null;
+            if (typeof entry.msg !== 'string' || !entry.msg) return null;
+            if (typeof entry.drug !== 'string' || !DRUG_DATA.some(drug => drug.id === entry.drug)) return null;
+            if (typeof entry.factor !== 'number' || !Number.isFinite(entry.factor) || entry.factor <= 0) return null;
+            eventLog.push({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor });
+        }
+    }
     // Older saves have no first-run goals. They load without the guide.
     let guide = null;
     if (data.version >= 3 && data.guide !== undefined && data.guide !== null) {
@@ -2334,6 +2353,7 @@ function parseSavedGame(raw) {
         coal,
         santaClaim,
         rumors,
+        eventLog,
         runStats
     };
 }
@@ -2387,6 +2407,7 @@ function resumeSavedGame() {
     state.santaClaim = saved.santaClaim || null;
     if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
     state.rumors = saved.rumors;
+    state.eventLog = Array.isArray(saved.eventLog) ? saved.eventLog : [];
     state.runStats = saved.runStats || createRunStats(state.location);
     state.prices = {};
     state.activeTradeDrug = null;
@@ -2460,6 +2481,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.coal = false;
     state.santaClaim = null;
     state.rumors = [];
+    state.eventLog = [];
     state.runStats = createRunStats();
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -2532,6 +2554,13 @@ function generatePrices() {
 
     if (eventApplied) {
         state.currentEvent = chosenEvent;
+        if (!Array.isArray(state.eventLog)) state.eventLog = [];
+        // Keep one entry per day so a reload or re-roll does not duplicate it.
+        const alreadyLogged = state.eventLog.some(entry => entry.day === state.day && entry.msg === chosenEvent.msg);
+        if (!alreadyLogged) {
+            state.eventLog.unshift({ day: state.day, msg: chosenEvent.msg, drug: chosenEvent.drug, factor: chosenEvent.factor });
+            if (state.eventLog.length > 8) state.eventLog.length = 8;
+        }
     }
 
     state.rumors = generateDailyRumors();
@@ -3499,6 +3528,35 @@ function renderPriceRumors() {
     wrap.appendChild(hint);
 }
 
+function renderPriceEvents() {
+    const wrap = document.getElementById('price-compare-events');
+    if (!wrap) return;
+    wrap.replaceChildren();
+    const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+    if (!log.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    const title = document.createElement('div');
+    title.className = 'text-[9px] font-extrabold uppercase tracking-wide text-rose-300';
+    title.textContent = `Recent market events (last ${log.length})`;
+    wrap.appendChild(title);
+    log.forEach(entry => {
+        const line = document.createElement('div');
+        line.className = 'text-[10px] text-slate-300 leading-snug';
+        const drug = DRUG_DATA.find(item => item.id === entry.drug);
+        const drugName = drug ? drug.name : entry.drug;
+        const direction = entry.factor < 1 ? 'crash' : 'spike';
+        line.textContent = `• Day ${entry.day}: ${entry.msg} (${drugName} ${direction})`;
+        wrap.appendChild(line);
+    });
+    const hint = document.createElement('div');
+    hint.className = 'text-[9px] text-slate-400 leading-snug';
+    hint.textContent = 'Events move prices for one day. Check the city prices below before you travel.';
+    wrap.appendChild(hint);
+}
+
 // A price watch has a drug, a city and a target sell price. Its chip shows
 // today's live sell price, and the watch is met when you are in that city and
 // its live sell price reaches the target.
@@ -3631,6 +3689,7 @@ function removePriceWatch(drugId, city) {
 
 function renderPriceComparison() {
     renderPriceRumors();
+    renderPriceEvents();
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
