@@ -1197,6 +1197,12 @@ test('clinic cure: an active high is removed for cash only, with no day pass, no
   await expect(page.locator('#clinic-cure-note')).toHaveText('No active high to cure.');
   await expect(page.locator('#clinic-cure-label')).toHaveText('NO ACTIVE HIGH');
   await expect(page.locator('#clinic-cure-btn')).toBeDisabled();
+  // The fee list shows every drug's cure fee even with no active high.
+  await expect(page.locator('#clinic-cure-fees')).toBeVisible();
+  await expect(page.locator('#clinic-cure-fee-list > div')).toHaveCount(15);
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="cocaine"]')).toHaveText(/COCAINE\s*\$2,500/);
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="weed"]')).toHaveText(/WEED\s*\$400/);
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="moonshine"]')).toHaveText(/MOONSHINE\s*\$4,000/);
   await page.evaluate(() => { state.comeDown = 1; updateUI(); });
   await expect(page.locator('#clinic-cure-label')).toHaveText('NO ACTIVE HIGH');
   await page.evaluate(() => useClinicCure());
@@ -1247,6 +1253,7 @@ test('clinic cure: price varies by drug and level, and the cure is blocked witho
   await expect(page.locator('#clinic-cure-cash-after')).toHaveText('$3,389');
   await expect(page.locator('#clinic-cure-label')).toHaveText('CURE HIGH — $1,620');
   await expect(page.locator('#clinic-cure-btn')).toBeEnabled();
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="heroin"]')).toHaveText(/HEROIN\s*\$1,620/);
 
   // Level 6 KINGPIN pays half the level 1 fee.
   await page.evaluate(() => { state.respect = 600; updateUI(); });
@@ -1254,6 +1261,8 @@ test('clinic cure: price varies by drug and level, and the cure is blocked witho
   await expect(page.locator('#clinic-cure-cost')).toHaveText('$900');
   await expect(page.locator('#clinic-cure-cash-after')).toHaveText('$4,109');
   await expect(page.locator('#clinic-cure-label')).toHaveText('CURE HIGH — $900');
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="heroin"]')).toHaveText(/HEROIN\s*\$900/);
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="cocaine"]')).toHaveText(/COCAINE\s*\$1,250/);
   await page.locator('#clinic-cure-btn').click();
   await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Cured your HEROIN high for $900. No day passes.');

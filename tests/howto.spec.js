@@ -59,6 +59,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('On day 30, travel and a checkup both spend the last day and end the run.');
   await expect(modal).toContainText('You can also cure an active drug high at the Street Clinic for cash only; no day passes.');
   await expect(modal).toContainText('The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%.');
+  await expect(modal).toContainText('The clinic shows the fee for every drug at your level.');
   await expect(modal).toContainText('A cure removes the high at once, heals no health, and starts no come-down.');
   await expect(modal).toContainText('Police raids are 25% likely in a safe city and 40% likely in a dangerous city.');
   await expect(modal).toContainText('Hard mode adds 10%.');
