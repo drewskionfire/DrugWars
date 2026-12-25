@@ -5008,11 +5008,27 @@ function borrowLoanShark() {
     saveGame();
 }
 
+function getCureCost(drugId) {
+    return Math.round(CURE_BASE_COST[drugId] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()));
+}
+
+function createCureFeeRow(drug, cost) {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between gap-2';
+    row.dataset.drugId = drug.id;
+    const name = document.createElement('span');
+    name.className = 'text-slate-400';
+    name.textContent = drug.name;
+    const fee = document.createElement('span');
+    fee.className = 'font-bold text-rose-300';
+    fee.textContent = formatMoney(cost);
+    row.append(name, fee);
+    return row;
+}
+
 function getClinicCureAvailability() {
     const active = getActiveHigh();
-    const cost = active
-        ? Math.round(CURE_BASE_COST[active.drug.id] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()))
-        : 0;
+    const cost = active ? getCureCost(active.drug.id) : 0;
     if (!active) {
         return { canUse: false, active: null, cost, label: 'NO ACTIVE HIGH', note: 'No active high to cure.' };
     }
@@ -5092,6 +5108,10 @@ function renderClinicState() {
     setText('clinic-cure-label', cure.label);
     const cureBtn = document.getElementById('clinic-cure-btn');
     if (cureBtn) cureBtn.disabled = !cure.canUse;
+    const feeList = document.getElementById('clinic-cure-fee-list');
+    if (feeList) {
+        feeList.replaceChildren(...getAllDrugs().map(drug => createCureFeeRow(drug, getCureCost(drug.id))));
+    }
 }
 
 function useClinic() {

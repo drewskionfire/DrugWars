@@ -1,4 +1,4 @@
-DRUG WARS - DRUG HIGH EFFECTS (version 3.25.0)
+DRUG WARS - DRUG HIGH EFFECTS (version 3.26.0)
 ===============================================
 
 A high starts only when you use 1 unit of a drug with TEST YOUR STASH
@@ -33,6 +33,11 @@ NOTES
 - The Street Clinic can cure an active high for cash only. No day passes.
   The fee depends on the drug and your level: each level above 1 cuts it
   by 10%. A cure heals no health and starts no come-down.
+- Level 1 cure fees: COCAINE 2500, HEROIN 1800, ACID 1200, WEED 400,
+  SPEED 300, LUDES 200, PCP 900, PEYOTE 1000, PAINKILLERS 500,
+  MORPHINE 1500, CRYSTAL METH 1100, PURE FLAKE 5000, SYRUP 3500,
+  RED ROCK 4500, MOONSHINE 4000. The clinic lists the fee for every drug
+  at your level.
 - A high that adds police raid chance (WEED, PEYOTE, PURE FLAKE, RED ROCK)
   does not add it in a state where the local faction protects you from
   police (GEORGIA and ALABAMA). A high that lowers raid chance, like LUDES,
