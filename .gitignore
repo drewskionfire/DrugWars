@@ -4,3 +4,7 @@ node_modules/
 test-results/
 playwright-report/
 site/
+icon-drafts/
+/drug-icons-*.png
+/drug-icons-*.jpg
+/phone-watch-chip.png
