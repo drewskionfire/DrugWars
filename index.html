@@ -73,12 +73,15 @@
             </div>
         </div>
 
+        <!-- Christmas Snow Overlay (main menu only, pointer events pass through) -->
+        <div id="snow-layer" class="hidden pointer-events-none absolute inset-0 z-[35] overflow-hidden" aria-hidden="true"></div>
+
         <!-- Top Device Status Bar -->
         <div class="shrink-0 px-5 pt-2 pb-1 flex justify-between items-center text-xs text-slate-400 font-medium select-none bg-[#090d16]/65 backdrop-blur-sm">
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.17.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.25.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -109,9 +112,12 @@
                     <span id="header-faction-status-value" class="text-amber-300">NEUTRAL</span>
                 </p>
             </div>
-            <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none mx-auto">
-                <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+            <span class="relative inline-flex shrink-0 select-none mx-auto">
+                <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner select-none">
+                    <span id="player-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                    <img id="player-avatar" src="./assets/avatars/avatar-neutral-128.png" data-emotion="neutral" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                </span>
+                <img id="player-santa-hat" src="./assets/media/santa-hat.svg" alt="" aria-hidden="true" width="50" height="50" draggable="false" class="santa-hat hidden">
             </span>
             <div class="flex flex-col gap-0.5 shrink-0">
                 <button id="sound-btn" type="button" onclick="toggleSound()" aria-label="Mute sound" title="Mute sound" class="btn-3d btn-3d-slate w-10 h-7 flex items-center justify-center rounded-lg text-slate-200 hover:text-white">
@@ -333,7 +339,10 @@
             <button id="trap-house-btn" onclick="openTrapHouseModal()" class="btn-3d btn-3d-slate backdrop-blur-sm shrink-0 w-full py-3 px-5 rounded-2xl text-slate-200 font-extrabold text-sm tracking-wide flex items-center justify-between gap-2.5 cursor-pointer">
                 <span class="flex items-center gap-2.5 min-w-0">
                     <svg class="icon w-[18px] h-[18px] text-emerald-300 shrink-0" aria-hidden="true"><use href="#i-home"></use></svg>
-                    <span class="truncate">TRAP HOUSE</span>
+                    <span class="flex flex-col items-start min-w-0 text-left">
+                        <span class="truncate">TRAP HOUSE</span>
+                        <span id="trap-house-event-label" class="hidden text-[10px] font-extrabold tracking-normal normal-case text-amber-300"></span>
+                    </span>
                 </span>
                 <span id="trap-house-level-badge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">LV 1</span>
             </button>
@@ -348,7 +357,7 @@
                     </div>
                     <div>
                         <h3 class="text-base font-extrabold text-slate-100 tracking-wide uppercase">PRICE RADAR</h3>
-                        <p id="compare-modal-subtitle" class="text-[10px] text-slate-400">All 15 cities in 3 states • Day 1 prices</p>
+                        <p id="compare-modal-subtitle" class="text-[10px] text-slate-400">All 25 cities in 4 states • Day 1 prices</p>
                     </div>
                 </div>
                 <button onclick="closePriceComparisonModal()" aria-label="Close Price Comparison" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -369,7 +378,7 @@
                 <span class="text-slate-500">vs. Current</span>
             </div>
 
-            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 15 cities across Florida, Georgia, and Texas. Green and red arrows compare each city with your current city. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
+            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 25 cities across Florida, Georgia, Texas, and Alabama. Green and red arrows compare each city with your current city. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
 
             <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
@@ -432,18 +441,13 @@
                 </div>
 
                 <div id="modal-high-info" class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 text-[10px] leading-snug">
-                    <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (STARTS WHEN YOU BUY)</p>
+                    <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (USE IN TRAP HOUSE)</p>
                     <p id="modal-high-range" class="font-bold text-amber-100 mt-0.5">ACTIVE DAY 1–2 • ENDS ON DAY 3</p>
                     <p id="modal-high-tolerance" class="hidden font-bold text-amber-300 mt-0.5">TOLERANCE — REPEAT DOSE GIVES 50% EFFECT</p>
-                    <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +20% sale prices in other cities</p>
-                    <p id="modal-high-downside" class="text-rose-300">Downside: -6 health each day</p>
+                    <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +25% sale prices in other cities</p>
+                    <p id="modal-high-downside" class="text-rose-300">Downside: -8 health each day</p>
                     <p id="modal-high-numbers-title" class="font-bold text-slate-400 uppercase tracking-wide mt-1.5">Now → while high</p>
                     <div id="modal-high-numbers" class="space-y-0.5"></div>
-                </div>
-
-                <div id="modal-high-replace-warning" class="hidden bg-rose-950/40 border border-rose-600/60 rounded-xl p-2.5 text-[10px] leading-snug" role="alert">
-                    <p class="font-extrabold text-rose-300 uppercase tracking-wide">Warning — Active High Will End</p>
-                    <p id="modal-high-replace-text" class="text-rose-100 mt-0.5"></p>
                 </div>
 
                 <div class="card-3d p-3 rounded-2xl space-y-3">
@@ -507,7 +511,8 @@
                 </button>
             </div>
 
-            <div id="travel-list" class="flex-1 space-y-2.5 overflow-y-auto custom-scroll pr-1"></div>
+            <nav id="travel-state-tabs" aria-label="Jump to state" class="flex gap-2 overflow-x-auto custom-scroll pb-2 mb-2 shrink-0"></nav>
+            <div id="travel-list" class="relative flex-1 space-y-2.5 overflow-y-auto custom-scroll pr-1"></div>
         </div>
 
         <!-- Bank / ATM Modal -->
@@ -623,7 +628,7 @@
                     <svg class="icon text-rose-400 w-5 h-5" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <div>
                         <h3 id="clinic-title" class="text-base font-bold text-slate-100">STREET CLINIC</h3>
-                        <p class="text-[10px] text-slate-400">Full checkup • Cash fee and 1 day</p>
+                        <p class="text-[10px] text-slate-400">Full checkup • High cure</p>
                     </div>
                 </div>
                 <button onclick="closeClinicModal()" aria-label="Close Clinic" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -666,6 +671,32 @@
             <button id="clinic-heal-btn" onclick="useClinic()" class="btn-3d btn-3d-emerald w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider">
                 <span id="clinic-heal-label">FULL CHECKUP — $1,500 + 1 DAY</span>
             </button>
+
+            <div class="border-t border-slate-800 pt-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">High Cure</h4>
+                    <span id="clinic-cure-high" class="text-right text-xs font-bold text-amber-300">None</span>
+                </div>
+                <div class="card-3d rounded-xl p-3.5 space-y-2.5 text-xs">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Your level:</span>
+                        <span id="clinic-cure-level" class="font-bold text-slate-200 text-right">LEVEL 1 • NOBODY</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Cure fee:</span>
+                        <span id="clinic-cure-cost" class="font-bold text-rose-300 text-sm">—</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2 border-t border-slate-800 pt-2">
+                        <span class="text-slate-400">Cash after cure:</span>
+                        <span id="clinic-cure-cash-after" class="font-bold text-emerald-300">—</span>
+                    </div>
+                </div>
+                <p id="clinic-cure-pricing" class="text-[10px] text-slate-400 leading-snug">Cure fee depends on the drug and your level. Each level above 1 cuts the fee by 10%.</p>
+                <p id="clinic-cure-note" class="text-[10px] text-slate-400 leading-snug">No active high to cure.</p>
+                <button id="clinic-cure-btn" onclick="useClinicCure()" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider" disabled>
+                    <span id="clinic-cure-label">NO ACTIVE HIGH</span>
+                </button>
+            </div>
         </div>
 
         <!-- Gun Shop Modal -->
@@ -900,9 +931,12 @@
 
             <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
                 <div class="card-3d rounded-xl p-3.5 flex items-center gap-3.5">
-                    <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner shrink-0 select-none">
-                        <span id="trap-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
-                        <img id="trap-avatar" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                    <span class="relative inline-flex shrink-0 select-none">
+                        <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner select-none">
+                            <span id="trap-avatar-bg" class="avatar-bg" aria-hidden="true"></span>
+                            <img id="trap-avatar" width="64" height="64" alt="Player avatar: neutral" draggable="false" class="relative z-10 w-full h-full object-contain">
+                        </span>
+                        <img id="trap-santa-hat" src="./assets/media/santa-hat.svg" alt="" aria-hidden="true" width="50" height="50" draggable="false" class="santa-hat hidden">
                     </span>
                     <div class="min-w-0 flex-1">
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Status</p>
@@ -915,7 +949,13 @@
                 <div class="card-3d rounded-xl p-3.5">
                     <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">High</p>
                     <p id="trap-high" class="text-xs font-extrabold text-amber-300">None</p>
-                    <p id="trap-high-effects" class="text-[10px] text-slate-400 mt-1">Buy a drug to get high. Each high gives a bonus and a downside.</p>
+                    <p id="trap-high-effects" class="text-[10px] text-slate-400 mt-1">Use TEST YOUR STASH to take a drug. Each high gives a bonus and a downside.</p>
+                    <button id="test-stash-btn" type="button" onclick="toggleStashTester()" aria-expanded="false" aria-controls="stash-tester" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">TEST YOUR STASH</button>
+                    <div id="stash-tester" class="hidden mt-2.5 space-y-2">
+                        <p id="stash-tester-note" class="text-[10px] text-slate-300 leading-snug"></p>
+                        <div id="stash-tester-list" class="space-y-1.5"></div>
+                        <button id="stash-tester-close" type="button" onclick="closeStashTester()" class="btn-3d btn-3d-slate w-full py-2 rounded-lg text-slate-200 font-black text-[10px] tracking-wider uppercase">CLOSE</button>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
@@ -1000,7 +1040,7 @@
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
                         <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 12 BADGES</span>
                     </div>
-                    <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
                 </div>
 
@@ -1015,6 +1055,28 @@
                     <p class="text-[10px] text-slate-300 leading-snug">End this Free Play run and record your final score.</p>
                     <button id="retire-btn" type="button" onclick="openRetireConfirm()" class="btn-3d btn-3d-rose w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">RETIRE</button>
                 </div>
+            </div>
+            <!-- Santa's gift: shown at a random spot in the Trap House during the Christmas event -->
+            <button id="santa-gift-btn" type="button" onclick="openSantaGift()" aria-label="Open Santa's gift" class="hidden absolute z-20 w-12 h-12 p-1 rounded-xl bg-red-950/85 border-2 border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.65)] active:scale-95">
+                <img src="./assets/media/gift.svg" alt="" width="40" height="40" draggable="false" class="w-full h-full pointer-events-none">
+            </button>
+        </div>
+
+        <!-- Santa Gift Result Modal -->
+        <div id="santa-gift-modal" class="hidden absolute inset-0 z-[65] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-gift-title">
+            <div class="relative w-full max-w-sm card-3d rounded-2xl p-4 space-y-3 border-amber-500/60">
+                <button id="santa-gift-close" type="button" onclick="closeSantaGiftModal()" aria-label="Close Santa gift" class="absolute right-2 top-2 z-10 btn-3d btn-3d-slate p-2 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+                <div class="flex items-center gap-3 pr-9">
+                    <img id="santa-gift-icon" src="./assets/media/gift.svg" alt="" width="48" height="48" draggable="false" class="w-12 h-12 shrink-0 object-contain">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Santa's visit</p>
+                        <h3 id="santa-gift-title" class="text-base font-extrabold text-slate-100 leading-tight">Merry Christmas ya filthy animal!</h3>
+                    </div>
+                </div>
+                <p id="santa-gift-text" class="text-[11px] text-slate-200 leading-snug"></p>
+                <button id="santa-gift-ok" type="button" onclick="closeSantaGiftModal()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">HO HO HO</button>
             </div>
         </div>
 
@@ -1055,7 +1117,7 @@
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Cities Visited</p>
-                        <p id="career-cities" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 15</p>
+                        <p id="career-cities" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 25</p>
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
@@ -1236,7 +1298,7 @@
                         </div>
                         <div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1">
                             <span class="text-[10px] text-slate-400">Cities visited</span>
-                            <span id="run-recap-cities" class="text-[10px] font-bold text-slate-100 text-right">1 / 15</span>
+                            <span id="run-recap-cities" class="text-[10px] font-bold text-slate-100 text-right">1 / 25</span>
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-[10px] text-slate-400">Fights won</span>
@@ -1290,7 +1352,7 @@
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
                         <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 12 BADGES</span>
                     </div>
-                    <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 15</p>
+                    <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
                 </div>
 
@@ -1326,12 +1388,21 @@
                     </div>
                 </div>
 
-                <div id="howto-display-options" class="shrink-0 flex items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl px-2.5 py-2">
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Text Size</p>
-                        <p id="text-size-note" class="text-[9px] text-slate-400 leading-snug">Make small labels easier to read.</p>
+                <div id="howto-display-options" class="shrink-0 flex flex-col gap-1.5 bg-slate-950/60 border border-slate-800 rounded-xl px-2.5 py-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Text Size</p>
+                            <p id="text-size-note" class="text-[9px] text-slate-400 leading-snug">Make small labels easier to read.</p>
+                        </div>
+                        <button id="text-size-toggle" type="button" onclick="toggleLargeText()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">LARGE TEXT: OFF</button>
                     </div>
-                    <button id="text-size-toggle" type="button" onclick="toggleLargeText()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">LARGE TEXT: OFF</button>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Reduced Motion</p>
+                            <p id="reduce-motion-note" class="text-[9px] text-slate-400 leading-snug">Cut screen motion and show the postcard loader at once.</p>
+                        </div>
+                        <button id="reduce-motion-toggle" type="button" onclick="toggleReducedMotion()" aria-pressed="false" class="btn-3d btn-3d-slate shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase text-slate-200">REDUCED MOTION: OFF</button>
+                    </div>
                 </div>
 
                 <div id="howto-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
@@ -1341,8 +1412,8 @@
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
-                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Text Size &amp; First-Run Goals</h3>
-                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT at the top of this panel to make the small labels bigger. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. Both settings stay on this device.</p>
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Display &amp; First-Run Goals</h3>
+                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT or REDUCED MOTION at the top of this panel to make the small labels bigger or cut screen motion. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. All three settings stay on this device.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1414,12 +1485,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. A cure removes the high at once, heals no health, and starts no come-down.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police, Fines &amp; Bribes</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect. Each crime raises police heat in the state: +1 when police catch you or you win a fight against them. Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect. Each crime raises police heat in the state: +1 when police catch you or you win a fight against them. Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1435,7 +1506,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug gets you high for a few days. Each high gives a bonus and a downside. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. A repeat dose of the same drug while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1445,12 +1516,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, and the TEXAS OUTLAWS run Texas. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, and the NATIONALIST PATRIOT FRONT runs Alabama. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 3 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1534,6 +1605,17 @@
             </div>
         </div>
 
+        <!-- Destination Travel Postcard Overlay -->
+        <div id="travel-postcard-modal" class="hidden absolute inset-0 z-[55] bg-[#060913] flex flex-col items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Destination travel postcard">
+            <div id="travel-postcard-frame" class="relative w-full max-w-sm rounded-2xl overflow-hidden border-2 border-slate-950 shadow-2xl">
+                <img id="travel-postcard-img" alt="" width="1248" height="832" draggable="false" class="hidden w-full h-auto">
+                <div id="travel-postcard-fallback" class="hidden w-full aspect-[3/2] bg-[#f0e6d2] text-[#0d0e12] flex flex-col items-center justify-center p-6 text-center">
+                    <p class="font-mono text-[10px] font-black uppercase tracking-[0.2em]">Greetings from</p>
+                    <p id="travel-postcard-fallback-state" class="text-3xl font-black uppercase tracking-wide mt-1">TEXAS</p>
+                </div>
+            </div>
+        </div>
+
         <!-- Boot Overlay: Terminal Intro Credits + Splash / Loading Screen -->
         <div id="boot-screen" class="absolute inset-0 z-[60] bg-[#020604] overflow-hidden select-none" role="dialog" aria-modal="true" aria-label="Drug Wars intro">
             <button id="skip-boot-btn" type="button" onclick="skipBoot()" aria-label="Skip intro and start the game" class="absolute left-4 top-4 z-30 flex items-center gap-1.5 rounded-full border border-slate-500/50 bg-black/60 px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-200/90 shadow-[0_0_14px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-colors hover:border-cyan-300/50 hover:text-cyan-100 active:scale-95">
@@ -1564,7 +1646,7 @@
                             </div>
                         </div>
                     </div>
-                    <button id="enter-miami-btn" type="button" onclick="enterMiami()" class="splash-button-pop hidden h-12 w-full rounded-xl border border-amber-200/80 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.55),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
+                    <button id="enter-miami-btn" type="button" onclick="handleEnterMiamiClick()" class="splash-button-pop hidden h-12 w-full rounded-xl border border-amber-200/80 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.55),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
                         Enter Miami 1986
                     </button>
                     <button id="retry-splash-btn" type="button" onclick="retrySplashAssets()" class="hidden h-12 w-full rounded-xl border border-cyan-200/80 bg-gradient-to-b from-cyan-200 via-cyan-400 to-sky-500 px-4 font-mono text-sm font-black tracking-[0.16em] text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.5),inset_0_1px_0_rgba(255,255,255,0.55)] transition-transform duration-100 active:scale-[0.985]">
@@ -1575,6 +1657,21 @@
             <!-- Splash music loop -->
             <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
         </div>
+
+        <!-- Santa Teaser Modal (shown on Enter Miami 1986 before Christmas midnight) -->
+        <div id="santa-teaser-modal" class="hidden absolute inset-0 z-[75] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-teaser-title">
+            <div class="relative w-full max-w-sm">
+                <button id="santa-teaser-close" type="button" onclick="dismissSantaTeaser()" aria-label="Close Santa teaser" class="absolute -right-1 -top-1 z-10 h-10 w-10 flex items-center justify-center rounded-full border-2 border-amber-200 bg-slate-950/95 text-slate-100 shadow-lg hover:text-amber-300 active:scale-95">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+                <img id="santa-teaser-img" src="./assets/media/santa-teaser.jpg" width="1024" height="1024" alt="Santa teaser: Guess who's coming to town? Dec 25. Ho, ho, ho... I do it all for the ho's!" class="w-full h-auto rounded-2xl border-2 border-amber-400/70 shadow-[0_0_35px_rgba(251,191,36,0.35)]" draggable="false">
+                <h2 id="santa-teaser-title" class="sr-only">Santa teaser</h2>
+            </div>
+        </div>
+
+        <!-- Christmas event audio -->
+        <audio id="santa-music" src="./assets/media/santa-claus-loop.mp3" preload="auto" loop playsinline></audio>
+        <audio id="santa-jingle" src="./assets/media/jingle-bells-loop.mp3" preload="auto" loop playsinline></audio>
 
     </div>
 

@@ -102,7 +102,7 @@ test('price notebook keeps visited city prices while Compare Prices shows all ci
   expect(day1.MIAMI).toBe(day1MiamiWeed);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 1 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 1 prices');
   await expect(page.locator('#price-comparison-list > div')).toHaveCount(11);
   const startCard = drugCard(page, WEED);
   await expect(startCard).not.toContainText('No price yet');
@@ -135,7 +135,7 @@ test('price notebook keeps visited city prices while Compare Prices shows all ci
   expect(day2.seenFtlWeed).toBe(day2.ftl);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 2 prices');
   const day2Card = drugCard(page, WEED);
   await expect(cityRow(day2Card, MIAMI)).toContainText(money(day2.miami));
   await expect(cityRow(day2Card, MIAMI)).not.toContainText(money(day1.MIAMI));
@@ -163,7 +163,7 @@ test('price notebook keeps visited city prices while Compare Prices shows all ci
   expect(day3.ftl).not.toBe(day2.ftl);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 3 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 3 prices');
   const day3Card = drugCard(page, WEED);
   await expect(cityRow(day3Card, MIAMI)).toContainText(money(day3.miami));
   await expect(cityRow(day3Card, MIAMI)).not.toContainText('DAY');
@@ -192,7 +192,7 @@ test('price notebook saves and reloads, and older saves start with only the curr
     ftl: getBuyPrice(state.locationPrices['FT. LAUDERDALE'].weed, 'weed', 'FT. LAUDERDALE'),
   }));
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 2 prices');
   const reloadedCard = drugCard(page, WEED);
   await expect(reloadedCard).not.toContainText('No price yet');
   await expect(cityRow(reloadedCard, MIAMI)).toContainText(money(reloadedLive.miami));
@@ -219,7 +219,7 @@ test('price notebook saves and reloads, and older saves start with only the curr
   )).toBe(true);
 
   await openCompare(page);
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 15 cities in 3 states • Day 2 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 2 prices');
   await expect(cityRow(drugCard(page, WEED), MIAMI)).toContainText('$');
   await expect(cityRow(drugCard(page, WEED), MIAMI)).not.toContainText('No price yet');
   await closeCompare(page);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.17.0';
+const CACHE_NAME = 'drug-wars-v3.25.0';
 
 const CORE_ASSETS = [
     './',
@@ -37,8 +37,18 @@ const CORE_ASSETS = [
     './fonts/inter-latin.woff2',
     './fonts/oswald-latin.woff2',
     './assets/media/main-app-bg.jpg',
+    './assets/media/alabama-postcard.jpg',
+    './assets/media/florida-postcard.jpg',
+    './assets/media/georgia-postcard.jpg',
+    './assets/media/texas-postcard.jpg',
     './assets/media/splash-video.mp4',
-    './assets/media/splash-music.mp3'
+    './assets/media/splash-music.mp3',
+    './assets/media/santa-teaser.jpg',
+    './assets/media/santa-hat.svg',
+    './assets/media/gift.svg',
+    './assets/media/coal.jpg',
+    './assets/media/santa-claus-loop.mp3',
+    './assets/media/jingle-bells-loop.mp3'
 ];
 
 self.addEventListener('install', event => {

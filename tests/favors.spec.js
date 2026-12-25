@@ -34,6 +34,17 @@ async function openGame(page) {
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function travelTo(page, destination) {
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
@@ -42,6 +53,7 @@ async function travelTo(page, destination) {
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
   await expect(page.locator('#police-modal')).toBeHidden();
 }
 
@@ -121,7 +133,7 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
     deadlineDay: state.job.deadlineDay,
     destination: state.job.destination,
   }))).toEqual({
-    favors: { FL: true, GA: false, TX: false },
+    favors: { FL: true, GA: false, TX: false, AL: false },
     jobIndex: 0,
     favor: true,
     factionState: 'FL',
@@ -129,7 +141,7 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
     destination: 'ATLANTA',
   });
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
-  expect(saved.favors).toEqual({ FL: true, GA: false, TX: false });
+  expect(saved.favors).toEqual({ FL: true, GA: false, TX: false, AL: false });
   expect(saved.job).toEqual({ index: null, favor: 'FL', progress: 0, deadlineDay: 8, destination: 'ATLANTA', amount: null });
 
   // The favor job survives a reload.
@@ -164,6 +176,8 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
   await expect(page.locator('#transit-modal')).toBeVisible();
   await page.locator('#transit-shipping-options').getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
+  await page.locator('#travel-postcard-modal .tl-done-btn').click();
+  await expect(page.locator('#travel-postcard-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 5 / 30');
   await expect(jobCard).toBeVisible();
   await expect(page.locator('#job-days-left')).toHaveText('4 DAYS LEFT');
@@ -187,7 +201,7 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
     basis: 0,
     respect: 25,
     job: null,
-    favors: { FL: true, GA: false, TX: false },
+    favors: { FL: true, GA: false, TX: false, AL: false },
   });
 
   // The next new day returns to the normal street job pool.
@@ -221,10 +235,10 @@ test('friendly factions give their favors one by one and a missed favor pays not
     initGame('classic');
     state.day = 3;
     state.location = 'ATLANTA';
-    state.reputation = { FL: 40, GA: 40, TX: 40 };
+    state.reputation = { FL: 40, GA: 40, TX: 40, AL: 40 };
     state.guide = null;
     const timeline = [];
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 25; i += 1) {
       advanceDay();
       const notice = pendingJobMessage ? pendingJobMessage.message : null;
       pendingJobMessage = null;
@@ -282,25 +296,42 @@ test('friendly factions give their favors one by one and a missed favor pays not
     deadlineDay: 18,
     notice: 'Favor missed: CARTEL FLAKE RUN. FLORIDA CARTEL found someone else.',
   });
-  // Day 19: the last favor is missed and the normal street job pool resumes.
+  // Day 19: the Alabama favor starts after the Texas favor is missed.
   expect(result.timeline[15]).toEqual({
     day: 19,
+    job: 'PATRIOT MOONSHINE RUN',
+    favor: 'AL',
+    destination: 'TALLAHASSEE',
+    deadlineDay: 23,
+    notice: 'Favor missed: OUTLAW ROCK RUN. TEXAS OUTLAWS found someone else.',
+  });
+  expect(result.timeline[19]).toEqual({
+    day: 23,
+    job: 'PATRIOT MOONSHINE RUN',
+    favor: 'AL',
+    destination: 'TALLAHASSEE',
+    deadlineDay: 23,
+    notice: null,
+  });
+  // Day 24: the last favor is missed and the normal street job pool resumes.
+  expect(result.timeline[20]).toEqual({
+    day: 24,
     job: "MOE'S FIRST CALL",
     favor: null,
     destination: null,
-    deadlineDay: 22,
-    notice: 'Favor missed: OUTLAW ROCK RUN. TEXAS OUTLAWS found someone else.',
+    deadlineDay: 27,
+    notice: 'Favor missed: PATRIOT MOONSHINE RUN. NATIONALIST PATRIOT FRONT found someone else.',
   });
-  // The street job deadline also works: day 23 misses Moe and starts CLUB RUN.
-  expect(result.timeline[19]).toEqual({
-    day: 23,
+  // The street job deadline also works: day 28 misses Moe and starts CLUB RUN.
+  expect(result.timeline[24]).toEqual({
+    day: 28,
     job: 'CLUB RUN',
     favor: null,
     destination: 'FT. LAUDERDALE',
-    deadlineDay: 26,
+    deadlineDay: 30,
     notice: "Job missed: MOE'S FIRST CALL. MOE found someone else.",
   });
-  expect(result.favors).toEqual({ FL: true, GA: true, TX: true });
+  expect(result.favors).toEqual({ FL: true, GA: true, TX: true, AL: true });
   expect(result.jobIndex).toBe(2);
   expect(result.cash).toBe(2000);
   expect(result.respect).toBe(0);
@@ -383,7 +414,7 @@ test('older version 3 saves without favor data load and start a favor on the nex
   await expect(page.locator('#day-text')).toHaveText('DAY 4 / 30');
   await expect(page.locator('#street-job')).toBeHidden();
   expect(await page.evaluate(() => ({ favors: state.favors, job: state.job, jobIndex: state.jobIndex })))
-    .toEqual({ favors: { FL: false, GA: false, TX: false }, job: null, jobIndex: 0 });
+    .toEqual({ favors: { FL: false, GA: false, TX: false, AL: false }, job: null, jobIndex: 0 });
 
   await travelTo(page, 'FT. LAUDERDALE');
   await expect(page.locator('#day-text')).toHaveText('DAY 5 / 30');
@@ -393,5 +424,5 @@ test('older version 3 saves without favor data load and start a favor on the nex
   await expect(page.locator('#job-title')).toHaveText('CARTEL FLAKE RUN');
   await expect(page.locator('#job-deadline')).toHaveText('DUE DAY 9');
   expect(await page.evaluate(() => ({ favors: state.favors, factionState: state.job.factionState, favor: state.job.favor })))
-    .toEqual({ favors: { FL: true, GA: false, TX: false }, factionState: 'FL', favor: true });
+    .toEqual({ favors: { FL: true, GA: false, TX: false, AL: false }, factionState: 'FL', favor: true });
 });

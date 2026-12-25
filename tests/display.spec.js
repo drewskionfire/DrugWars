@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 const SAVE_KEY = 'drugWarsSave';
 const LARGE_TEXT_KEY = 'drugWarsLargeText';
+const REDUCED_MOTION_KEY = 'drugWarsReducedMotion';
 const GUIDE_FOLDED_KEY = 'drugWarsGuideFolded';
 
 test.beforeEach(async ({ page }) => {
@@ -58,9 +59,10 @@ test('larger text option makes small labels bigger, saves the choice, and can be
   await expect(modal).toBeVisible();
   await expect(toggle).toHaveText('LARGE TEXT: OFF');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#howto-display-text')).toContainText('Tap LARGE TEXT at the top of this panel to make the small labels bigger.');
+  await expect(page.locator('#reduce-motion-toggle')).toHaveText('REDUCED MOTION: OFF');
+  await expect(page.locator('#howto-display-text')).toContainText('Tap LARGE TEXT or REDUCED MOTION at the top of this panel to make the small labels bigger or cut screen motion.');
   await expect(page.locator('#howto-display-text')).toContainText('tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list.');
-  await expect(page.locator('#howto-display-text')).toContainText('Both settings stay on this device.');
+  await expect(page.locator('#howto-display-text')).toContainText('All three settings stay on this device.');
   expect(await page.evaluate(() => document.documentElement.classList.contains('large-text'))).toBe(false);
   await page.locator('#howto-start-btn').click();
   await expect(modal).toBeHidden();
@@ -217,4 +219,44 @@ test('small phone (320px) fits the guide, fold button, stats, and bottom nav wit
     return panel.scrollWidth <= panel.clientWidth + 1;
   });
   expect(vitalsFits).toBe(true);
+});
+
+test('reduced motion option cuts transitions, saves the choice, and can be turned off', async ({ page }) => {
+  await openPage(page);
+  const modal = page.locator('#howto-modal');
+  const toggle = page.locator('#reduce-motion-toggle');
+  const helpTransition = () => page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('help-btn')).transitionDuration));
+  await expect(modal).toBeVisible();
+  await expect(toggle).toHaveText('REDUCED MOTION: OFF');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#reduce-motion-note')).toHaveText('Cut screen motion and show the postcard loader at once.');
+  expect(await page.evaluate(() => document.documentElement.classList.contains('reduce-motion'))).toBe(false);
+  expect(await helpTransition()).toBeGreaterThan(0.01);
+
+  await toggle.click();
+  await expect(toggle).toHaveText('REDUCED MOTION: ON');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(key => localStorage.getItem(key), REDUCED_MOTION_KEY)).toBe('1');
+  expect(await page.evaluate(() => document.documentElement.classList.contains('reduce-motion'))).toBe(true);
+  await expect(page.locator('#reduce-motion-note')).toHaveText('Reduced motion is on.');
+  expect(await helpTransition()).toBeLessThan(0.01);
+
+  // The option survives a reload and starts on in How to Play.
+  await page.locator('#howto-start-btn').click();
+  await expect(modal).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.classList.contains('reduce-motion'))).toBe(true);
+  await page.locator('#help-btn').click();
+  await expect(modal).toBeVisible();
+  await expect(toggle).toHaveText('REDUCED MOTION: ON');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(toggle).toHaveText('REDUCED MOTION: OFF');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(key => localStorage.getItem(key), REDUCED_MOTION_KEY)).toBe('0');
+  expect(await page.evaluate(() => document.documentElement.classList.contains('reduce-motion'))).toBe(false);
+  await expect(page.locator('#reduce-motion-note')).toHaveText('Cut screen motion and show the postcard loader at once.');
+  expect(await helpTransition()).toBeGreaterThan(0.01);
 });

@@ -20,6 +20,26 @@ const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
 const CLINIC_COST = 1500;
+// A high cure costs cash only and takes no day. Each drug has its own base
+// fee, and each respect level above 1 cuts the fee by 10%.
+const CURE_LEVEL_DISCOUNT = 0.10;
+const CURE_BASE_COST = {
+    cocaine: 2500,
+    heroin: 1800,
+    acid: 1200,
+    weed: 400,
+    speed: 300,
+    ludes: 200,
+    pcp: 900,
+    peyote: 1000,
+    painkillers: 500,
+    morphine: 1500,
+    'crystal-meth': 1100,
+    flake: 5000,
+    syrup: 3500,
+    redrock: 4500,
+    moonshine: 4000
+};
 const LOAN_AMOUNT = 2000;
 const BASE_LOAN_LIMIT = 25000;
 const LOAN_LIMIT_FIRST_THRESHOLD = 100000;
@@ -120,6 +140,8 @@ const SAVE_STORAGE_KEY = 'drugWarsSave';
 const HOW_TO_SEEN_STORAGE_KEY = 'drugWarsHowToSeen';
 const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
 const LARGE_TEXT_STORAGE_KEY = 'drugWarsLargeText';
+const REDUCED_MOTION_STORAGE_KEY = 'drugWarsReducedMotion';
+const SEEN_POSTCARDS_STORAGE_KEY = 'drugWarsSeenPostcards';
 const GUIDE_FOLDED_STORAGE_KEY = 'drugWarsGuideFolded';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
@@ -128,6 +150,15 @@ const DAILY_CHALLENGE_STORAGE_KEY = 'drugWarsDailyChallenge';
 const DAILY_CHALLENGE_VERSION = 1;
 const DAILY_RESULT_LIMIT = 30;
 const SAVE_VERSION = 3;
+// One-time Christmas event. Times are fixed to US Eastern Standard Time (UTC-5).
+const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 25, 1, 0, 0); // Dec 24, 2026 8:00 PM EST
+const SANTA_GIFT_START_MS = Date.UTC(2026, 11, 25, 5, 0, 0); // Dec 25, 2026 12:00 AM EST
+const SANTA_EVENT_END_MS = SANTA_EVENT_START_MS + 30 * 60 * 60 * 1000; // Dec 26, 2026 2:00 AM EST
+const SANTA_COAL_CASH_BONUS = 5000;
+const SANTA_EQUIPMENT_BONUS = 0.20;
+const SANTA_GIFT_UNITS = 1000;
+const SANTA_COAL_ICON = './assets/media/coal.jpg';
+const SANTA_COAL_GRANTED_STORAGE_KEY = 'drugWarsCoalBonusGranted';
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -188,12 +219,14 @@ const FACTION_AMBUSH_FINE = 2000;
 const FACTION_FAVOR_POOL = {
     FL: { factionId: 'fl-cartel', title: 'CARTEL FLAKE RUN', drugId: 'flake', quantity: 1, destination: 'ATLANTA', days: 5, rewardCash: 32000, rewardRespect: 25 },
     GA: { factionId: 'ga-ministries', title: 'HARVEST SYRUP RUN', drugId: 'syrup', quantity: 2, destination: 'DALLAS', days: 5, rewardCash: 19000, rewardRespect: 25 },
-    TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 }
+    TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 },
+    AL: { factionId: 'al-front', title: 'PATRIOT MOONSHINE RUN', drugId: 'moonshine', quantity: 1, destination: 'TALLAHASSEE', days: 5, rewardCash: 15000, rewardRespect: 25 }
 };
 const FACTION_TIP_DRUGS = {
     FL: 'cocaine',
     GA: 'weed',
-    TX: 'peyote'
+    TX: 'peyote',
+    AL: 'speed'
 };
 // Career stats and badges are lifetime progress saved in the browser. They stay
 // across runs and restarts, and they never change the version 3 run save.
@@ -210,8 +243,8 @@ const CAREER_BADGES = [
     { id: 'corner_boss', name: 'CORNER BOSS', desc: 'Finish a run with a score of $10,000 or more.' },
     { id: 'big_payday', name: 'BIG PAYDAY', desc: 'Make one sale profit of $25,000 or more.' },
     { id: 'deep_pockets', name: 'DEEP POCKETS', desc: 'Pay one fine of $5,000 or more.' },
-    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 15 cities.' },
-    { id: 'three_friends', name: 'THREE FRIENDS', desc: 'Reach Friendly with all 3 factions in one run.' },
+    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 25 cities.' },
+    { id: 'three_friends', name: 'FOUR FRIENDS', desc: 'Reach Friendly with all 4 factions in one run.' },
     { id: 'kingpin', name: 'KINGPIN', desc: 'Reach 600 respect in one run.' },
     { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
@@ -232,6 +265,8 @@ let selectedRunMode = DEFAULT_RUN_MODE;
 let howToPlayForHelp = false;
 let firstRunGuidePending = false;
 let largeTextEnabled = false;
+let reducedMotionEnabled = false;
+let stashTesterOpen = false;
 let guideFolded = false;
 let pendingJobMessage = null;
 // Transient amount fields for the bank and loan shark modals. They are not saved.
@@ -256,6 +291,7 @@ const MODAL_IDS = [
     'buyback-modal',
     'career-modal',
     'backup-modal',
+    'santa-gift-modal',
     'gameover-modal',
     'restart-confirm-modal',
     'retire-confirm-modal'
@@ -294,6 +330,8 @@ const state = {
     jobIndex: 0,
     favors: {},
     currentEvent: null,
+    coal: false,
+    santaClaim: null,
     rumors: [],
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -306,20 +344,22 @@ const state = {
     runStats: null
 };
 
-// Each drug high lasts a number of days (one day per travel) and has one bonus
-// and one downside. The stoned avatar stays on while the high is active.
+// Each drug high lasts a number of days (one day per travel or checkup) and
+// has one bonus and one downside. A player starts a high by using 1 unit of the
+// drug with TEST YOUR STASH in the Trap House. The stoned avatar stays on while
+// the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/png/cocaine.png', high: { days: 3, bonus: '+20% sale prices in other cities', downside: '-6 health each day', effects: { sellMult: 1.2, healthPerDay: -6 } } },
-    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/png/heroin.png', high: { days: 4, bonus: 'Fines 30% lower', downside: '-5 health each day', effects: { fineMult: 0.7, healthPerDay: -5 } } },
-    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/png/acid.png', high: { days: 3, bonus: 'Buy prices 20% lower', downside: '-15% fight odds', effects: { buyMult: 0.8, fightBonus: -0.15 } } },
-    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/png/weed.png', high: { days: 2, bonus: '+15% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.15, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/png/speed.png', high: { days: 2, bonus: '+15% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.15, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/png/ludes.png', high: { days: 2, bonus: 'Fines 20% lower', downside: '-15% escape chance', effects: { fineMult: 0.8, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/png/pcp.png', high: { days: 3, bonus: '+30% fight odds', downside: '-15% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.15 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/png/peyote.png', high: { days: 3, bonus: '+25% respect from sales', downside: '+5% police raid chance', effects: { respectMult: 1.25, raidDelta: 0.05 } } },
-    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/png/painkillers.png', high: { days: 3, bonus: '+5 health each day', downside: '-10% escape chance', effects: { healthPerDay: 5, escapeBonus: -0.10 } } },
-    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/png/morphine.png', high: { days: 3, bonus: '+8 health each day', downside: '-20% escape chance', effects: { healthPerDay: 8, escapeBonus: -0.20 } } },
-    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/png/crystal-meth.png', high: { days: 3, bonus: '+15% escape chance, +10% fight odds', downside: '-6 health each day', effects: { escapeBonus: 0.15, fightBonus: 0.10, healthPerDay: -6 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/png/cocaine.png', high: { days: 3, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
+    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/png/heroin.png', high: { days: 4, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/png/acid.png', high: { days: 3, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
+    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/png/weed.png', high: { days: 2, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/png/speed.png', high: { days: 2, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/png/ludes.png', high: { days: 2, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/png/pcp.png', high: { days: 3, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/png/peyote.png', high: { days: 3, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
+    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/png/painkillers.png', high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
+    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/png/morphine.png', high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
+    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/png/crystal-meth.png', high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -356,14 +396,25 @@ const LOCATIONS = [
     { name: 'SAVANNAH', danger: false, state: 'GA' },
     { name: 'DALLAS', danger: true, state: 'TX' },
     { name: 'HOUSTON', danger: true, state: 'TX' },
-    { name: 'AUSTIN', danger: false, state: 'TX' }
+    { name: 'AUSTIN', danger: false, state: 'TX' },
+    { name: 'HUNTSVILLE', danger: false, state: 'AL' },
+    { name: 'MOBILE', danger: true, state: 'AL' },
+    { name: 'BIRMINGHAM', danger: true, state: 'AL' },
+    { name: 'MONTGOMERY', danger: false, state: 'AL' },
+    { name: 'ANNISTON', danger: false, state: 'AL' },
+    { name: 'SELMA', danger: true, state: 'AL' },
+    { name: 'TALLADEGA', danger: false, state: 'AL' },
+    { name: 'TUSKEGEE', danger: false, state: 'AL' },
+    { name: 'FAIRFIELD', danger: true, state: 'AL' },
+    { name: 'BESSEMER', danger: true, state: 'AL' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
 // Every regular drug is sold in every city. Faction exclusive drugs sell in every city of their state.
 const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
-    TX: 'TEXAS'
+    TX: 'TEXAS',
+    AL: 'ALABAMA'
 };
 // Each city has a starting price for every drug. The city gaps are kept close
 // (no drug starts more than 20% higher in one city than another) so the daily
@@ -384,7 +435,17 @@ const CITY_START_PRICES = {
     'SAVANNAH': { cocaine: 18800, heroin: 9600, acid: 2125, weed: 590, speed: 172, ludes: 37, pcp: 550, peyote: 840, painkillers: 280, morphine: 4500, 'crystal-meth': 1310 },
     'DALLAS': { cocaine: 21200, heroin: 9350, acid: 1950, weed: 540, speed: 150, ludes: 33, pcp: 500, peyote: 830, painkillers: 252, morphine: 4050, 'crystal-meth': 1240 },
     'HOUSTON': { cocaine: 21600, heroin: 9550, acid: 1950, weed: 535, speed: 148, ludes: 33, pcp: 490, peyote: 850, painkillers: 246, morphine: 3920, 'crystal-meth': 1210 },
-    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, painkillers: 256, morphine: 4180, 'crystal-meth': 1270 }
+    'AUSTIN': { cocaine: 20800, heroin: 9200, acid: 2000, weed: 525, speed: 152, ludes: 35, pcp: 505, peyote: 870, painkillers: 256, morphine: 4180, 'crystal-meth': 1270 },
+    'HUNTSVILLE': { cocaine: 19400, heroin: 9000, acid: 1980, weed: 540, speed: 164, ludes: 35, pcp: 520, peyote: 800, painkillers: 262, morphine: 4100, 'crystal-meth': 1210 },
+    'MOBILE': { cocaine: 20000, heroin: 8850, acid: 2020, weed: 560, speed: 152, ludes: 35, pcp: 535, peyote: 790, painkillers: 250, morphine: 4200, 'crystal-meth': 1240 },
+    'BIRMINGHAM': { cocaine: 20500, heroin: 9200, acid: 1960, weed: 565, speed: 160, ludes: 36, pcp: 515, peyote: 810, painkillers: 258, morphine: 4280, 'crystal-meth': 1260 },
+    'MONTGOMERY': { cocaine: 19600, heroin: 9100, acid: 2000, weed: 550, speed: 156, ludes: 34, pcp: 525, peyote: 795, painkillers: 266, morphine: 4150, 'crystal-meth': 1190 },
+    'ANNISTON': { cocaine: 19200, heroin: 8950, acid: 1940, weed: 530, speed: 162, ludes: 34, pcp: 510, peyote: 775, painkillers: 254, morphine: 4020, 'crystal-meth': 1170 },
+    'SELMA': { cocaine: 19900, heroin: 9050, acid: 1910, weed: 525, speed: 150, ludes: 33, pcp: 505, peyote: 780, painkillers: 246, morphine: 3960, 'crystal-meth': 1160 },
+    'TALLADEGA': { cocaine: 19500, heroin: 8900, acid: 2040, weed: 535, speed: 166, ludes: 35, pcp: 528, peyote: 785, painkillers: 258, morphine: 4080, 'crystal-meth': 1230 },
+    'TUSKEGEE': { cocaine: 19150, heroin: 9150, acid: 1950, weed: 545, speed: 168, ludes: 34, pcp: 518, peyote: 770, painkillers: 270, morphine: 4180, 'crystal-meth': 1195 },
+    'FAIRFIELD': { cocaine: 20300, heroin: 8980, acid: 1930, weed: 570, speed: 158, ludes: 35, pcp: 540, peyote: 820, painkillers: 268, morphine: 4350, 'crystal-meth': 1290 },
+    'BESSEMER': { cocaine: 20700, heroin: 9300, acid: 2060, weed: 555, speed: 154, ludes: 36, pcp: 538, peyote: 830, painkillers: 272, morphine: 4380, 'crystal-meth': 1300 }
 };
 const FACTIONS = [
     {
@@ -392,7 +453,7 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', high: { days: 3, bonus: '+25% fight odds', downside: '+10% police raid chance, fines 20% higher', effects: { fightBonus: 0.25, raidDelta: 0.10, fineMult: 1.2 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', high: { days: 3, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {
         id: 'ga-ministries',
@@ -401,14 +462,23 @@ const FACTIONS = [
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', high: { days: 3, bonus: '+25% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.25, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', high: { days: 3, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', high: { days: 4, bonus: 'Fines 40% lower', downside: '+10% police raid chance', effects: { fineMult: 0.6, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', high: { days: 4, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
+    },
+    {
+        id: 'al-front',
+        state: 'AL',
+        name: 'NATIONALIST PATRIOT FRONT',
+        description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
+        sourceDiscounts: { speed: 0.15 },
+        policeSway: 0.10,
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -579,9 +649,8 @@ function startDrugHigh(drug) {
     const active = getActiveHigh();
     const isRepeat = active && active.drug.id === drug.id;
     const dose = isRepeat ? Math.min(HIGH_MAX_DOSE, active.dose + 1) : 1;
-    // The starting city keeps the high's sale bonus out. Every purchase starts
-    // or restarts the high here, so buying and selling in the same city never
-    // makes a resale loop.
+    // The city where the drug is used keeps the high's sale bonus out, so
+    // buying and selling in the same city never makes a resale loop.
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
 }
@@ -655,6 +724,7 @@ function getFactionTraitRules(faction) {
     });
     if (faction.policeSway) {
         rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
+        rules.push('This police bonus also blocks extra police attention from drug highs.');
     }
     return rules;
 }
@@ -770,7 +840,10 @@ function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
     const faction = getFactionForLocation(loc);
     const policeSway = faction && faction.policeSway ? faction.policeSway : 0;
-    return clamp(base + getRunModeRaidBonus() + mods.raidDelta - policeSway + getHeatRaidBonus(loc), 0, 1);
+    // A faction with police sway blocks extra police attention from a high.
+    // A high that lowers police attention still helps.
+    const highAttention = policeSway > 0 ? Math.min(0, mods.raidDelta) : mods.raidDelta;
+    return clamp(base + getRunModeRaidBonus() + highAttention - policeSway + getHeatRaidBonus(loc), 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -792,9 +865,44 @@ function getPoliceFightFineRate(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
 }
 
+function hasCoal() {
+    return state.coal === true;
+}
+
+// Coal's "You're a bad, bad man" bonus is granted once per player. This flag
+// lives outside the run save, so new runs, reloads, loaded saves, and backup
+// codes cannot grant the cash and armor bonus again.
+function hasCoalBonusBeenGranted() {
+    try {
+        return localStorage.getItem(SANTA_COAL_GRANTED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function markCoalBonusGranted() {
+    try {
+        localStorage.setItem(SANTA_COAL_GRANTED_STORAGE_KEY, '1');
+    } catch {}
+}
+
+function isCoalAlreadyClaimed() {
+    return hasCoal() || hasCoalBonusBeenGranted();
+}
+
+// Coal's "You're a bad, bad man" bonus: +20% to every weapon and to armor.
+function getCoalEquipmentMultiplier() {
+    return hasCoal() ? 1 + SANTA_EQUIPMENT_BONUS : 1;
+}
+
+function getArmorHealthBonus() {
+    return Math.round(ARMOR_HEALTH_BONUS * getCoalEquipmentMultiplier());
+}
+
 function getPoliceFightOdds(mods = getHighModifiers()) {
     const weapon = WEAPONS.find(item => item.name === state.weapon);
-    const base = weapon ? weapon.odds : 0.15;
+    let base = weapon ? weapon.odds : 0.15;
+    if (weapon) base *= getCoalEquipmentMultiplier();
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
     return clamp(base + bonus + mods.fightBonus, 0.05, 0.95);
 }
@@ -1026,6 +1134,8 @@ function getSaveSnapshot() {
         } : null,
         jobIndex: state.jobIndex,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null,
+        coal: state.coal === true,
+        santaClaim: state.santaClaim || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
         runStats: state.runStats ? {
             bestSale: state.runStats.bestSale,
@@ -2061,6 +2171,22 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
         currentEvent = EVENTS[data.eventIndex];
     }
+    // Older version 3 saves have no Christmas event items. They load without them.
+    let coal = false;
+    let santaClaim = null;
+    if (data.version >= 3) {
+        if (data.coal !== undefined) {
+            if (typeof data.coal !== 'boolean') return null;
+            coal = data.coal;
+        }
+        if (data.santaClaim !== undefined && data.santaClaim !== null) {
+            if (!['coal', 'gift'].includes(data.santaClaim)) return null;
+            santaClaim = data.santaClaim;
+        }
+    }
+    // A save that owns Coal already has the Coal bonus. Mark it claimed so it
+    // cannot be granted again.
+    if (coal) santaClaim = santaClaim || 'coal';
     // Older version 3 saves have no rumors. They load with no rumors until the
     // next new day.
     const rumors = [];
@@ -2205,6 +2331,8 @@ function parseSavedGame(raw) {
         jobIndex,
         favors,
         currentEvent,
+        coal,
+        santaClaim,
         rumors,
         runStats
     };
@@ -2255,6 +2383,9 @@ function resumeSavedGame() {
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
     state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
+    state.coal = saved.coal === true;
+    state.santaClaim = saved.santaClaim || null;
+    if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
     state.rumors = saved.rumors;
     state.runStats = saved.runStats || createRunStats(state.location);
     state.prices = {};
@@ -2326,6 +2457,8 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.job = null;
     state.jobIndex = 0;
     state.currentEvent = null;
+    state.coal = false;
+    state.santaClaim = null;
     state.rumors = [];
     state.runStats = createRunStats();
     state.activeTradeDrug = null;
@@ -2528,6 +2661,43 @@ function toggleLargeText() {
         localStorage.setItem(LARGE_TEXT_STORAGE_KEY, largeTextEnabled ? '1' : '0');
     } catch {}
     applyLargeTextPreference();
+}
+
+function loadReducedMotionPreference() {
+    try {
+        return localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function isReducedMotionEnabled() {
+    if (reducedMotionEnabled) return true;
+    try {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+        return false;
+    }
+}
+
+function applyReducedMotionPreference() {
+    document.documentElement.classList.toggle('reduce-motion', reducedMotionEnabled);
+    const button = document.getElementById('reduce-motion-toggle');
+    if (button) {
+        button.setAttribute('aria-pressed', String(reducedMotionEnabled));
+        button.textContent = reducedMotionEnabled ? 'REDUCED MOTION: ON' : 'REDUCED MOTION: OFF';
+        button.className = `btn-3d shrink-0 px-3 py-2 rounded-lg text-[10px] font-extrabold tracking-wide uppercase ${reducedMotionEnabled ? 'btn-3d-amber text-slate-950' : 'btn-3d-slate text-slate-200'}`;
+    }
+    const note = document.getElementById('reduce-motion-note');
+    if (note) note.textContent = reducedMotionEnabled ? 'Reduced motion is on.' : 'Cut screen motion and show the postcard loader at once.';
+}
+
+function toggleReducedMotion() {
+    reducedMotionEnabled = !reducedMotionEnabled;
+    try {
+        localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, reducedMotionEnabled ? '1' : '0');
+    } catch {}
+    applyReducedMotionPreference();
 }
 
 function loadGuideFoldedPreference() {
@@ -3139,6 +3309,7 @@ function updateUI() {
     renderFirstRunGuide();
     renderStreetJob();
     renderCareer();
+    updateChristmasTheme();
     if (pendingJobMessage) {
         const notice = pendingJobMessage;
         pendingJobMessage = null;
@@ -3644,7 +3815,6 @@ function updateTradeModalUI(preserveQtyInput = false) {
     }
     document.getElementById('slider-max-label').textContent = `Max: ${state.maxTrade}`;
     updateTradeHighInfo(drug);
-    updateTradeHighReplaceWarning(drug, isBuy);
 
     const qtyInput = document.getElementById('trade-qty');
     qtyInput.max = String(state.maxTrade);
@@ -3744,7 +3914,7 @@ function updateTradeHighInfo(drug) {
         if (numbers) numbers.classList.add('hidden');
         return;
     }
-    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (STARTS WHEN YOU BUY)`;
+    title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (USE IN TRAP HOUSE)`;
     if (range) range.textContent = getHighDayRangeText(drug.high.days);
     const active = getActiveHigh();
     if (toleranceEl) {
@@ -3776,23 +3946,6 @@ function updateTradeHighInfo(drug) {
             numbers.appendChild(row);
         });
     }
-}
-
-function updateTradeHighReplaceWarning(drug, isBuy) {
-    const box = document.getElementById('modal-high-replace-warning');
-    const text = document.getElementById('modal-high-replace-text');
-    if (!box || !text) return;
-    const active = getActiveHigh();
-    if (!isBuy || !drug.high || !active) {
-        box.classList.add('hidden');
-        text.textContent = '';
-        return;
-    }
-    const daysLeft = `${active.remaining} ${active.remaining === 1 ? 'day' : 'days'} left`;
-    text.textContent = active.drug.id === drug.id
-        ? `Your active ${active.drug.name} high will end, and a new one will start. ${daysLeft}.`
-        : `Your active ${active.drug.name} high will end if you buy ${drug.name}. ${daysLeft}.`;
-    box.classList.remove('hidden');
 }
 
 function adjustQuantity(delta) {
@@ -3881,13 +4034,260 @@ function executeTrade() {
 
     closeTradeModal();
     playGameSound(isSale ? 'sell' : 'buy');
-    if (!isSale) {
-        startDrugHigh(drug);
-        clearAvatarReaction();
-    }
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     saveGame();
+}
+
+// State postcard images. List only files that exist, because a missing file
+// logs a 404 error in the browser console. A state with no entry here shows the
+// cream "Greetings from" text card instead.
+const STATE_POSTCARDS = {
+    FL: './assets/media/florida-postcard.jpg',
+    GA: './assets/media/georgia-postcard.jpg',
+    AL: './assets/media/alabama-postcard.jpg',
+    TX: './assets/media/texas-postcard.jpg'
+};
+
+// First view of a state postcard uses the full loader. Later views use a
+// shorter loader and a Skip button. The reduced-motion option shows Done at once.
+const POSTCARD_FIRST_FILL_MS = 2000;
+const POSTCARD_FIRST_DONE_MS = 3000;
+const POSTCARD_REPEAT_FILL_MS = 450;
+const POSTCARD_REPEAT_DONE_MS = 700;
+
+function loadSeenPostcards() {
+    try {
+        const list = JSON.parse(localStorage.getItem(SEEN_POSTCARDS_STORAGE_KEY) || '[]');
+        return Array.isArray(list) ? list.filter(code => typeof code === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function hasSeenPostcard(stateCode) {
+    return Boolean(stateCode) && loadSeenPostcards().includes(stateCode);
+}
+
+function markPostcardSeen(stateCode) {
+    if (!stateCode) return;
+    const seen = loadSeenPostcards();
+    if (seen.includes(stateCode)) return;
+    seen.push(stateCode);
+    try {
+        localStorage.setItem(SEEN_POSTCARDS_STORAGE_KEY, JSON.stringify(seen));
+    } catch {}
+}
+
+let activeTravelLoader = null;
+
+// Travel loading overlay: fills for 2 seconds, holds full for 1 second, then
+// shows Done. Travel and encounters run only after the player clicks Done.
+function mountTravelLoader(container, options = {}) {
+    const {
+        destination = 'Destination',
+        fillDurationMs = POSTCARD_FIRST_FILL_MS,
+        showDoneAtMs = POSTCARD_FIRST_DONE_MS,
+        allowSkip = false,
+        sound = true,
+        onComplete = null,
+    } = options;
+
+    let rafId = null;
+    let audioCtx = null;
+
+    function playTone(freq, duration, volume = 0.06) {
+        if (!sound) return;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    const anchor = document.createElement('div');
+    anchor.className = 'tl-action-anchor';
+    anchor.innerHTML = `
+        <button type="button" class="tl-skip-btn hidden" aria-label="Skip loader and finish travel">Skip</button>
+        <div class="tl-loader-shell" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="tl-loader-header">
+                <span class="tl-label">EN ROUTE TO ${String(destination).toUpperCase()}...</span>
+                <span class="tl-pct">0%</span>
+            </div>
+            <div class="tl-loader-track">
+                <div class="tl-loader-fill"></div>
+                <div class="tl-loader-ticks" aria-hidden="true"></div>
+            </div>
+        </div>
+        <button type="button" class="tl-done-btn" aria-label="Done - finish travel and trigger encounters">Done</button>
+    `;
+    container.appendChild(anchor);
+
+    const shell = anchor.querySelector('.tl-loader-shell');
+    const label = anchor.querySelector('.tl-label');
+    const pctEl = anchor.querySelector('.tl-pct');
+    const fill = anchor.querySelector('.tl-loader-fill');
+    const doneBtn = anchor.querySelector('.tl-done-btn');
+    const skipBtn = anchor.querySelector('.tl-skip-btn');
+
+    let startTime = 0;
+    let switched = false;
+    let completed = false;
+
+    function tick(now) {
+        const elapsed = now - startTime;
+        const pct = Math.min(100, (elapsed / fillDurationMs) * 100);
+        const rounded = Math.round(pct);
+
+        fill.style.width = `${pct.toFixed(2)}%`;
+        pctEl.textContent = `${rounded}%`;
+        shell.setAttribute('aria-valuenow', String(rounded));
+
+        if (elapsed >= fillDurationMs && !fill.classList.contains('is-full')) {
+            fill.classList.add('is-full');
+            label.textContent = 'ARRIVING...';
+        }
+
+        if (elapsed >= showDoneAtMs && !switched) {
+            showDoneState();
+            return;
+        }
+
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function showDoneState() {
+        switched = true;
+        skipBtn.classList.add('hidden');
+        shell.style.display = 'none';
+        doneBtn.classList.add('is-visible');
+        playTone(523.25, 0.12, 0.06);
+        rafId = null;
+    }
+
+    function start() {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
+        switched = false;
+        completed = false;
+        shell.style.display = 'block';
+        fill.classList.remove('is-full');
+        fill.style.width = '0%';
+        label.textContent = `EN ROUTE TO ${String(destination).toUpperCase()}...`;
+        pctEl.textContent = '0%';
+        shell.setAttribute('aria-valuenow', '0');
+        doneBtn.classList.remove('is-visible');
+        skipBtn.classList.toggle('hidden', !allowSkip);
+        if (showDoneAtMs <= 0) {
+            // Reduced motion: show the finished loader state with no fill animation.
+            fill.style.width = '100%';
+            pctEl.textContent = '100%';
+            shell.setAttribute('aria-valuenow', '100');
+            label.textContent = 'ARRIVING...';
+            showDoneState();
+            return;
+        }
+        startTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function complete() {
+        if (completed) return;
+        completed = true;
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+        doneBtn.classList.remove('is-visible');
+        skipBtn.classList.add('hidden');
+        const detail = { destination, triggerEncounters: true, timestamp: Date.now() };
+        playTone(659.25, 0.09, 0.07);
+        setTimeout(() => playTone(880, 0.16, 0.07), 85);
+        window.dispatchEvent(new CustomEvent('travel:complete', { detail }));
+        if (typeof onComplete === 'function') onComplete(detail);
+    }
+
+    doneBtn.addEventListener('click', complete);
+    skipBtn.addEventListener('click', complete);
+
+    start();
+
+    return {
+        replay: start,
+        destroy: () => {
+            if (rafId !== null) cancelAnimationFrame(rafId);
+            anchor.remove();
+        }
+    };
+}
+
+// Shows the destination state postcard with the travel loader. The callback runs
+// only after the player clicks Done. If a state image is missing, a text card
+// with the state name is shown instead.
+function showTravelPostcard(dest, onDone) {
+    const destState = getLocationStateCode(dest);
+    const modal = document.getElementById('travel-postcard-modal');
+    const frame = document.getElementById('travel-postcard-frame');
+    const img = document.getElementById('travel-postcard-img');
+    const fallback = document.getElementById('travel-postcard-fallback');
+    const stateName = STATE_NAMES[destState] || dest || 'Destination';
+
+    if (activeTravelLoader) {
+        activeTravelLoader.destroy();
+        activeTravelLoader = null;
+    }
+    hideAllPopups();
+
+    const showFallback = () => {
+        img.classList.add('hidden');
+        document.getElementById('travel-postcard-fallback-state').textContent = stateName;
+        fallback.classList.remove('hidden');
+    };
+
+    fallback.classList.add('hidden');
+    img.classList.add('hidden');
+    img.alt = `Greetings from ${stateName} postcard`;
+    const src = STATE_POSTCARDS[destState];
+    if (src) {
+        img.onerror = showFallback;
+        img.src = src;
+        img.classList.remove('hidden');
+    } else {
+        img.onerror = null;
+        img.removeAttribute('src');
+        showFallback();
+    }
+
+    modal.classList.remove('hidden');
+
+    const reduceMotion = isReducedMotionEnabled();
+    const repeatVisit = hasSeenPostcard(destState) && !reduceMotion;
+    activeTravelLoader = mountTravelLoader(frame, {
+        destination: stateName,
+        sound: true,
+        fillDurationMs: reduceMotion ? 0 : (repeatVisit ? POSTCARD_REPEAT_FILL_MS : POSTCARD_FIRST_FILL_MS),
+        showDoneAtMs: reduceMotion ? 0 : (repeatVisit ? POSTCARD_REPEAT_DONE_MS : POSTCARD_FIRST_DONE_MS),
+        allowSkip: repeatVisit,
+        onComplete: () => {
+            markPostcardSeen(destState);
+            modal.classList.add('hidden');
+            if (activeTravelLoader) {
+                activeTravelLoader.destroy();
+                activeTravelLoader = null;
+            }
+            onDone();
+        }
+    });
 }
 
 function openTravelModal() {
@@ -3903,12 +4303,84 @@ function getTravelHeatBadgeHtml(loc) {
     return `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border bg-rose-500/15 text-rose-300 border-rose-500/40 shrink-0" data-travel-heat="${loc}">HEAT ${heat}/${HEAT_MAX}</span>`;
 }
 
+function getTravelStateOrder() {
+    const order = [];
+    LOCATIONS.forEach(loc => {
+        if (!order.includes(loc.state)) order.push(loc.state);
+    });
+    return order;
+}
+
+function setActiveTravelStateTab(stateCode) {
+    document.querySelectorAll('#travel-state-tabs button').forEach(tab => {
+        const active = tab.dataset.state === stateCode;
+        tab.classList.toggle('bg-accentCyan/20', active);
+        tab.classList.toggle('text-accentCyan', active);
+        tab.classList.toggle('border-accentCyan/50', active);
+        tab.classList.toggle('bg-slate-900/80', !active);
+        tab.classList.toggle('text-slate-300', !active);
+        tab.classList.toggle('border-slate-700', !active);
+        if (active) tab.setAttribute('aria-current', 'true');
+        else tab.removeAttribute('aria-current');
+    });
+}
+
+function updateActiveTravelStateTab() {
+    const list = document.getElementById('travel-list');
+    if (!list) return;
+    const headings = list.querySelectorAll('h4[data-state]');
+    let active = headings[0] ? headings[0].dataset.state : null;
+    const scrollTop = list.scrollTop + 8;
+    headings.forEach(heading => {
+        if (heading.offsetTop <= scrollTop) active = heading.dataset.state;
+    });
+    if (active) setActiveTravelStateTab(active);
+}
+
+function jumpToTravelState(stateCode) {
+    const list = document.getElementById('travel-list');
+    const heading = document.getElementById(`travel-state-${stateCode}`);
+    if (!list || !heading) return;
+    setActiveTravelStateTab(stateCode);
+    const reduceMotion = isReducedMotionEnabled();
+    list.scrollTo({ top: heading.offsetTop, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
 function renderTravelList() {
     const list = document.getElementById('travel-list');
+    const tabs = document.getElementById('travel-state-tabs');
     list.replaceChildren();
+    tabs.replaceChildren();
 
-    LOCATION_NAMES.forEach(loc => {
-        const isCurrent = loc === state.location;
+    const currentState = getLocationStateCode(state.location);
+    const stateOrder = getTravelStateOrder();
+
+    stateOrder.forEach(stateCode => {
+        const stateName = STATE_NAMES[stateCode] || stateCode;
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.dataset.state = stateCode;
+        tab.className = 'shrink-0 px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-colors bg-slate-900/80 text-slate-300 border-slate-700 hover:text-white';
+        tab.textContent = stateName;
+        tab.setAttribute('aria-controls', `travel-state-${stateCode}`);
+        tab.onclick = () => jumpToTravelState(stateCode);
+        tabs.appendChild(tab);
+    });
+
+    let lastState = null;
+    LOCATIONS.forEach(loc => {
+        if (loc.state !== lastState) {
+            lastState = loc.state;
+            const cityCount = LOCATIONS.filter(item => item.state === loc.state).length;
+            const heading = document.createElement('h4');
+            heading.id = `travel-state-${loc.state}`;
+            heading.dataset.state = loc.state;
+            heading.className = 'sticky top-0 z-10 flex items-center justify-between bg-[#060913] px-1 py-1.5 text-[10px] font-black uppercase tracking-widest text-accentCyan border-b border-slate-800/80';
+            heading.innerHTML = `<span>${STATE_NAMES[loc.state] || loc.state}</span><span class="text-[9px] font-bold tracking-normal text-slate-500">${cityCount} ${cityCount === 1 ? 'CITY' : 'CITIES'}</span>`;
+            list.appendChild(heading);
+        }
+
+        const isCurrent = loc.name === state.location;
         const card = document.createElement('div');
         card.className = `card-3d p-3.5 rounded-2xl flex justify-between items-center gap-3 ${
             isCurrent ? 'border-accentCyan/50 text-accentCyan' : ''
@@ -3919,19 +4391,24 @@ function renderTravelList() {
                 <svg class="icon w-4 h-4 shrink-0 ${isCurrent ? 'text-accentCyan' : 'text-slate-400'}" aria-hidden="true"><use href="#i-map-pin"></use></svg>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="font-bold text-sm text-slate-100">${loc}</span>
-                        ${getTravelHeatBadgeHtml(loc)}
+                        <span class="font-bold text-sm text-slate-100">${loc.name}</span>
+                        ${getTravelHeatBadgeHtml(loc.name)}
                     </div>
-                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
+                    <p class="text-[10px] text-slate-400">${getLocationStateName(loc.name)} • ${isCurrent ? 'Current Location' : 'Highway drive'}</p>
                 </div>
             </div>
             ${isCurrent
                 ? '<span class="text-xs font-bold bg-accentCyan/20 text-accentCyan px-3 py-1 rounded-full border border-accentCyan/30 shrink-0">HERE</span>'
-                : `<button onclick="travelTo('${loc}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
+                : `<button onclick="travelTo('${loc.name}')" class="btn-3d btn-3d-amber px-3.5 py-2 text-slate-950 font-black text-xs rounded-xl shrink-0">TRAVEL</button>`
             }
         `;
         list.appendChild(card);
     });
+
+    list.onscroll = updateActiveTravelStateTab;
+    const currentHeading = document.getElementById(`travel-state-${currentState}`);
+    if (currentHeading) list.scrollTop = currentHeading.offsetTop;
+    updateActiveTravelStateTab();
 }
 
 function closeTravelModal() {
@@ -3966,6 +4443,11 @@ function travelTo(loc) {
 
     if (isCrossStateTravel(loc) && getTotalDrugUnits() > 0) {
         openTransitModal(loc);
+        return;
+    }
+
+    if (isCrossStateTravel(loc)) {
+        showTravelPostcard(loc, () => performTravel(loc));
         return;
     }
 
@@ -4138,13 +4620,23 @@ function chooseShipping(method) {
         }
     }
 
-    performTravel(dest);
+    const applyArrival = () => {
+        performTravel(dest);
 
-    if (!success && state.seizedInventory && document.getElementById('police-modal').classList.contains('hidden')) {
-        openBuybackModal(state.seizedInventory);
+        if (!success && state.seizedInventory && document.getElementById('police-modal').classList.contains('hidden')) {
+            openBuybackModal(state.seizedInventory);
+        }
+        updateUI();
+        saveGame();
+    };
+
+    // Cross-state arrivals show the destination postcard first. Arrival and its
+    // checks run only after the player clicks Done.
+    if (isCrossStateTravel(dest)) {
+        showTravelPostcard(dest, applyArrival);
+        return;
     }
-    updateUI();
-    saveGame();
+    applyArrival();
 }
 
 function openBuybackModal(seized) {
@@ -4516,6 +5008,32 @@ function borrowLoanShark() {
     saveGame();
 }
 
+function getClinicCureAvailability() {
+    const active = getActiveHigh();
+    const cost = active
+        ? Math.round(CURE_BASE_COST[active.drug.id] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()))
+        : 0;
+    if (!active) {
+        return { canUse: false, active: null, cost, label: 'NO ACTIVE HIGH', note: 'No active high to cure.' };
+    }
+    if (state.cash < cost) {
+        return {
+            canUse: false,
+            active,
+            cost,
+            label: 'NOT ENOUGH CASH',
+            note: `You need ${formatMoney(cost)} in cash to cure your ${active.drug.name} high.`
+        };
+    }
+    return {
+        canUse: true,
+        active,
+        cost,
+        label: `CURE HIGH — ${formatMoney(cost)}`,
+        note: 'No day passes. The cure removes your active high at once.'
+    };
+}
+
 function getClinicAvailability() {
     if (state.health >= state.maxHealth) {
         return { canUse: false, label: 'HEALTH IS FULL', note: 'Your health is already full. No checkup needed.' };
@@ -4562,6 +5080,18 @@ function renderClinicState() {
     setText('clinic-note', availability.note);
     const healBtn = document.getElementById('clinic-heal-btn');
     if (healBtn) healBtn.disabled = !availability.canUse;
+
+    const cure = getClinicCureAvailability();
+    setText('clinic-cure-high', cure.active
+        ? `${cure.active.drug.name} — ${cure.active.remaining} ${cure.active.remaining === 1 ? 'day' : 'days'} left`
+        : 'None');
+    setText('clinic-cure-level', `LEVEL ${getRespectRankIndex() + 1} • ${getRespectRank().name}`);
+    setText('clinic-cure-cost', cure.active ? formatMoney(cure.cost) : '—');
+    setText('clinic-cure-cash-after', cure.canUse ? formatMoney(state.cash - cure.cost) : '—');
+    setText('clinic-cure-note', cure.note);
+    setText('clinic-cure-label', cure.label);
+    const cureBtn = document.getElementById('clinic-cure-btn');
+    if (cureBtn) cureBtn.disabled = !cure.canUse;
 }
 
 function useClinic() {
@@ -4578,6 +5108,21 @@ function useClinic() {
     }
     generatePrices();
     updateUI();
+    saveGame();
+}
+
+function useClinicCure() {
+    const availability = getClinicCureAvailability();
+    if (!availability.canUse) return;
+    const { active, cost } = availability;
+    state.cash -= cost;
+    state.high = null;
+    state.comeDown = 0;
+    closeClinicModal();
+    clearAvatarReaction();
+    playGameSound('heal');
+    updateUI();
+    showGameMessage(`Cured your ${active.drug.name} high for ${formatMoney(cost)}. No day passes.`, 'success');
     saveGame();
 }
 
@@ -4678,10 +5223,11 @@ function buyArmor() {
         showGameMessage("Not enough cash!", 'danger');
         return;
     }
+    const armorHealthBonus = getArmorHealthBonus();
     state.cash -= ARMOR_COST;
     state.hasArmor = true;
-    state.maxHealth += ARMOR_HEALTH_BONUS;
-    state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
+    state.maxHealth += armorHealthBonus;
+    state.health = Math.min(state.maxHealth, state.health + armorHealthBonus);
     playGameSound('buy');
     showGameMessage(`Body Armor equipped! Max health is now ${state.maxHealth}.`, 'success');
     closeGunShopModal();
@@ -4848,7 +5394,10 @@ function getFactionPriceTip(faction) {
         if (!best || price > best.price) best = { city: loc, price };
     });
     if (!best) return '';
-    const subject = faction.state === 'FL' ? 'The cartel' : faction.state === 'GA' ? 'The ministry' : 'The outlaws';
+    const subject = faction.state === 'FL' ? 'The cartel'
+        : faction.state === 'GA' ? 'The ministry'
+        : faction.state === 'AL' ? 'The front'
+        : 'The outlaws';
     return `Hot tip: ${subject} hears ${drug.name} pays best in ${best.city} today (${formatMoney(best.price)}).`;
 }
 
@@ -4975,14 +5524,51 @@ function closeFactionModal() {
 
 function openTrapHouseModal() {
     hideAllPopups();
+    stashTesterOpen = false;
+    santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.remove('hidden');
     highlightNav('market');
     updateUI();
 }
 
 function closeTrapHouseModal() {
+    stashTesterOpen = false;
+    santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.add('hidden');
+    document.getElementById('santa-gift-modal')?.classList.add('hidden');
     highlightNav('market');
+    updateChristmasTheme();
+}
+
+function toggleStashTester() {
+    stashTesterOpen = !stashTesterOpen;
+    renderTrapHouse();
+}
+
+function closeStashTester() {
+    stashTesterOpen = false;
+    renderTrapHouse();
+}
+
+function useStashDrug(drugId) {
+    const drug = findDrug(drugId);
+    if (!drug || !drug.high) return;
+    const owned = state.inventory[drug.id] ?? 0;
+    if (owned < 1) {
+        showGameMessage(`You have no ${drug.name} to use.`, 'danger');
+        renderTrapHouse();
+        return;
+    }
+    const basisBefore = state.costBasis[drug.id] ?? 0;
+    const costRemoved = Math.round(basisBefore / owned);
+    state.inventory[drug.id] = owned - 1;
+    state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
+    startDrugHigh(drug);
+    stashTesterOpen = false;
+    clearAvatarReaction();
+    updateUI();
+    showGameMessage(`Used 1 ${drug.name}. High active for ${drug.high.days} ${drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
+    saveGame();
 }
 
 function openCareerModal() {
@@ -5131,7 +5717,68 @@ function renderTrapHouse() {
     setText('trap-location', state.location);
     const activeHigh = getActiveHigh();
     setText('trap-high', activeHigh ? `${activeHigh.drug.name} — ${activeHigh.remaining} ${activeHigh.remaining === 1 ? 'day' : 'days'} left` : 'None');
-    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Buy a drug to get high. Each high gives a bonus and a downside.');
+    setText('trap-high-effects', activeHigh ? formatHighEffects(activeHigh.high) : 'Use TEST YOUR STASH to take a drug. Each high gives a bonus and a downside.');
+
+    const testStashBtn = document.getElementById('test-stash-btn');
+    const stashTester = document.getElementById('stash-tester');
+    const stashNote = document.getElementById('stash-tester-note');
+    const stashList = document.getElementById('stash-tester-list');
+    if (testStashBtn) testStashBtn.setAttribute('aria-expanded', stashTesterOpen ? 'true' : 'false');
+    if (stashTester) stashTester.classList.toggle('hidden', !stashTesterOpen);
+    if (stashNote) {
+        stashNote.textContent = activeHigh
+            ? 'Using the same drug raises tolerance. A different drug replaces your active high.'
+            : 'Using 1 unit starts its high. Each travel or checkup day uses 1 high day.';
+    }
+    if (stashList) {
+        stashList.replaceChildren();
+        const carried = getAllDrugs().filter(drug => (state.inventory[drug.id] ?? 0) > 0);
+        if (carried.length === 0) {
+            const empty = document.createElement('p');
+            empty.id = 'stash-empty';
+            empty.className = 'text-[10px] text-slate-400 leading-snug';
+            empty.textContent = 'No drugs in your stash.';
+            stashList.appendChild(empty);
+        } else {
+            carried.forEach(drug => {
+                const amount = state.inventory[drug.id] ?? 0;
+                const row = document.createElement('div');
+                row.className = 'rounded-lg border border-slate-700/80 bg-slate-950/85 px-2.5 py-2';
+                row.dataset.stashDrug = drug.id;
+                const top = document.createElement('div');
+                top.className = 'flex items-center justify-between gap-2';
+                const name = document.createElement('span');
+                name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
+                const icon = document.createElement('span');
+                icon.className = 'inline-flex items-center';
+                icon.innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
+                const label = document.createElement('span');
+                label.className = 'truncate';
+                label.textContent = drug.name;
+                name.append(icon, label);
+                const count = document.createElement('span');
+                count.className = 'text-xs font-extrabold text-accentCyan';
+                count.textContent = `x${amount}`;
+                top.append(name, count);
+                const days = document.createElement('p');
+                days.className = 'text-[10px] font-bold text-amber-300 mt-1 uppercase';
+                days.textContent = `${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} • Bonus: ${drug.high.bonus}`;
+                const downside = document.createElement('p');
+                downside.className = 'text-[10px] text-slate-400 leading-snug';
+                downside.textContent = `Downside: ${drug.high.downside}`;
+                const useBtn = document.createElement('button');
+                useBtn.type = 'button';
+                useBtn.dataset.useDrug = drug.id;
+                useBtn.setAttribute('aria-label', `USE 1 ${drug.name}`);
+                useBtn.className = 'btn-3d btn-3d-emerald w-full mt-2 py-2 rounded-lg text-slate-950 font-black text-[10px] tracking-wider uppercase';
+                useBtn.textContent = 'USE 1';
+                useBtn.addEventListener('click', () => useStashDrug(drug.id));
+                row.append(top, days, downside, useBtn);
+                stashList.appendChild(row);
+            });
+        }
+    }
+
     setText('trap-cash', formatMoney(state.cash));
     setText('trap-bank', formatMoney(state.bank));
     setText('trap-debt', formatMoney(state.debt));
@@ -5169,6 +5816,34 @@ function renderTrapHouse() {
             row.append(name, count);
             inventory.appendChild(row);
         });
+        if (state.coal) {
+            const coalRow = document.createElement('div');
+            coalRow.id = 'trap-inventory-coal';
+            coalRow.className = 'rounded-lg border px-2.5 py-1.5 bg-amber-950/60 border-amber-500/60';
+            const coalTop = document.createElement('div');
+            coalTop.className = 'flex items-center justify-between gap-2';
+            const coalName = document.createElement('span');
+            coalName.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-amber-100';
+            const coalIcon = document.createElement('img');
+            coalIcon.src = SANTA_COAL_ICON;
+            coalIcon.alt = '';
+            coalIcon.width = 20;
+            coalIcon.height = 20;
+            coalIcon.className = 'w-5 h-5 shrink-0';
+            const coalLabel = document.createElement('span');
+            coalLabel.className = 'truncate';
+            coalLabel.textContent = 'COAL';
+            coalName.append(coalIcon, coalLabel);
+            const coalCount = document.createElement('span');
+            coalCount.className = 'text-xs font-extrabold text-amber-300';
+            coalCount.textContent = 'ITEM';
+            coalTop.append(coalName, coalCount);
+            const coalNote = document.createElement('p');
+            coalNote.className = 'text-[10px] text-amber-200/90 leading-snug mt-1';
+            coalNote.textContent = `You're a bad, bad man: +${formatMoney(SANTA_COAL_CASH_BONUS)} cash and +20% to all weapons and armor. Does not take coat slots.`;
+            coalRow.append(coalTop, coalNote);
+            inventory.appendChild(coalRow);
+        }
     }
 
     const factions = document.getElementById('trap-factions');
@@ -5246,6 +5921,8 @@ function defyFaction() {
 function endGame(died = false, deathCause = 'police') {
     clearSavedGame();
     hideAllPopups();
+    menuEntered = false;
+    updateChristmasTheme();
     if (died) {
         isPlayerDead = true;
         clearAvatarReaction();
@@ -6049,6 +6726,7 @@ function toggleSound() {
     } catch {}
     updateSoundButton();
     if (!gameSoundMuted) playGameSound('toggle');
+    updateChristmasTheme();
 }
 
 function playTone(ctx, frequency, start, duration, type = 'triangle', volume = 0.5, endFrequency = null) {
@@ -6338,7 +7016,271 @@ function enterMiami() {
     }
     stopSplashVideo();
     document.getElementById('boot-screen')?.classList.add('hidden');
+    menuEntered = true;
     if (!resumeSavedGame()) initGame();
+    updateChristmasTheme();
+}
+
+// ---------- One-time Christmas event ----------
+const SANTA_MUSIC_VOLUME = 0.35;
+const SANTA_JINGLE_VOLUME = 0.45;
+const SNOWFLAKE_COUNT = 28;
+let menuEntered = false;
+let santaTeaserPending = false;
+let santaGiftPositioned = false;
+let snowBuilt = false;
+let santaThemeBound = false;
+
+function getSantaEventPhase(now = Date.now()) {
+    if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
+    if (now < SANTA_EVENT_START_MS) return 'off';
+    if (now < SANTA_GIFT_START_MS) return 'naughty';
+    if (now < SANTA_EVENT_END_MS) return 'christmas';
+    return 'ended';
+}
+
+function buildSnowLayer() {
+    const layer = document.getElementById('snow-layer');
+    if (!layer) return;
+    const flakes = [];
+    for (let i = 0; i < SNOWFLAKE_COUNT; i += 1) {
+        const flake = document.createElement('span');
+        flake.className = 'snowflake';
+        flake.textContent = '❄';
+        flake.style.left = `${(Math.random() * 100).toFixed(2)}%`;
+        flake.style.fontSize = `${(7 + Math.random() * 8).toFixed(1)}px`;
+        flake.style.animationDuration = `${(6 + Math.random() * 8).toFixed(2)}s`;
+        flake.style.animationDelay = `-${(Math.random() * 12).toFixed(2)}s`;
+        flake.style.setProperty('--snow-drift', `${Math.round((Math.random() * 2 - 1) * 36)}px`);
+        flake.style.setProperty('--snow-opacity', (0.45 + Math.random() * 0.45).toFixed(2));
+        flakes.push(flake);
+    }
+    layer.replaceChildren(...flakes);
+}
+
+function updateSnowLayer(active) {
+    const layer = document.getElementById('snow-layer');
+    if (!layer) return;
+    const show = Boolean(active) && !isReducedMotionEnabled();
+    layer.classList.toggle('hidden', !show);
+    if (show && !snowBuilt) {
+        buildSnowLayer();
+        snowBuilt = true;
+    }
+}
+
+function positionSantaGift() {
+    const gift = document.getElementById('santa-gift-btn');
+    const modal = document.getElementById('trap-house-modal');
+    if (!gift || !modal) return;
+    const width = modal.clientWidth || 390;
+    const height = modal.clientHeight || 667;
+    const size = 48;
+    // Random spot near the top cards: always visible and clear of the close button.
+    const minX = Math.max(8, Math.round(width * 0.52));
+    const maxX = Math.max(minX + 1, Math.round(width - 16 - size));
+    const minY = Math.max(64, Math.round(height * 0.13));
+    const maxY = Math.max(minY + 1, Math.round(height * 0.24));
+    const x = minX + Math.floor(Math.random() * (maxX - minX));
+    const y = minY + Math.floor(Math.random() * (maxY - minY));
+    gift.style.left = `${x}px`;
+    gift.style.top = `${y}px`;
+    santaGiftPositioned = true;
+}
+
+function updateSantaGiftButton(phase = getSantaEventPhase()) {
+    const gift = document.getElementById('santa-gift-btn');
+    if (!gift) return;
+    const modal = document.getElementById('trap-house-modal');
+    const trapOpen = Boolean(modal) && !modal.classList.contains('hidden');
+    const active = phase === 'naughty' || phase === 'christmas';
+    const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
+    const show = active && trapOpen && !state.santaClaim && !coalLocked;
+    if (!show) santaGiftPositioned = false;
+    gift.classList.toggle('hidden', !show);
+    if (show && !santaGiftPositioned) positionSantaGift();
+}
+
+function getSantaAudio(id) {
+    return document.getElementById(id);
+}
+
+function isSantaTeaserOpen() {
+    const modal = document.getElementById('santa-teaser-modal');
+    return Boolean(modal) && !modal.classList.contains('hidden');
+}
+
+function playAudioElementSafely(element) {
+    if (!element) return;
+    let attempt;
+    try {
+        attempt = element.play();
+    } catch {
+        return;
+    }
+    if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+}
+
+function syncSantaAudio(phase = getSantaEventPhase()) {
+    const active = phase === 'naughty' || phase === 'christmas';
+    const teaserOpen = isSantaTeaserOpen();
+    const music = getSantaAudio('santa-music');
+    if (music) {
+        const shouldPlayMusic = active && menuEntered && !gameSoundMuted && !document.hidden && !teaserOpen;
+        if (shouldPlayMusic) {
+            music.muted = false;
+            music.volume = SANTA_MUSIC_VOLUME;
+            if (music.paused) playAudioElementSafely(music);
+        } else if (!music.paused) {
+            music.pause();
+        }
+    }
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        const shouldPlayJingle = teaserOpen && !gameSoundMuted && !document.hidden;
+        if (shouldPlayJingle) {
+            jingle.muted = false;
+            jingle.volume = SANTA_JINGLE_VOLUME;
+            if (jingle.paused) playAudioElementSafely(jingle);
+        } else if (!jingle.paused) {
+            jingle.pause();
+        }
+    }
+}
+
+function updateChristmasTheme() {
+    const phase = getSantaEventPhase();
+    const active = phase === 'naughty' || phase === 'christmas';
+    const container = document.getElementById('game-container');
+    if (container) container.dataset.christmasTheme = active ? 'on' : 'off';
+    updateSnowLayer(active);
+    ['player-santa-hat', 'trap-santa-hat'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('hidden', !active);
+    });
+    const eventLabel = document.getElementById('trap-house-event-label');
+    if (eventLabel) {
+        const label = phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
+        eventLabel.textContent = label;
+        eventLabel.classList.toggle('hidden', !label);
+    }
+    updateSantaGiftButton(phase);
+    syncSantaAudio(phase);
+    return phase;
+}
+
+function handleEnterMiamiClick() {
+    if (getSantaEventPhase() === 'naughty') {
+        showSantaTeaser();
+        return;
+    }
+    enterMiami();
+}
+
+function showSantaTeaser() {
+    const modal = document.getElementById('santa-teaser-modal');
+    if (!modal) {
+        enterMiami();
+        return;
+    }
+    santaTeaserPending = true;
+    if (bootMusicWanted || bootMusicState !== 'off') {
+        fadeOutSplashMusic();
+    } else {
+        stopSplashMusic();
+    }
+    stopSplashVideo();
+    modal.classList.remove('hidden');
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        try { jingle.currentTime = 0; } catch {}
+    }
+    syncSantaAudio();
+    document.getElementById('santa-teaser-close')?.focus({ preventScroll: true });
+}
+
+function dismissSantaTeaser() {
+    const modal = document.getElementById('santa-teaser-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        jingle.pause();
+        try { jingle.currentTime = 0; } catch {}
+    }
+    if (santaTeaserPending) {
+        santaTeaserPending = false;
+        enterMiami();
+    } else {
+        syncSantaAudio();
+    }
+}
+
+function openSantaGift() {
+    const phase = getSantaEventPhase();
+    const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
+    if ((phase !== 'naughty' && phase !== 'christmas') || state.santaClaim || coalLocked) {
+        if (coalLocked) markCoalBonusGranted();
+        updateChristmasTheme();
+        return;
+    }
+    let title;
+    let text;
+    let iconSrc;
+    if (phase === 'naughty') {
+        state.santaClaim = 'coal';
+        state.coal = true;
+        state.cash += SANTA_COAL_CASH_BONUS;
+        if (state.hasArmor) {
+            const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
+            if (extraArmorHealth > 0) {
+                state.maxHealth += extraArmorHealth;
+                state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
+            }
+        }
+        markCoalBonusGranted();
+        title = 'Naughty, naughty! looks like Coal for you!';
+        text = `Santa caught you snooping and left you a lump of COAL. You got ${formatMoney(SANTA_COAL_CASH_BONUS)} cash and the "You're a bad, bad man" bonus: +20% to all weapons and armor.`;
+        iconSrc = SANTA_COAL_ICON;
+        playGameSound('hurt');
+    } else {
+        const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
+        state.santaClaim = 'gift';
+        state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
+        title = 'Merry Christmas ya filthy animal!';
+        text = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
+        iconSrc = drug.icon;
+        playGameSound('victory');
+    }
+    santaGiftPositioned = false;
+    const modal = document.getElementById('santa-gift-modal');
+    if (modal) {
+        document.getElementById('santa-gift-title').textContent = title;
+        document.getElementById('santa-gift-text').textContent = text;
+        const icon = document.getElementById('santa-gift-icon');
+        if (icon) icon.src = iconSrc;
+        const okBtn = document.getElementById('santa-gift-ok');
+        if (okBtn) okBtn.textContent = state.santaClaim === 'coal' ? 'COAL IT IS' : 'HO HO HO';
+        modal.dataset.result = state.santaClaim;
+        modal.classList.remove('hidden');
+        document.getElementById('santa-gift-close')?.focus({ preventScroll: true });
+    }
+    updateUI();
+    saveGame();
+    updateChristmasTheme();
+}
+
+function closeSantaGiftModal() {
+    document.getElementById('santa-gift-modal')?.classList.add('hidden');
+    updateChristmasTheme();
+}
+
+function initChristmasTheme() {
+    if (santaThemeBound) return;
+    santaThemeBound = true;
+    document.addEventListener('visibilitychange', () => updateChristmasTheme());
+    document.addEventListener('pointerdown', () => updateChristmasTheme(), { passive: true });
+    setInterval(updateChristmasTheme, 1000);
+    updateChristmasTheme();
 }
 
 let deferredInstallPrompt = null;
@@ -6401,10 +7343,13 @@ function registerServiceWorker() {
 
 preloadAvatarEmotions();
 largeTextEnabled = loadLargeTextPreference();
+reducedMotionEnabled = loadReducedMotionPreference();
 guideFolded = loadGuideFoldedPreference();
 applyLargeTextPreference();
+applyReducedMotionPreference();
 initGameSound();
 initSplashMusic();
+initChristmasTheme();
 initIntroKeyAudio();
 updateInstallAppButton();
 registerServiceWorker();

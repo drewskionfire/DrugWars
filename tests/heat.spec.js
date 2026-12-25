@@ -59,12 +59,24 @@ async function openTravel(page) {
   await expect(page.locator('#travel-modal')).toBeVisible();
 }
 
+async function finishPostcardIfShown(page) {
+  const postcard = page.locator('#travel-postcard-modal');
+  try {
+    await postcard.waitFor({ state: 'visible', timeout: 500 });
+  } catch {
+    return;
+  }
+  await postcard.locator('.tl-done-btn').click();
+  await expect(postcard).toBeHidden();
+}
+
 async function clickTravel(page, destination) {
   await page.locator('#travel-list > div')
     .filter({ hasText: destination })
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
+  await finishPostcardIfShown(page);
 }
 
 async function travelTo(page, destination, priceRoll = 0.5, raidRoll = 0.99) {
@@ -96,7 +108,7 @@ async function clickPolice(page, actionText) {
 
 test('police heat rises when caught or when you win a police fight, and raises the raid chance there', async ({ page }) => {
   await page.evaluate(() => { state.cash = 10000; updateUI(); });
-  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-state')).toHaveText('FLORIDA');
   await expect(page.locator('#stat-heat-level')).toHaveText('0 / 5');
   await expect(page.locator('#stat-heat-effects')).toHaveText('No extra police raid chance here. Crimes in this state raise heat.');
@@ -108,19 +120,19 @@ test('police heat rises when caught or when you win a police fight, and raises t
   await expect(page.locator('#police-heat')).toHaveText('FLORIDA 0 / 5');
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
-  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
   expect(await page.evaluate(() => getPoliceRaidChance('FT. LAUDERDALE'))).toBeCloseTo(0.30, 5);
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.45, 5);
   await expect(page.locator('#stat-heat-level')).toHaveText('1 / 5');
   await expect(page.locator('#stat-heat-effects')).toHaveText('+5% police raid chance here. Travel to another state to cool it.');
-  expect((await readSaved(page)).heat).toEqual({ FL: 1, GA: 0, TX: 0 });
+  expect((await readSaved(page)).heat).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
 
   // Winning a fight against police in Florida raises FL heat to 2.
   await triggerRaid(page, 'WEST PALM BEACH');
   await expect(page.locator('#police-heat')).toHaveText('FLORIDA 1 / 5 (+5% raid)');
   await setRandom(page, 0.1);
   await clickPolice(page, 'FIGHT BACK');
-  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0, AL: 0 });
   expect(await page.evaluate(() => getPoliceRaidChance('MIAMI'))).toBeCloseTo(0.50, 5);
   await expect(page.locator('#stat-heat-level')).toHaveText('2 / 5');
   await expect(page.locator('#stat-heat-effects')).toHaveText('+10% police raid chance here. Travel to another state to cool it.');
@@ -130,12 +142,12 @@ test('police heat rises when caught or when you win a police fight, and raises t
   await expect(page.locator('#police-heat')).toHaveText('FLORIDA 2 / 5 (+10% raid)');
   await setRandom(page, 0.5);
   await clickPolice(page, 'BRIBE COPS');
-  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0, AL: 0 });
 
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.1);
   await clickPolice(page, 'TRY TO RUN');
-  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 2, GA: 0, TX: 0, AL: 0 });
 
   // Heat stops at 5, which adds 25% to the raid chance.
   expect(await page.evaluate(() => {
@@ -148,7 +160,7 @@ test('police heat rises when caught or when you win a police fight, and raises t
 
 test('cross-state travel lowers heat in every state, and same-state travel does not', async ({ page }) => {
   await page.evaluate(() => {
-    state.heat = { FL: 2, GA: 1, TX: 0 };
+    state.heat = { FL: 2, GA: 1, TX: 0, AL: 0 };
     updateUI();
   });
   await expect(page.locator('#stat-heat-state')).toHaveText('FLORIDA');
@@ -169,24 +181,24 @@ test('cross-state travel lowers heat in every state, and same-state travel does 
 
   // Travel inside Florida does not cool heat.
   await travelTo(page, 'FT. LAUDERDALE');
-  expect(await readHeat(page)).toEqual({ FL: 2, GA: 1, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 2, GA: 1, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-state')).toHaveText('FLORIDA');
   await expect(page.locator('#stat-heat-level')).toHaveText('2 / 5');
 
   // Crossing into Georgia lowers every state by 1.
   await travelTo(page, 'ATLANTA');
-  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-state')).toHaveText('GEORGIA');
   await expect(page.locator('#stat-heat-level')).toHaveText('0 / 5');
   await expect(page.locator('#stat-heat-effects')).toHaveText('No extra police raid chance here. Crimes in this state raise heat.');
 
   // Travel inside Georgia does not cool Florida again.
   await travelTo(page, 'SAVANNAH');
-  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
 
   // Crossing into Texas lowers Florida to 0.
   await travelTo(page, 'DALLAS');
-  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-state')).toHaveText('TEXAS');
   await expect(page.locator('#stat-heat-level')).toHaveText('0 / 5');
 });
@@ -200,7 +212,7 @@ test('police heat raises the raid check when you arrive with drugs', async ({ pa
   });
   expect(await page.evaluate(() => getPoliceRaidChance('WEST PALM BEACH'))).toBeCloseTo(0.40, 5);
 
-  await page.evaluate(() => { state.heat = { FL: 3, GA: 0, TX: 0 }; updateUI(); });
+  await page.evaluate(() => { state.heat = { FL: 3, GA: 0, TX: 0, AL: 0 }; updateUI(); });
   expect(await page.evaluate(() => getPoliceRaidChance('WEST PALM BEACH'))).toBeCloseTo(0.55, 5);
   expect(await page.evaluate(() => getPoliceRaidChance('FT. LAUDERDALE'))).toBeCloseTo(0.40, 5);
 
@@ -213,10 +225,10 @@ test('police heat raises the raid check when you arrive with drugs', async ({ pa
   await setRandom(page, 0.1);
   await clickPolice(page, 'TRY TO RUN');
   // A clean escape keeps the heat.
-  expect(await readHeat(page)).toEqual({ FL: 3, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 3, GA: 0, TX: 0, AL: 0 });
 
   // The same 0.5 roll does not raid a 40% city with the heated state left behind.
-  await page.evaluate(() => { state.location = 'ATLANTA'; state.heat = { FL: 0, GA: 0, TX: 0 }; updateUI(); });
+  await page.evaluate(() => { state.location = 'ATLANTA'; state.heat = { FL: 0, GA: 0, TX: 0, AL: 0 }; updateUI(); });
   await setTravelRandom(page, 0.5, 0.5);
   await openTravel(page);
   await clickTravel(page, 'SAVANNAH');
@@ -227,14 +239,14 @@ test('police heat saves and reloads, older saves load with no heat, and broken h
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.999);
   await clickPolice(page, 'TRY TO RUN');
-  expect((await readSaved(page)).heat).toEqual({ FL: 1, GA: 0, TX: 0 });
+  expect((await readSaved(page)).heat).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
 
   await page.evaluate(() => { state.heat.GA = 2; updateUI(); saveGame(); });
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
-  expect(await readHeat(page)).toEqual({ FL: 1, GA: 2, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 1, GA: 2, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-level')).toHaveText('1 / 5');
 
   // An older version 3 save without heat loads with zero heat in every state.
@@ -246,18 +258,18 @@ test('police heat saves and reloads, older saves load with no heat, and broken h
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
-  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-level')).toHaveText('0 / 5');
 
   // A broken heat value rejects the save and starts a fresh run.
   await page.evaluate(key => {
     const raw = JSON.parse(localStorage.getItem(key));
-    raw.heat = { FL: 9, GA: 0, TX: 0 };
+    raw.heat = { FL: 9, GA: 0, TX: 0, AL: 0 };
     localStorage.setItem(key, JSON.stringify(raw));
   }, SAVE_KEY);
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0 });
+  expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
 });
