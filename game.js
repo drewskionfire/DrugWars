@@ -5014,7 +5014,7 @@ function getCureCost(drugId) {
 
 function createCureFeeRow(drug, cost) {
     const row = document.createElement('div');
-    row.className = 'flex justify-between gap-2';
+    row.className = 'flex justify-between gap-1';
     row.dataset.drugId = drug.id;
     const name = document.createElement('span');
     name.className = 'text-slate-400';
