@@ -227,12 +227,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
         descriptor.set.call(this, value);
       },
     });
-    // Advance time in fixed steps so the fade check does not depend on timer timing.
-    let fadeClock = 0;
-    Object.defineProperty(performance, 'now', {
-      configurable: true,
-      value: () => (fadeClock += 40),
-    });
   });
   await page.locator('#enter-miami-btn').click();
   // During the Christmas teaser window, Enter Miami shows the Santa teaser first.
@@ -242,7 +236,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   }
   await expect.poll(async () => (await getMusicState()).paused, { timeout: 1500 }).toBe(true);
   const fade = await page.evaluate(() => {
-    delete performance.now;
     const music = document.getElementById('splash-music');
     return {
       volumes: window.__splashMusicVolumes,
