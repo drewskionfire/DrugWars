@@ -232,6 +232,8 @@ const FACTION_TIP_DRUGS = {
 // across runs and restarts, and they never change the version 3 run save.
 const CAREER_STORAGE_KEY = 'drugWarsCareer';
 const CAREER_VERSION = 1;
+const SAVE_BACKUP_STORAGE_KEY = 'drugWarsSaveBackup';
+const SAVE_RESTORE_POINT_STORAGE_KEY = 'drugWarsSaveRestorePoint';
 const CAREER_BEST_SALE_GOAL = 25000;
 const CAREER_BIG_FINE_GOAL = 5000;
 const CAREER_CORNER_BOSS_SCORE = 10000;
@@ -1150,7 +1152,24 @@ function getSaveSnapshot() {
 
 function saveGame() {
     try {
-        localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(getSaveSnapshot()));
+        const newSave = JSON.stringify(getSaveSnapshot());
+        const currentSave = localStorage.getItem(SAVE_STORAGE_KEY);
+        // Keep one automatic backup of the last saved run. Only update it when
+        // the save really changes, so an unchanged save does not wipe the older
+        // backup. The backup is the previous good save.
+        if (currentSave !== null && currentSave !== newSave) {
+            try {
+                localStorage.setItem(SAVE_BACKUP_STORAGE_KEY, currentSave);
+            } catch {}
+            // Before a save format change, keep the old raw save as a restore point.
+            try {
+                const parsedSave = JSON.parse(currentSave);
+                if (parsedSave && parsedSave.version !== SAVE_VERSION) {
+                    localStorage.setItem(SAVE_RESTORE_POINT_STORAGE_KEY, currentSave);
+                }
+            } catch {}
+        }
+        localStorage.setItem(SAVE_STORAGE_KEY, newSave);
     } catch {}
 }
 
@@ -2344,6 +2363,15 @@ function resumeSavedGame() {
         raw = localStorage.getItem(SAVE_STORAGE_KEY);
     } catch {
         return false;
+    }
+    // Keep the raw older save before a format change so it can be restored.
+    if (raw) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.version !== SAVE_VERSION) {
+                localStorage.setItem(SAVE_RESTORE_POINT_STORAGE_KEY, raw);
+            }
+        } catch {}
     }
     const saved = parseSavedGame(raw);
     if (!saved) return false;
@@ -5695,6 +5723,64 @@ function importBackupCode() {
     const summary = document.getElementById('backup-summary');
     if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
     setBackupStatus('Backup restored: career stats and run history. This backup had no active run.', 'success');
+}
+
+function restoreSavedGameFromStorage(storageKey) {
+    let raw = null;
+    try {
+        raw = localStorage.getItem(storageKey);
+    } catch {
+        return false;
+    }
+    const saved = parseSavedGame(raw);
+    if (!saved) return false;
+    let previousRaw = null;
+    let hadPrevious = false;
+    try {
+        previousRaw = localStorage.getItem(SAVE_STORAGE_KEY);
+        hadPrevious = true;
+    } catch {
+        previousRaw = null;
+        hadPrevious = false;
+    }
+    try {
+        localStorage.setItem(SAVE_STORAGE_KEY, raw);
+    } catch {
+        return false;
+    }
+    if (!resumeSavedGame()) {
+        try {
+            if (hadPrevious) localStorage.setItem(SAVE_STORAGE_KEY, previousRaw);
+            else localStorage.removeItem(SAVE_STORAGE_KEY);
+        } catch {}
+        return false;
+    }
+    updateUI();
+    return true;
+}
+
+function restoreAutomaticSaveBackup() {
+    const restored = restoreSavedGameFromStorage(SAVE_BACKUP_STORAGE_KEY);
+    if (!restored) {
+        setBackupStatus('No automatic backup could be restored.', 'danger');
+        return false;
+    }
+    setBackupStatus('Automatic backup restored.', 'success');
+    const summary = document.getElementById('backup-summary');
+    if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
+    return true;
+}
+
+function restoreSaveRestorePoint() {
+    const restored = restoreSavedGameFromStorage(SAVE_RESTORE_POINT_STORAGE_KEY);
+    if (!restored) {
+        setBackupStatus('No restore point could be restored.', 'danger');
+        return false;
+    }
+    setBackupStatus('Restore point restored.', 'success');
+    const summary = document.getElementById('backup-summary');
+    if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
+    return true;
 }
 
 function renderTrapHouse() {

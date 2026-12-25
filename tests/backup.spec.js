@@ -359,5 +359,6 @@ test('backup lives in the Trap House only, is described in How to Play, and keep
   expect(saved.career).toBeUndefined();
   expect(saved.history).toBeUndefined();
   expect(saved.backup).toBeUndefined();
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /backup/i.test(key)))).toEqual([]);
+  // The automatic save backup is the one allowed backup key in this browser.
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /backup/i.test(key) && key !== 'drugWarsSaveBackup'))).toEqual([]);
 });

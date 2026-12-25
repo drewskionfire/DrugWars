@@ -1168,6 +1168,13 @@
                     <button id="import-backup-btn" type="button" onclick="importBackupCode()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">IMPORT SAVE</button>
                     <p id="backup-status" class="hidden text-[10px] leading-snug" role="status" aria-live="polite"></p>
                 </div>
+
+                <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Automatic Backup</h4>
+                    <p class="text-[10px] text-slate-300 leading-snug">This browser keeps one automatic backup of your last saved run. Restore it if a save is lost or damaged.</p>
+                    <button id="restore-auto-backup-btn" type="button" onclick="restoreAutomaticSaveBackup()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">RESTORE AUTOMATIC BACKUP</button>
+                    <button id="restore-restore-point-btn" type="button" onclick="restoreSaveRestorePoint()" class="btn-3d btn-3d-slate w-full py-2.5 rounded-xl text-slate-100 font-black text-[10px] tracking-wider uppercase">RESTORE SAVE POINT</button>
+                </div>
             </div>
         </div>
 
