@@ -6,7 +6,8 @@
   "scripts": {
     "build:css": "tailwindcss -i ./src/input.css -o ./styles.css --minify",
     "build:standalone": "node scripts/build-standalone.mjs",
-    "build": "npm run build:css && npm run build:standalone",
+    "build:site": "node scripts/build-site.mjs",
+    "build": "npm run build:css && npm run build:standalone && npm run build:site",
     "serve": "python3 -m http.server 3000 --bind 0.0.0.0",
     "test": "playwright test"
   },

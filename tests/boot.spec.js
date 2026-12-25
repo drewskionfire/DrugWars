@@ -235,6 +235,11 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     });
   });
   await page.locator('#enter-miami-btn').click();
+  // During the Christmas teaser window, Enter Miami shows the Santa teaser first.
+  if (await page.locator('#santa-teaser-modal').isVisible()) {
+    await page.locator('#santa-teaser-close').click();
+    await expect(page.locator('#santa-teaser-modal')).toBeHidden();
+  }
   await expect.poll(async () => (await getMusicState()).paused, { timeout: 1500 }).toBe(true);
   const fade = await page.evaluate(() => {
     delete performance.now;

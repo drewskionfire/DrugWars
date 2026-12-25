@@ -150,6 +150,15 @@ const DAILY_CHALLENGE_STORAGE_KEY = 'drugWarsDailyChallenge';
 const DAILY_CHALLENGE_VERSION = 1;
 const DAILY_RESULT_LIMIT = 30;
 const SAVE_VERSION = 3;
+// One-time Christmas event. Times are fixed to US Eastern Standard Time (UTC-5).
+const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 25, 1, 0, 0); // Dec 24, 2026 8:00 PM EST
+const SANTA_GIFT_START_MS = Date.UTC(2026, 11, 25, 5, 0, 0); // Dec 25, 2026 12:00 AM EST
+const SANTA_EVENT_END_MS = SANTA_EVENT_START_MS + 30 * 60 * 60 * 1000; // Dec 26, 2026 2:00 AM EST
+const SANTA_COAL_CASH_BONUS = 5000;
+const SANTA_EQUIPMENT_BONUS = 0.20;
+const SANTA_GIFT_UNITS = 1000;
+const SANTA_COAL_ICON = './assets/media/coal.jpg';
+const SANTA_COAL_GRANTED_STORAGE_KEY = 'drugWarsCoalBonusGranted';
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -282,6 +291,7 @@ const MODAL_IDS = [
     'buyback-modal',
     'career-modal',
     'backup-modal',
+    'santa-gift-modal',
     'gameover-modal',
     'restart-confirm-modal',
     'retire-confirm-modal'
@@ -320,6 +330,8 @@ const state = {
     jobIndex: 0,
     favors: {},
     currentEvent: null,
+    coal: false,
+    santaClaim: null,
     rumors: [],
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -337,17 +349,17 @@ const state = {
 // drug with TEST YOUR STASH in the Trap House. The stoned avatar stays on while
 // the high is active.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/svg/cocaine.svg', high: { days: 3, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
-    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/svg/heroin.svg', high: { days: 4, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
-    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/svg/acid.svg', high: { days: 3, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
-    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/svg/weed.svg', high: { days: 2, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/svg/speed.svg', high: { days: 2, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/svg/ludes.svg', high: { days: 2, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/svg/pcp.svg', high: { days: 3, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/svg/peyote.svg', high: { days: 3, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
-    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/svg/painkillers.svg', high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
-    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/svg/morphine.svg', high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
-    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/svg/crystal-meth.svg', high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/png/cocaine.png', high: { days: 3, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
+    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/png/heroin.png', high: { days: 4, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/png/acid.png', high: { days: 3, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
+    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/png/weed.png', high: { days: 2, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/png/speed.png', high: { days: 2, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/png/ludes.png', high: { days: 2, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/png/pcp.png', high: { days: 3, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/png/peyote.png', high: { days: 3, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
+    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/png/painkillers.png', high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
+    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/png/morphine.png', high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
+    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/png/crystal-meth.png', high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -441,7 +453,7 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/svg/pure-flake.svg', high: { days: 3, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', high: { days: 3, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {
         id: 'ga-ministries',
@@ -450,14 +462,14 @@ const FACTIONS = [
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/svg/syrup.svg', high: { days: 3, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', high: { days: 3, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/svg/red-rock.svg', high: { days: 4, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', high: { days: 4, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
     },
     {
         id: 'al-front',
@@ -853,9 +865,44 @@ function getPoliceFightFineRate(loc) {
     return isDangerousLocation(loc) ? DANGER_POLICE_FIGHT_FINE_RATE : POLICE_FIGHT_FINE_RATE;
 }
 
+function hasCoal() {
+    return state.coal === true;
+}
+
+// Coal's "You're a bad, bad man" bonus is granted once per player. This flag
+// lives outside the run save, so new runs, reloads, loaded saves, and backup
+// codes cannot grant the cash and armor bonus again.
+function hasCoalBonusBeenGranted() {
+    try {
+        return localStorage.getItem(SANTA_COAL_GRANTED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function markCoalBonusGranted() {
+    try {
+        localStorage.setItem(SANTA_COAL_GRANTED_STORAGE_KEY, '1');
+    } catch {}
+}
+
+function isCoalAlreadyClaimed() {
+    return hasCoal() || hasCoalBonusBeenGranted();
+}
+
+// Coal's "You're a bad, bad man" bonus: +20% to every weapon and to armor.
+function getCoalEquipmentMultiplier() {
+    return hasCoal() ? 1 + SANTA_EQUIPMENT_BONUS : 1;
+}
+
+function getArmorHealthBonus() {
+    return Math.round(ARMOR_HEALTH_BONUS * getCoalEquipmentMultiplier());
+}
+
 function getPoliceFightOdds(mods = getHighModifiers()) {
     const weapon = WEAPONS.find(item => item.name === state.weapon);
-    const base = weapon ? weapon.odds : 0.15;
+    let base = weapon ? weapon.odds : 0.15;
+    if (weapon) base *= getCoalEquipmentMultiplier();
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
     return clamp(base + bonus + mods.fightBonus, 0.05, 0.95);
 }
@@ -1087,6 +1134,8 @@ function getSaveSnapshot() {
         } : null,
         jobIndex: state.jobIndex,
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null,
+        coal: state.coal === true,
+        santaClaim: state.santaClaim || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
         runStats: state.runStats ? {
             bestSale: state.runStats.bestSale,
@@ -2122,6 +2171,22 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.eventIndex) || data.eventIndex < 0 || data.eventIndex >= EVENTS.length) return null;
         currentEvent = EVENTS[data.eventIndex];
     }
+    // Older version 3 saves have no Christmas event items. They load without them.
+    let coal = false;
+    let santaClaim = null;
+    if (data.version >= 3) {
+        if (data.coal !== undefined) {
+            if (typeof data.coal !== 'boolean') return null;
+            coal = data.coal;
+        }
+        if (data.santaClaim !== undefined && data.santaClaim !== null) {
+            if (!['coal', 'gift'].includes(data.santaClaim)) return null;
+            santaClaim = data.santaClaim;
+        }
+    }
+    // A save that owns Coal already has the Coal bonus. Mark it claimed so it
+    // cannot be granted again.
+    if (coal) santaClaim = santaClaim || 'coal';
     // Older version 3 saves have no rumors. They load with no rumors until the
     // next new day.
     const rumors = [];
@@ -2266,6 +2331,8 @@ function parseSavedGame(raw) {
         jobIndex,
         favors,
         currentEvent,
+        coal,
+        santaClaim,
         rumors,
         runStats
     };
@@ -2316,6 +2383,9 @@ function resumeSavedGame() {
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
     state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
+    state.coal = saved.coal === true;
+    state.santaClaim = saved.santaClaim || null;
+    if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
     state.rumors = saved.rumors;
     state.runStats = saved.runStats || createRunStats(state.location);
     state.prices = {};
@@ -2387,6 +2457,8 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.job = null;
     state.jobIndex = 0;
     state.currentEvent = null;
+    state.coal = false;
+    state.santaClaim = null;
     state.rumors = [];
     state.runStats = createRunStats();
     state.activeTradeDrug = null;
@@ -3237,6 +3309,7 @@ function updateUI() {
     renderFirstRunGuide();
     renderStreetJob();
     renderCareer();
+    updateChristmasTheme();
     if (pendingJobMessage) {
         const notice = pendingJobMessage;
         pendingJobMessage = null;
@@ -5170,10 +5243,11 @@ function buyArmor() {
         showGameMessage("Not enough cash!", 'danger');
         return;
     }
+    const armorHealthBonus = getArmorHealthBonus();
     state.cash -= ARMOR_COST;
     state.hasArmor = true;
-    state.maxHealth += ARMOR_HEALTH_BONUS;
-    state.health = Math.min(state.maxHealth, state.health + ARMOR_HEALTH_BONUS);
+    state.maxHealth += armorHealthBonus;
+    state.health = Math.min(state.maxHealth, state.health + armorHealthBonus);
     playGameSound('buy');
     showGameMessage(`Body Armor equipped! Max health is now ${state.maxHealth}.`, 'success');
     closeGunShopModal();
@@ -5471,6 +5545,7 @@ function closeFactionModal() {
 function openTrapHouseModal() {
     hideAllPopups();
     stashTesterOpen = false;
+    santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.remove('hidden');
     highlightNav('market');
     updateUI();
@@ -5478,8 +5553,11 @@ function openTrapHouseModal() {
 
 function closeTrapHouseModal() {
     stashTesterOpen = false;
+    santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.add('hidden');
+    document.getElementById('santa-gift-modal')?.classList.add('hidden');
     highlightNav('market');
+    updateChristmasTheme();
 }
 
 function toggleStashTester() {
@@ -5758,6 +5836,34 @@ function renderTrapHouse() {
             row.append(name, count);
             inventory.appendChild(row);
         });
+        if (state.coal) {
+            const coalRow = document.createElement('div');
+            coalRow.id = 'trap-inventory-coal';
+            coalRow.className = 'rounded-lg border px-2.5 py-1.5 bg-amber-950/60 border-amber-500/60';
+            const coalTop = document.createElement('div');
+            coalTop.className = 'flex items-center justify-between gap-2';
+            const coalName = document.createElement('span');
+            coalName.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-amber-100';
+            const coalIcon = document.createElement('img');
+            coalIcon.src = SANTA_COAL_ICON;
+            coalIcon.alt = '';
+            coalIcon.width = 20;
+            coalIcon.height = 20;
+            coalIcon.className = 'w-5 h-5 shrink-0';
+            const coalLabel = document.createElement('span');
+            coalLabel.className = 'truncate';
+            coalLabel.textContent = 'COAL';
+            coalName.append(coalIcon, coalLabel);
+            const coalCount = document.createElement('span');
+            coalCount.className = 'text-xs font-extrabold text-amber-300';
+            coalCount.textContent = 'ITEM';
+            coalTop.append(coalName, coalCount);
+            const coalNote = document.createElement('p');
+            coalNote.className = 'text-[10px] text-amber-200/90 leading-snug mt-1';
+            coalNote.textContent = `You're a bad, bad man: +${formatMoney(SANTA_COAL_CASH_BONUS)} cash and +20% to all weapons and armor. Does not take coat slots.`;
+            coalRow.append(coalTop, coalNote);
+            inventory.appendChild(coalRow);
+        }
     }
 
     const factions = document.getElementById('trap-factions');
@@ -5835,6 +5941,8 @@ function defyFaction() {
 function endGame(died = false, deathCause = 'police') {
     clearSavedGame();
     hideAllPopups();
+    menuEntered = false;
+    updateChristmasTheme();
     if (died) {
         isPlayerDead = true;
         clearAvatarReaction();
@@ -6638,6 +6746,7 @@ function toggleSound() {
     } catch {}
     updateSoundButton();
     if (!gameSoundMuted) playGameSound('toggle');
+    updateChristmasTheme();
 }
 
 function playTone(ctx, frequency, start, duration, type = 'triangle', volume = 0.5, endFrequency = null) {
@@ -6927,7 +7036,271 @@ function enterMiami() {
     }
     stopSplashVideo();
     document.getElementById('boot-screen')?.classList.add('hidden');
+    menuEntered = true;
     if (!resumeSavedGame()) initGame();
+    updateChristmasTheme();
+}
+
+// ---------- One-time Christmas event ----------
+const SANTA_MUSIC_VOLUME = 0.35;
+const SANTA_JINGLE_VOLUME = 0.45;
+const SNOWFLAKE_COUNT = 28;
+let menuEntered = false;
+let santaTeaserPending = false;
+let santaGiftPositioned = false;
+let snowBuilt = false;
+let santaThemeBound = false;
+
+function getSantaEventPhase(now = Date.now()) {
+    if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
+    if (now < SANTA_EVENT_START_MS) return 'off';
+    if (now < SANTA_GIFT_START_MS) return 'naughty';
+    if (now < SANTA_EVENT_END_MS) return 'christmas';
+    return 'ended';
+}
+
+function buildSnowLayer() {
+    const layer = document.getElementById('snow-layer');
+    if (!layer) return;
+    const flakes = [];
+    for (let i = 0; i < SNOWFLAKE_COUNT; i += 1) {
+        const flake = document.createElement('span');
+        flake.className = 'snowflake';
+        flake.textContent = '❄';
+        flake.style.left = `${(Math.random() * 100).toFixed(2)}%`;
+        flake.style.fontSize = `${(7 + Math.random() * 8).toFixed(1)}px`;
+        flake.style.animationDuration = `${(6 + Math.random() * 8).toFixed(2)}s`;
+        flake.style.animationDelay = `-${(Math.random() * 12).toFixed(2)}s`;
+        flake.style.setProperty('--snow-drift', `${Math.round((Math.random() * 2 - 1) * 36)}px`);
+        flake.style.setProperty('--snow-opacity', (0.45 + Math.random() * 0.45).toFixed(2));
+        flakes.push(flake);
+    }
+    layer.replaceChildren(...flakes);
+}
+
+function updateSnowLayer(active) {
+    const layer = document.getElementById('snow-layer');
+    if (!layer) return;
+    const show = Boolean(active) && !isReducedMotionEnabled();
+    layer.classList.toggle('hidden', !show);
+    if (show && !snowBuilt) {
+        buildSnowLayer();
+        snowBuilt = true;
+    }
+}
+
+function positionSantaGift() {
+    const gift = document.getElementById('santa-gift-btn');
+    const modal = document.getElementById('trap-house-modal');
+    if (!gift || !modal) return;
+    const width = modal.clientWidth || 390;
+    const height = modal.clientHeight || 667;
+    const size = 48;
+    // Random spot near the top cards: always visible and clear of the close button.
+    const minX = Math.max(8, Math.round(width * 0.52));
+    const maxX = Math.max(minX + 1, Math.round(width - 16 - size));
+    const minY = Math.max(64, Math.round(height * 0.13));
+    const maxY = Math.max(minY + 1, Math.round(height * 0.24));
+    const x = minX + Math.floor(Math.random() * (maxX - minX));
+    const y = minY + Math.floor(Math.random() * (maxY - minY));
+    gift.style.left = `${x}px`;
+    gift.style.top = `${y}px`;
+    santaGiftPositioned = true;
+}
+
+function updateSantaGiftButton(phase = getSantaEventPhase()) {
+    const gift = document.getElementById('santa-gift-btn');
+    if (!gift) return;
+    const modal = document.getElementById('trap-house-modal');
+    const trapOpen = Boolean(modal) && !modal.classList.contains('hidden');
+    const active = phase === 'naughty' || phase === 'christmas';
+    const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
+    const show = active && trapOpen && !state.santaClaim && !coalLocked;
+    if (!show) santaGiftPositioned = false;
+    gift.classList.toggle('hidden', !show);
+    if (show && !santaGiftPositioned) positionSantaGift();
+}
+
+function getSantaAudio(id) {
+    return document.getElementById(id);
+}
+
+function isSantaTeaserOpen() {
+    const modal = document.getElementById('santa-teaser-modal');
+    return Boolean(modal) && !modal.classList.contains('hidden');
+}
+
+function playAudioElementSafely(element) {
+    if (!element) return;
+    let attempt;
+    try {
+        attempt = element.play();
+    } catch {
+        return;
+    }
+    if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+}
+
+function syncSantaAudio(phase = getSantaEventPhase()) {
+    const active = phase === 'naughty' || phase === 'christmas';
+    const teaserOpen = isSantaTeaserOpen();
+    const music = getSantaAudio('santa-music');
+    if (music) {
+        const shouldPlayMusic = active && menuEntered && !gameSoundMuted && !document.hidden && !teaserOpen;
+        if (shouldPlayMusic) {
+            music.muted = false;
+            music.volume = SANTA_MUSIC_VOLUME;
+            if (music.paused) playAudioElementSafely(music);
+        } else if (!music.paused) {
+            music.pause();
+        }
+    }
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        const shouldPlayJingle = teaserOpen && !gameSoundMuted && !document.hidden;
+        if (shouldPlayJingle) {
+            jingle.muted = false;
+            jingle.volume = SANTA_JINGLE_VOLUME;
+            if (jingle.paused) playAudioElementSafely(jingle);
+        } else if (!jingle.paused) {
+            jingle.pause();
+        }
+    }
+}
+
+function updateChristmasTheme() {
+    const phase = getSantaEventPhase();
+    const active = phase === 'naughty' || phase === 'christmas';
+    const container = document.getElementById('game-container');
+    if (container) container.dataset.christmasTheme = active ? 'on' : 'off';
+    updateSnowLayer(active);
+    ['player-santa-hat', 'trap-santa-hat'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('hidden', !active);
+    });
+    const eventLabel = document.getElementById('trap-house-event-label');
+    if (eventLabel) {
+        const label = phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
+        eventLabel.textContent = label;
+        eventLabel.classList.toggle('hidden', !label);
+    }
+    updateSantaGiftButton(phase);
+    syncSantaAudio(phase);
+    return phase;
+}
+
+function handleEnterMiamiClick() {
+    if (getSantaEventPhase() === 'naughty') {
+        showSantaTeaser();
+        return;
+    }
+    enterMiami();
+}
+
+function showSantaTeaser() {
+    const modal = document.getElementById('santa-teaser-modal');
+    if (!modal) {
+        enterMiami();
+        return;
+    }
+    santaTeaserPending = true;
+    if (bootMusicWanted || bootMusicState !== 'off') {
+        fadeOutSplashMusic();
+    } else {
+        stopSplashMusic();
+    }
+    stopSplashVideo();
+    modal.classList.remove('hidden');
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        try { jingle.currentTime = 0; } catch {}
+    }
+    syncSantaAudio();
+    document.getElementById('santa-teaser-close')?.focus({ preventScroll: true });
+}
+
+function dismissSantaTeaser() {
+    const modal = document.getElementById('santa-teaser-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    const jingle = getSantaAudio('santa-jingle');
+    if (jingle) {
+        jingle.pause();
+        try { jingle.currentTime = 0; } catch {}
+    }
+    if (santaTeaserPending) {
+        santaTeaserPending = false;
+        enterMiami();
+    } else {
+        syncSantaAudio();
+    }
+}
+
+function openSantaGift() {
+    const phase = getSantaEventPhase();
+    const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
+    if ((phase !== 'naughty' && phase !== 'christmas') || state.santaClaim || coalLocked) {
+        if (coalLocked) markCoalBonusGranted();
+        updateChristmasTheme();
+        return;
+    }
+    let title;
+    let text;
+    let iconSrc;
+    if (phase === 'naughty') {
+        state.santaClaim = 'coal';
+        state.coal = true;
+        state.cash += SANTA_COAL_CASH_BONUS;
+        if (state.hasArmor) {
+            const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
+            if (extraArmorHealth > 0) {
+                state.maxHealth += extraArmorHealth;
+                state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
+            }
+        }
+        markCoalBonusGranted();
+        title = 'Naughty, naughty! looks like Coal for you!';
+        text = `Santa caught you snooping and left you a lump of COAL. You got ${formatMoney(SANTA_COAL_CASH_BONUS)} cash and the "You're a bad, bad man" bonus: +20% to all weapons and armor.`;
+        iconSrc = SANTA_COAL_ICON;
+        playGameSound('hurt');
+    } else {
+        const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
+        state.santaClaim = 'gift';
+        state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
+        title = 'Merry Christmas ya filthy animal!';
+        text = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
+        iconSrc = drug.icon;
+        playGameSound('victory');
+    }
+    santaGiftPositioned = false;
+    const modal = document.getElementById('santa-gift-modal');
+    if (modal) {
+        document.getElementById('santa-gift-title').textContent = title;
+        document.getElementById('santa-gift-text').textContent = text;
+        const icon = document.getElementById('santa-gift-icon');
+        if (icon) icon.src = iconSrc;
+        const okBtn = document.getElementById('santa-gift-ok');
+        if (okBtn) okBtn.textContent = state.santaClaim === 'coal' ? 'COAL IT IS' : 'HO HO HO';
+        modal.dataset.result = state.santaClaim;
+        modal.classList.remove('hidden');
+        document.getElementById('santa-gift-close')?.focus({ preventScroll: true });
+    }
+    updateUI();
+    saveGame();
+    updateChristmasTheme();
+}
+
+function closeSantaGiftModal() {
+    document.getElementById('santa-gift-modal')?.classList.add('hidden');
+    updateChristmasTheme();
+}
+
+function initChristmasTheme() {
+    if (santaThemeBound) return;
+    santaThemeBound = true;
+    document.addEventListener('visibilitychange', () => updateChristmasTheme());
+    document.addEventListener('pointerdown', () => updateChristmasTheme(), { passive: true });
+    setInterval(updateChristmasTheme, 1000);
+    updateChristmasTheme();
 }
 
 let deferredInstallPrompt = null;
@@ -6996,6 +7369,7 @@ applyLargeTextPreference();
 applyReducedMotionPreference();
 initGameSound();
 initSplashMusic();
+initChristmasTheme();
 initIntroKeyAudio();
 updateInstallAppButton();
 registerServiceWorker();
