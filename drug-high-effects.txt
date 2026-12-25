@@ -1,0 +1,39 @@
+DRUG WARS - DRUG HIGH EFFECTS (version 3.25.0)
+===============================================
+
+A high starts only when you use 1 unit of a drug with TEST YOUR STASH
+in the Trap House. Buying a drug does not start a high.
+
+Drug          Days  Bonus                                     Downside
+----------------------------------------------------------------------
+COCAINE       3     +25% sale prices in other cities          -8 health each day
+HEROIN        4     Fines 35% lower                           -6 health each day
+ACID (LSD)    3     Buy prices 25% lower                      -20% fight odds
+WEED          2     +20% fight odds                           +5% police raid chance
+SPEED         2     +25% escape chance                        -4 health each day
+LUDES         2     Police raid chance 10% lower              -15% escape chance
+PCP           3     +30% fight odds                           -20% escape chance
+PEYOTE        3     +30% respect from sales                   +10% police raid chance
+PAINKILLERS   3     +6 health each day                        -10% fight odds
+MORPHINE      3     +10 health each day                       -25% escape chance
+CRYSTAL METH  3     +20% escape chance, +15% fight odds       -8 health each day
+PURE FLAKE    3     +30% fight odds, +15% police raid chance  Fines 25% higher
+SYRUP         3     +30% respect from sales                   -15% fight odds
+RED ROCK      4     Fines 45% lower                           +10% police raid chance
+MOONSHINE     3     +25% fight odds                           -10% escape chance
+
+NOTES
+-----
+- Using 1 unit takes no day and gives no cash or respect.
+- A sale-price high locks its bonus in the city where you used the drug.
+- If you use the same drug while it is active, the days reset, the dose
+  goes up by 1, and tolerance cuts the effect by 50% then 25% (max dose 3).
+- If you use a different drug, it replaces the current high at dose 1.
+- After the last day, the come-down lasts 1 day.
+- The Street Clinic can cure an active high for cash only. No day passes.
+  The fee depends on the drug and your level: each level above 1 cuts it
+  by 10%. A cure heals no health and starts no come-down.
+- A high that adds police raid chance (WEED, PEYOTE, PURE FLAKE, RED ROCK)
+  does not add it in a state where the local faction protects you from
+  police (GEORGIA and ALABAMA). A high that lowers raid chance, like LUDES,
+  still lowers it there.

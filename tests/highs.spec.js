@@ -88,6 +88,20 @@ async function tradeInMarket(page, drugName, mode, qty) {
   await expect(page.locator('#trade-modal')).toBeHidden();
 }
 
+async function openClinic(page) {
+  const dismiss = page.locator('#game-message-close');
+  if (await dismiss.isVisible()) await dismiss.click();
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+}
+
+async function closeClinic(page) {
+  const dismiss = page.locator('#game-message-close');
+  if (await dismiss.isVisible()) await dismiss.click();
+  await page.locator('#clinic-modal [aria-label="Close Clinic"]').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+}
+
 async function travelWithoutRaid(page, destination) {
   await setRandom(page, 0.99);
   await page.locator('#nav-travel').click();
@@ -1132,6 +1146,173 @@ test('crystal meth raises escape 20% and fight odds 15% and costs 8 health each 
   s = await readState(page);
   expect(s.health).toBe(72);
   expect(s.high).toEqual({ drugId: 'crystal-meth', remaining: 2, dose: 1, city: 'LAKE CITY' });
+});
+
+test('clinic cure: an active high is removed for cash only, with no day pass, no health heal, and no come-down', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 50000; state.health = 20; updateUI(); });
+  await buyDrug(page, 'WEED', 1);
+  await useStashDrug(page, 'WEED');
+  let s = await readState(page);
+  expect(s.cash).toBe(49450);
+  expect(s.day).toBe(1);
+  expect(s.high).toEqual({ drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' });
+
+  await openClinic(page);
+  await expect(page.locator('#clinic-cure-high')).toHaveText('WEED — 2 days left');
+  await expect(page.locator('#clinic-cure-level')).toHaveText('LEVEL 1 • NOBODY');
+  await expect(page.locator('#clinic-cure-cost')).toHaveText('$400');
+  await expect(page.locator('#clinic-cure-cash-after')).toHaveText('$49,050');
+  await expect(page.locator('#clinic-cure-note')).toHaveText('No day passes. The cure removes your active high at once.');
+  await expect(page.locator('#clinic-cure-label')).toHaveText('CURE HIGH — $400');
+  await expect(page.locator('#clinic-cure-btn')).toBeEnabled();
+
+  await page.locator('#clinic-cure-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Cured your WEED high for $400. No day passes.');
+
+  s = await readState(page);
+  expect(s).toMatchObject({
+    day: 1,
+    cash: 49050,
+    health: 20,
+    respect: 0,
+    high: null,
+    comeDown: 0,
+    inventory: { weed: 0 },
+  });
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
+  await expect(page.locator('#high-status-row')).toBeHidden();
+  await expect(page.locator('#high-chip')).toBeHidden();
+  await expect(page.locator('#come-down-row')).toBeHidden();
+  await expect(page.locator('#stat-health')).toHaveText('20/100');
+
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved).toMatchObject({ version: 3, day: 1, cash: 49050, health: 20, high: null, comeDown: 0 });
+
+  // With no active high, the cure is blocked and a come-down is not a high.
+  await openClinic(page);
+  await expect(page.locator('#clinic-cure-high')).toHaveText('None');
+  await expect(page.locator('#clinic-cure-cost')).toHaveText('—');
+  await expect(page.locator('#clinic-cure-cash-after')).toHaveText('—');
+  await expect(page.locator('#clinic-cure-note')).toHaveText('No active high to cure.');
+  await expect(page.locator('#clinic-cure-label')).toHaveText('NO ACTIVE HIGH');
+  await expect(page.locator('#clinic-cure-btn')).toBeDisabled();
+  await page.evaluate(() => { state.comeDown = 1; updateUI(); });
+  await expect(page.locator('#clinic-cure-label')).toHaveText('NO ACTIVE HIGH');
+  await page.evaluate(() => useClinicCure());
+  s = await readState(page);
+  expect(s).toMatchObject({ day: 1, cash: 49050, high: null, comeDown: 1 });
+  await closeClinic(page);
+});
+
+test('clinic cure: price varies by drug and level, and the cure is blocked without enough cash', async ({ page }) => {
+  const baseCost = {
+    cocaine: 2500, heroin: 1800, acid: 1200, weed: 400, speed: 300, ludes: 200,
+    pcp: 900, peyote: 1000, painkillers: 500, morphine: 1500, 'crystal-meth': 1100,
+    flake: 5000, syrup: 3500, redrock: 4500, moonshine: 4000,
+  };
+  const report = await page.evaluate(() => {
+    const rows = [];
+    for (const respect of [0, 25, 75, 150, 300, 600]) {
+      state.respect = respect;
+      for (const drug of getAllDrugs()) {
+        state.high = { drugId: drug.id, remaining: drug.high.days, dose: 1, city: state.location };
+        rows.push({ id: drug.id, level: getRespectRankIndex() + 1, cost: getClinicCureAvailability().cost });
+      }
+    }
+    state.high = null;
+    state.respect = 0;
+    return rows;
+  });
+  for (const [id, base] of Object.entries(baseCost)) {
+    const rows = report.filter(row => row.id === id).sort((a, b) => a.level - b.level);
+    expect(rows.map(row => row.level), `${id} levels`).toEqual([1, 2, 3, 4, 5, 6]);
+    rows.forEach((row, index) => {
+      expect(row.cost, `${id} level ${row.level} cure cost`).toBe(Math.round(base * (1 - 0.10 * index)));
+    });
+  }
+
+  // Level 2 HEROIN costs 10% less than the level 1 fee.
+  await page.evaluate(() => {
+    state.health = 40;
+    state.cash = 5009;
+    state.respect = 25;
+    state.high = { drugId: 'heroin', remaining: 4, dose: 1, city: 'MIAMI' };
+    updateUI();
+  });
+  await openClinic(page);
+  await expect(page.locator('#clinic-cure-high')).toHaveText('HEROIN — 4 days left');
+  await expect(page.locator('#clinic-cure-level')).toHaveText('LEVEL 2 • SMALL TIME');
+  await expect(page.locator('#clinic-cure-cost')).toHaveText('$1,620');
+  await expect(page.locator('#clinic-cure-cash-after')).toHaveText('$3,389');
+  await expect(page.locator('#clinic-cure-label')).toHaveText('CURE HIGH — $1,620');
+  await expect(page.locator('#clinic-cure-btn')).toBeEnabled();
+
+  // Level 6 KINGPIN pays half the level 1 fee.
+  await page.evaluate(() => { state.respect = 600; updateUI(); });
+  await expect(page.locator('#clinic-cure-level')).toHaveText('LEVEL 6 • KINGPIN');
+  await expect(page.locator('#clinic-cure-cost')).toHaveText('$900');
+  await expect(page.locator('#clinic-cure-cash-after')).toHaveText('$4,109');
+  await expect(page.locator('#clinic-cure-label')).toHaveText('CURE HIGH — $900');
+  await page.locator('#clinic-cure-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Cured your HEROIN high for $900. No day passes.');
+  expect(await readState(page)).toMatchObject({ day: 1, cash: 4109, health: 40, respect: 600, high: null, comeDown: 0 });
+
+  // Not enough cash blocks the cure and spends nothing.
+  await page.evaluate(() => {
+    state.health = 40;
+    state.cash = 399;
+    state.respect = 0;
+    state.high = { drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' };
+    updateUI();
+  });
+  await openClinic(page);
+  await expect(page.locator('#clinic-cure-high')).toHaveText('WEED — 2 days left');
+  await expect(page.locator('#clinic-cure-cost')).toHaveText('$400');
+  await expect(page.locator('#clinic-cure-cash-after')).toHaveText('—');
+  await expect(page.locator('#clinic-cure-note')).toHaveText('You need $400 in cash to cure your WEED high.');
+  await expect(page.locator('#clinic-cure-label')).toHaveText('NOT ENOUGH CASH');
+  await expect(page.locator('#clinic-cure-btn')).toBeDisabled();
+  await page.evaluate(() => useClinicCure());
+  expect(await readState(page)).toMatchObject({
+    day: 1,
+    cash: 399,
+    health: 40,
+    high: { drugId: 'weed', remaining: 2, dose: 1, city: 'MIAMI' },
+    comeDown: 0,
+  });
+  await closeClinic(page);
+});
+
+test('faction police protection blocks extra police attention from a high, and LUDES still lowers raid chance', async ({ page }) => {
+  const rows = await page.evaluate(() => {
+    const result = {};
+    for (const drug of getAllDrugs()) {
+      state.high = { drugId: drug.id, remaining: 2, dose: 1, city: state.location };
+      result[drug.id] = {
+        raidDelta: drug.high.effects.raidDelta || 0,
+        miami: getPoliceRaidChance('MIAMI'),
+        ftl: getPoliceRaidChance('FT. LAUDERDALE'),
+        tallahassee: getPoliceRaidChance('TALLAHASSEE'),
+        atlanta: getPoliceRaidChance('ATLANTA'),
+        huntsville: getPoliceRaidChance('HUNTSVILLE'),
+      };
+    }
+    state.high = null;
+    return result;
+  });
+
+  const base = { miami: 0.40, ftl: 0.25, tallahassee: 0.25, atlanta: 0.40, huntsville: 0.25 };
+  for (const [id, row] of Object.entries(rows)) {
+    expect(row.miami, `${id} Miami raid`).toBeCloseTo(base.miami + row.raidDelta, 5);
+    expect(row.ftl, `${id} FTL raid`).toBeCloseTo(base.ftl + row.raidDelta, 5);
+    expect(row.tallahassee, `${id} Tallahassee raid`).toBeCloseTo(base.tallahassee + row.raidDelta, 5);
+    // Georgia and Alabama block extra police attention from a high. A raid cut
+    // like LUDES still lowers the raid chance there.
+    expect(row.atlanta, `${id} Atlanta raid`).toBeCloseTo(base.atlanta - 0.10 + Math.min(0, row.raidDelta), 5);
+    expect(row.huntsville, `${id} Huntsville raid`).toBeCloseTo(base.huntsville - 0.10 + Math.min(0, row.raidDelta), 5);
+  }
 });
 
 test('balance: high downsides, police raid chance, and event factors stay in fair bounds', async ({ page }) => {

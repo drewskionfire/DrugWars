@@ -57,8 +57,13 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Free Play has no day limit. Your debt does not grow. Tap RETIRE in the Trap House to end the run.');
   await expect(modal).toContainText('Combat damage can drop your health to 0, and 0 health ends the run.');
   await expect(modal).toContainText('On day 30, travel and a checkup both spend the last day and end the run.');
+  await expect(modal).toContainText('You can also cure an active drug high at the Street Clinic for cash only; no day passes.');
+  await expect(modal).toContainText('The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%.');
+  await expect(modal).toContainText('A cure removes the high at once, heals no health, and starts no come-down.');
   await expect(modal).toContainText('Police raids are 25% likely in a safe city and 40% likely in a dangerous city.');
   await expect(modal).toContainText('Hard mode adds 10%.');
+  await expect(modal).toContainText('A high that raises the raid chance does not raise it in a state where the local faction protects you from police.');
+  await expect(modal).toContainText('Other highs can still lower the raid chance there.');
   await expect(modal).toContainText('Running works 60% of the time in a safe city and 45% in a dangerous city.');
   await expect(modal).toContainText('A bribe costs $1,500 in a safe city and $2,500 in a dangerous city.');
   await expect(modal).toContainText('It always works if you have the cash.');
@@ -111,6 +116,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Using a different drug replaces the current high.');
   await expect(modal).toContainText('When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%.');
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
+  await expect(modal).toContainText('You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');
   await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
   await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');

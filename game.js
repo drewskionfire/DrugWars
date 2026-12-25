@@ -20,6 +20,26 @@ const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
 const CLINIC_COST = 1500;
+// A high cure costs cash only and takes no day. Each drug has its own base
+// fee, and each respect level above 1 cuts the fee by 10%.
+const CURE_LEVEL_DISCOUNT = 0.10;
+const CURE_BASE_COST = {
+    cocaine: 2500,
+    heroin: 1800,
+    acid: 1200,
+    weed: 400,
+    speed: 300,
+    ludes: 200,
+    pcp: 900,
+    peyote: 1000,
+    painkillers: 500,
+    morphine: 1500,
+    'crystal-meth': 1100,
+    flake: 5000,
+    syrup: 3500,
+    redrock: 4500,
+    moonshine: 4000
+};
 const LOAN_AMOUNT = 2000;
 const BASE_LOAN_LIMIT = 25000;
 const LOAN_LIMIT_FIRST_THRESHOLD = 100000;
@@ -692,6 +712,7 @@ function getFactionTraitRules(faction) {
     });
     if (faction.policeSway) {
         rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
+        rules.push('This police bonus also blocks extra police attention from drug highs.');
     }
     return rules;
 }
@@ -807,7 +828,10 @@ function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     const base = isDangerousLocation(loc) ? DANGER_POLICE_RAID_CHANCE : POLICE_RAID_CHANCE;
     const faction = getFactionForLocation(loc);
     const policeSway = faction && faction.policeSway ? faction.policeSway : 0;
-    return clamp(base + getRunModeRaidBonus() + mods.raidDelta - policeSway + getHeatRaidBonus(loc), 0, 1);
+    // A faction with police sway blocks extra police attention from a high.
+    // A high that lowers police attention still helps.
+    const highAttention = policeSway > 0 ? Math.min(0, mods.raidDelta) : mods.raidDelta;
+    return clamp(base + getRunModeRaidBonus() + highAttention - policeSway + getHeatRaidBonus(loc), 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -4911,6 +4935,32 @@ function borrowLoanShark() {
     saveGame();
 }
 
+function getClinicCureAvailability() {
+    const active = getActiveHigh();
+    const cost = active
+        ? Math.round(CURE_BASE_COST[active.drug.id] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()))
+        : 0;
+    if (!active) {
+        return { canUse: false, active: null, cost, label: 'NO ACTIVE HIGH', note: 'No active high to cure.' };
+    }
+    if (state.cash < cost) {
+        return {
+            canUse: false,
+            active,
+            cost,
+            label: 'NOT ENOUGH CASH',
+            note: `You need ${formatMoney(cost)} in cash to cure your ${active.drug.name} high.`
+        };
+    }
+    return {
+        canUse: true,
+        active,
+        cost,
+        label: `CURE HIGH — ${formatMoney(cost)}`,
+        note: 'No day passes. The cure removes your active high at once.'
+    };
+}
+
 function getClinicAvailability() {
     if (state.health >= state.maxHealth) {
         return { canUse: false, label: 'HEALTH IS FULL', note: 'Your health is already full. No checkup needed.' };
@@ -4957,6 +5007,18 @@ function renderClinicState() {
     setText('clinic-note', availability.note);
     const healBtn = document.getElementById('clinic-heal-btn');
     if (healBtn) healBtn.disabled = !availability.canUse;
+
+    const cure = getClinicCureAvailability();
+    setText('clinic-cure-high', cure.active
+        ? `${cure.active.drug.name} — ${cure.active.remaining} ${cure.active.remaining === 1 ? 'day' : 'days'} left`
+        : 'None');
+    setText('clinic-cure-level', `LEVEL ${getRespectRankIndex() + 1} • ${getRespectRank().name}`);
+    setText('clinic-cure-cost', cure.active ? formatMoney(cure.cost) : '—');
+    setText('clinic-cure-cash-after', cure.canUse ? formatMoney(state.cash - cure.cost) : '—');
+    setText('clinic-cure-note', cure.note);
+    setText('clinic-cure-label', cure.label);
+    const cureBtn = document.getElementById('clinic-cure-btn');
+    if (cureBtn) cureBtn.disabled = !cure.canUse;
 }
 
 function useClinic() {
@@ -4973,6 +5035,21 @@ function useClinic() {
     }
     generatePrices();
     updateUI();
+    saveGame();
+}
+
+function useClinicCure() {
+    const availability = getClinicCureAvailability();
+    if (!availability.canUse) return;
+    const { active, cost } = availability;
+    state.cash -= cost;
+    state.high = null;
+    state.comeDown = 0;
+    closeClinicModal();
+    clearAvatarReaction();
+    playGameSound('heal');
+    updateUI();
+    showGameMessage(`Cured your ${active.drug.name} high for ${formatMoney(cost)}. No day passes.`, 'success');
     saveGame();
 }
 
