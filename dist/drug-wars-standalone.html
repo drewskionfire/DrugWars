@@ -83,7 +83,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.25.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.26.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -694,6 +694,10 @@
                     </div>
                 </div>
                 <p id="clinic-cure-pricing" class="text-[10px] text-slate-400 leading-snug">Cure fee depends on the drug and your level. Each level above 1 cuts the fee by 10%.</p>
+                <details id="clinic-cure-fees" class="card-3d rounded-xl px-3 py-2" open>
+                    <summary class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300 cursor-pointer">Cure fees at your level</summary>
+                    <div id="clinic-cure-fee-list" class="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-[10px] leading-snug"></div>
+                </details>
                 <p id="clinic-cure-note" class="text-[10px] text-slate-400 leading-snug">No active high to cure.</p>
                 <button id="clinic-cure-btn" onclick="useClinicCure()" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider" disabled>
                     <span id="clinic-cure-label">NO ACTIVE HIGH</span>
@@ -1487,7 +1491,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. A cure removes the high at once, heals no health, and starts no come-down.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. The clinic shows the fee for every drug at your level. A cure removes the high at once, heals no health, and starts no come-down.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -2705,7 +2709,7 @@ function clamp(value, min, max) {
 function formatMoney(amount) {
     const value = Math.round(amount);
     const sign = value < 0 ? '-' : '';
-    return `${sign}${Math.abs(value).toLocaleString('en-US')}`;
+    return `${sign}$${Math.abs(value).toLocaleString('en-US')}`;
 }
 
 function normalizeQuantity(value, max) {
@@ -6688,11 +6692,27 @@ function borrowLoanShark() {
     saveGame();
 }
 
+function getCureCost(drugId) {
+    return Math.round(CURE_BASE_COST[drugId] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()));
+}
+
+function createCureFeeRow(drug, cost) {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between gap-2';
+    row.dataset.drugId = drug.id;
+    const name = document.createElement('span');
+    name.className = 'text-slate-400';
+    name.textContent = drug.name;
+    const fee = document.createElement('span');
+    fee.className = 'font-bold text-rose-300';
+    fee.textContent = formatMoney(cost);
+    row.append(name, fee);
+    return row;
+}
+
 function getClinicCureAvailability() {
     const active = getActiveHigh();
-    const cost = active
-        ? Math.round(CURE_BASE_COST[active.drug.id] * (1 - CURE_LEVEL_DISCOUNT * getRespectRankIndex()))
-        : 0;
+    const cost = active ? getCureCost(active.drug.id) : 0;
     if (!active) {
         return { canUse: false, active: null, cost, label: 'NO ACTIVE HIGH', note: 'No active high to cure.' };
     }
@@ -6772,6 +6792,10 @@ function renderClinicState() {
     setText('clinic-cure-label', cure.label);
     const cureBtn = document.getElementById('clinic-cure-btn');
     if (cureBtn) cureBtn.disabled = !cure.canUse;
+    const feeList = document.getElementById('clinic-cure-fee-list');
+    if (feeList) {
+        feeList.replaceChildren(...getAllDrugs().map(drug => createCureFeeRow(drug, getCureCost(drug.id))));
+    }
 }
 
 function useClinic() {

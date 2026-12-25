@@ -227,6 +227,10 @@ test('single-file export works from file:// with no network and keeps gameplay w
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
 
+  // Regression: inlining game.js must keep the dollar sign in money formatting.
+  await expect(page.locator('#stat-cash')).toHaveText('$2,000');
+  expect(await page.evaluate(() => formatMoney(5000))).toBe('$5,000');
+
   await page.locator('#howto-start-btn').click();
   await expect(page.locator('#howto-modal')).toBeHidden();
 
