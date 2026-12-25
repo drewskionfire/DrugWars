@@ -42,7 +42,13 @@ const CORE_ASSETS = [
     './assets/media/georgia-postcard.jpg',
     './assets/media/texas-postcard.jpg',
     './assets/media/splash-video.mp4',
-    './assets/media/splash-music.mp3'
+    './assets/media/splash-music.mp3',
+    './assets/media/santa-teaser.jpg',
+    './assets/media/santa-hat.svg',
+    './assets/media/gift.svg',
+    './assets/media/coal.svg',
+    './assets/media/santa-claus-loop.mp3',
+    './assets/media/jingle-bells-loop.mp3'
 ];
 
 self.addEventListener('install', event => {

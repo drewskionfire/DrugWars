@@ -168,6 +168,46 @@ html = replaceOnce(
     `<audio id="splash-music" src="${splashMusicDataUrl}"`,
     'splash music audio in index.html'
 );
+// Christmas event assets: teaser image, hat, gift, coal, and both audio loops.
+const santaTeaserDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/santa-teaser.jpg')}`;
+html = replaceOnce(
+    html,
+    'src="./assets/media/santa-teaser.jpg"',
+    `src="${santaTeaserDataUrl}"`,
+    'Santa teaser image in index.html'
+);
+const santaHatDataUrl = `data:image/svg+xml;base64,${readBase64('assets/media/santa-hat.svg')}`;
+if (!html.includes('src="./assets/media/santa-hat.svg"')) {
+    throw new Error('Could not find Santa hat images in index.html');
+}
+html = html.split('src="./assets/media/santa-hat.svg"').join(`src="${santaHatDataUrl}"`);
+const giftIconDataUrl = `data:image/svg+xml;base64,${readBase64('assets/media/gift.svg')}`;
+if (!html.includes('src="./assets/media/gift.svg"')) {
+    throw new Error('Could not find gift icons in index.html');
+}
+html = html.split('src="./assets/media/gift.svg"').join(`src="${giftIconDataUrl}"`);
+const coalIconDataUrl = `data:image/svg+xml;base64,${readBase64('assets/media/coal.svg')}`;
+js = replaceOnce(
+    js,
+    "'./assets/media/coal.svg'",
+    `'${coalIconDataUrl}'`,
+    'coal icon in game.js'
+);
+const santaMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/media/santa-claus-loop.mp3')}`;
+html = replaceOnce(
+    html,
+    '<audio id="santa-music" src="./assets/media/santa-claus-loop.mp3"',
+    `<audio id="santa-music" src="${santaMusicDataUrl}"`,
+    'Santa music loop in index.html'
+);
+const jingleAudioDataUrl = `data:audio/mpeg;base64,${readBase64('assets/media/jingle-bells-loop.mp3')}`;
+html = replaceOnce(
+    html,
+    '<audio id="santa-jingle" src="./assets/media/jingle-bells-loop.mp3"',
+    `<audio id="santa-jingle" src="${jingleAudioDataUrl}"`,
+    'jingle bells loop in index.html'
+);
+
 html = replaceOnce(
     html,
     '<link rel="stylesheet" href="./styles.css">',
@@ -184,6 +224,12 @@ html = replaceOnce(
 for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/alabama-postcard.jpg', './assets/media/florida-postcard.jpg', './assets/media/georgia-postcard.jpg', './assets/media/texas-postcard.jpg', './assets/drug-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
+    }
+}
+
+for (const leftover of ['./assets/media/santa-teaser.jpg', './assets/media/santa-hat.svg', './assets/media/gift.svg', './assets/media/coal.svg', './assets/media/santa-claus-loop.mp3', './assets/media/jingle-bells-loop.mp3']) {
+    if (html.includes(leftover)) {
+        throw new Error(`Standalone HTML still contains Christmas asset reference: ${leftover}`);
     }
 }
 
