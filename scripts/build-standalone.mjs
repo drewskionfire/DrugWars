@@ -130,14 +130,24 @@ js = replaceOnce(
     'bruised avatar in game.js'
 );
 
+const drugIconMimeTypes = {
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp'
+};
 const drugIconDataUrls = new Map();
 js = js.replace(/'(\.\/assets\/drug-icons\/[^']+)'/g, (match, iconPath) => {
     const iconFile = path.join(root, iconPath);
     if (!fs.existsSync(iconFile)) {
         throw new Error(`Missing drug icon file: ${iconPath}`);
     }
+    const mimeType = drugIconMimeTypes[path.extname(iconPath).toLowerCase()];
+    if (!mimeType) {
+        throw new Error(`Unsupported drug icon file type: ${iconPath}`);
+    }
     if (!drugIconDataUrls.has(iconPath)) {
-        drugIconDataUrls.set(iconPath, `data:image/svg+xml;base64,${readBase64(iconPath)}`);
+        drugIconDataUrls.set(iconPath, `data:${mimeType};base64,${readBase64(iconPath)}`);
     }
     return `'${drugIconDataUrls.get(iconPath)}'`;
 });

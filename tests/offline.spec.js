@@ -239,7 +239,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
     if (!img.complete) await new Promise(resolve => { img.addEventListener('load', resolve, { once: true }); img.addEventListener('error', resolve, { once: true }); });
     return { src: img.getAttribute('src'), complete: img.complete, width: img.naturalWidth };
   });
-  expect(iconStatus.src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+  expect(iconStatus.src.startsWith('data:image/png;base64,')).toBe(true);
   expect(iconStatus.complete).toBe(true);
   expect(iconStatus.width).toBe(512);
   await page.locator('#market-list > div').filter({ hasText: 'LUDES' }).getByRole('button', { name: 'BUY', exact: true }).click();

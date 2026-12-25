@@ -21,6 +21,10 @@ const DRUG_ICON_FILES = {
   moonshine: 'moonshine',
 };
 const NEW_DRUGS = ['painkillers', 'morphine', 'crystal-meth'];
+const SVG_ICON_IDS = new Set(['moonshine']);
+const drugIconPath = id => SVG_ICON_IDS.has(id)
+  ? `./assets/drug-icons/svg/${DRUG_ICON_FILES[id]}.svg`
+  : `./assets/drug-icons/png/${DRUG_ICON_FILES[id]}.png`;
 
 test.beforeEach(async ({ page }) => {
   page._dialogs = [];
@@ -118,21 +122,21 @@ test('new drugs have set values, highs, and sell in every city', async ({ page }
   expect(byId.painkillers).toEqual({
     id: 'painkillers',
     name: 'PAINKILLERS',
-    icon: './assets/drug-icons/svg/painkillers.svg',
+    icon: './assets/drug-icons/png/painkillers.png',
     high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } },
     miamiPrice: 260,
   });
   expect(byId.morphine).toEqual({
     id: 'morphine',
     name: 'MORPHINE',
-    icon: './assets/drug-icons/svg/morphine.svg',
+    icon: './assets/drug-icons/png/morphine.png',
     high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } },
     miamiPrice: 4200,
   });
   expect(byId['crystal-meth']).toEqual({
     id: 'crystal-meth',
     name: 'CRYSTAL METH',
-    icon: './assets/drug-icons/svg/crystal-meth.svg',
+    icon: './assets/drug-icons/png/crystal-meth.png',
     high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } },
     miamiPrice: 1250,
   });
@@ -242,13 +246,14 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
       const drug = findDrug(id);
       const svgPath = `./assets/drug-icons/svg/${file}.svg`;
       const pngPath = `./assets/drug-icons/png/${file}.png`;
+      const iconPath = id === 'moonshine' ? svgPath : pngPath;
       const host = document.createElement('div');
       host.innerHTML = drug ? getDrugIconMarkup(drug, 'w-8 h-8') : '';
       const img = host.querySelector('img');
       svg.push({
         id,
         icon: drug ? drug.icon : null,
-        expectedPath: svgPath,
+        expectedPath: iconPath,
         markupSrc: img ? img.getAttribute('src') : null,
         markupId: img ? img.getAttribute('data-drug-icon') : null,
         markupAlt: img ? img.getAttribute('alt') : null,
@@ -263,13 +268,13 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
   const expectedSrcById = {};
   for (const image of assets.svg) {
     expect(image.icon, `${image.id} icon path`).toBe(image.expectedPath);
-    expect(image.expectedPath).toBe(`./assets/drug-icons/svg/${DRUG_ICON_FILES[image.id]}.svg`);
+    expect(image.expectedPath).toBe(drugIconPath(image.id));
     expect(expectedSrcById[image.icon], `${image.id} icon is unique`).toBeUndefined();
     expectedSrcById[image.icon] = image.id;
     expect(image.markupSrc, `${image.id} icon markup src`).toBe(image.icon);
     expect(image.markupId, `${image.id} icon markup id`).toBe(image.id);
     expect(image.markupAlt).toBe('');
-    expect(image.loaded, `${image.id} SVG icon loads`).toBe(true);
+    expect(image.loaded, `${image.id} icon loads`).toBe(true);
     expect({ width: image.width, height: image.height }).toEqual({ width: 512, height: 512 });
   }
 
@@ -306,7 +311,7 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
 
   const miamiIcons = await collectMarketIcons('MIAMI');
   expect(miamiIcons).toHaveLength(12);
-  expect(miamiIcons.find(icon => icon.id === 'flake').src).toBe('./assets/drug-icons/svg/pure-flake.svg');
+  expect(miamiIcons.find(icon => icon.id === 'flake').src).toBe('./assets/drug-icons/png/pure-flake.png');
 
   await openCompare(page);
   const compareIcons = await page.locator('#price-comparison-list img[data-drug-icon]').evaluateAll(imgs => imgs.map(img => ({
@@ -326,7 +331,7 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
   await travelTo(page, 'LAKE CITY');
   const lakeCityIcons = await collectMarketIcons('LAKE CITY');
   expect(lakeCityIcons.find(icon => icon.id === 'crystal-meth')).toMatchObject({
-    src: './assets/drug-icons/svg/crystal-meth.svg',
+    src: './assets/drug-icons/png/crystal-meth.png',
     complete: true,
     width: 512,
     height: 512,
@@ -334,11 +339,11 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
 
   await travelTo(page, 'ATLANTA');
   const atlantaIcons = await collectMarketIcons('ATLANTA');
-  expect(atlantaIcons.find(icon => icon.id === 'syrup').src).toBe('./assets/drug-icons/svg/syrup.svg');
+  expect(atlantaIcons.find(icon => icon.id === 'syrup').src).toBe('./assets/drug-icons/png/syrup.png');
 
   await travelTo(page, 'DALLAS');
   const dallasIcons = await collectMarketIcons('DALLAS');
-  expect(dallasIcons.find(icon => icon.id === 'redrock').src).toBe('./assets/drug-icons/svg/red-rock.svg');
+  expect(dallasIcons.find(icon => icon.id === 'redrock').src).toBe('./assets/drug-icons/png/red-rock.png');
 
   await travelTo(page, 'HUNTSVILLE');
   const huntsvilleIcons = await collectMarketIcons('HUNTSVILLE');
