@@ -17,6 +17,7 @@ const types = {
   '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
   '.jpg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
