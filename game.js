@@ -478,7 +478,7 @@ const FACTIONS = [
         description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));

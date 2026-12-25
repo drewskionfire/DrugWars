@@ -25,6 +25,7 @@ const CORE_ASSETS = [
     './assets/drug-icons/png/crystal-meth.png',
     './assets/drug-icons/png/heroin.png',
     './assets/drug-icons/png/ludes.png',
+    './assets/drug-icons/png/moonshine.png',
     './assets/drug-icons/png/morphine.png',
     './assets/drug-icons/png/painkillers.png',
     './assets/drug-icons/png/pcp.png',
