@@ -78,7 +78,7 @@
             <span id="device-time">10:42 AM</span>
             <div class="w-32 h-4 bg-slate-900 rounded-full mx-2 flex items-center justify-center border border-slate-800">
                 <span class="w-2 h-2 shrink-0 rounded-full bg-slate-700 mr-1"></span>
-                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.23.0</span>
+                <span class="text-[9px] text-slate-500 font-semibold whitespace-nowrap">DRUG WARS v3.25.0</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-signal"></use></svg>
@@ -619,7 +619,7 @@
                     <svg class="icon text-rose-400 w-5 h-5" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <div>
                         <h3 id="clinic-title" class="text-base font-bold text-slate-100">STREET CLINIC</h3>
-                        <p class="text-[10px] text-slate-400">Full checkup • Cash fee and 1 day</p>
+                        <p class="text-[10px] text-slate-400">Full checkup • High cure</p>
                     </div>
                 </div>
                 <button onclick="closeClinicModal()" aria-label="Close Clinic" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -662,6 +662,32 @@
             <button id="clinic-heal-btn" onclick="useClinic()" class="btn-3d btn-3d-emerald w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider">
                 <span id="clinic-heal-label">FULL CHECKUP — $1,500 + 1 DAY</span>
             </button>
+
+            <div class="border-t border-slate-800 pt-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">High Cure</h4>
+                    <span id="clinic-cure-high" class="text-right text-xs font-bold text-amber-300">None</span>
+                </div>
+                <div class="card-3d rounded-xl p-3.5 space-y-2.5 text-xs">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Your level:</span>
+                        <span id="clinic-cure-level" class="font-bold text-slate-200 text-right">LEVEL 1 • NOBODY</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Cure fee:</span>
+                        <span id="clinic-cure-cost" class="font-bold text-rose-300 text-sm">—</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2 border-t border-slate-800 pt-2">
+                        <span class="text-slate-400">Cash after cure:</span>
+                        <span id="clinic-cure-cash-after" class="font-bold text-emerald-300">—</span>
+                    </div>
+                </div>
+                <p id="clinic-cure-pricing" class="text-[10px] text-slate-400 leading-snug">Cure fee depends on the drug and your level. Each level above 1 cuts the fee by 10%.</p>
+                <p id="clinic-cure-note" class="text-[10px] text-slate-400 leading-snug">No active high to cure.</p>
+                <button id="clinic-cure-btn" onclick="useClinicCure()" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider" disabled>
+                    <span id="clinic-cure-label">NO ACTIVE HIGH</span>
+                </button>
+            </div>
         </div>
 
         <!-- Gun Shop Modal -->
@@ -1425,12 +1451,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. A cure removes the high at once, heals no health, and starts no come-down.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Police, Fines &amp; Bribes</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect. Each crime raises police heat in the state: +1 when police catch you or you win a fight against them. Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Police raids are 25% likely in a safe city and 40% likely in a dangerous city. Hard mode adds 10%. Your high and the local faction can change these odds. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. In a raid you can run, fight, or bribe. Running works 60% of the time in a safe city and 45% in a dangerous city. A bribe costs $1,500 in a safe city and $2,500 in a dangerous city. It always works if you have the cash. The bribe button is disabled when you do not have enough cash. If you get caught, the fine takes a share of your cash only, never your bank: 50% of your cash after a failed run in a safe city, 60% in a dangerous city, 70% after a lost fight in a safe city, and 80% in a dangerous city. A lost fight also costs half your stash. Faction fights use the same fine rates and are 2x tougher than police fights. Winning a police fight gives +5 respect. Winning a faction fight gives +10 respect. Each crime raises police heat in the state: +1 when police catch you or you win a fight against them. Each heat level adds 5% to the raid chance in that state's cities, up to 25% at heat 5. A trip to another state lowers heat in every state by 1.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1446,7 +1472,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

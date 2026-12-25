@@ -1,3 +1,3 @@
 # To Do Later
 
-No open items right now.
+- Add faction bonuses for all factions and define the terms (for example, police protection).

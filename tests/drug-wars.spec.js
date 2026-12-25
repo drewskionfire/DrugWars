@@ -652,6 +652,7 @@ test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids
   await expect(page.locator('#faction-effects')).not.toContainText('Standard buy and sell prices.');
   await expect(page.locator('#faction-effects')).toContainText('Cocaine costs 20% less to buy and sells for 20% less here.');
   await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
+  await expect(page.locator('#faction-effects')).toContainText('This police bonus also blocks extra police attention from drug highs.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
@@ -781,6 +782,7 @@ test('factions: Nationalist Patriot Front cuts speed prices and police raids in 
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$12,000 high retail');
   await expect(page.locator('#faction-effects')).toContainText('Speed costs 15% less to buy and sells for 15% less here.');
   await expect(page.locator('#faction-effects')).toContainText('Police raids are 10% less likely here.');
+  await expect(page.locator('#faction-effects')).toContainText('This police bonus also blocks extra police attention from drug highs.');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
