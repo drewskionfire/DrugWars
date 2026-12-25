@@ -2705,7 +2705,7 @@ function clamp(value, min, max) {
 function formatMoney(amount) {
     const value = Math.round(amount);
     const sign = value < 0 ? '-' : '';
-    return `${sign}${Math.abs(value).toLocaleString('en-US')}`;
+    return `${sign}$${Math.abs(value).toLocaleString('en-US')}`;
 }
 
 function normalizeQuantity(value, max) {
