@@ -382,6 +382,8 @@
 
             <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
+            <div id="price-compare-events" class="hidden text-slate-300 bg-rose-950/20 border border-rose-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
+
             <div id="coat-deals-wrap" class="card-3d rounded-xl p-2.5 mb-2.5 space-y-1.5">
                 <div class="flex justify-between items-center gap-2">
                     <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Coat Deals</h4>
@@ -694,7 +696,7 @@
                 <p id="clinic-cure-pricing" class="text-[10px] text-slate-400 leading-snug">Cure fee depends on the drug and your level. Each level above 1 cuts the fee by 10%.</p>
                 <details id="clinic-cure-fees" class="card-3d rounded-xl px-3 py-2" open>
                     <summary class="text-[10px] font-extrabold uppercase tracking-wide text-slate-300 cursor-pointer">Cure fees at your level</summary>
-                    <div id="clinic-cure-fee-list" class="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-[10px] leading-snug"></div>
+                    <div id="clinic-cure-fee-list" class="grid grid-cols-2 gap-x-2 gap-y-1 mt-2 text-[11px] leading-snug"></div>
                 </details>
                 <p id="clinic-cure-note" class="text-[10px] text-slate-400 leading-snug">No active high to cure.</p>
                 <button id="clinic-cure-btn" onclick="useClinicCure()" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider" disabled>
@@ -1428,6 +1430,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Market Rumors</h3>
                         <p id="howto-rumors-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The news ticker carries one or two rumors each day, like "Word is WEED is cheap in ATLANTA." Most rumors are true, but some are wrong. A cheap rumor is true when that city has the lowest price for the drug that day. A pays well rumor is true when that city has the highest price that day. Check the PRICE RADAR before you spend a day on a trip. Rumors never name faction drugs.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Market Events</h3>
+                        <p id="howto-events-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The PRICE RADAR keeps a short log of recent market events. Each event moves one drug far above or far below its start for one day. The log shows the day, the headline, and whether the drug spiked or crashed. Use it to spot a trend, then check the city prices below before you travel. The log holds the last eight events.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
