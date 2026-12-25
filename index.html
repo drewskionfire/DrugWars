@@ -1644,7 +1644,7 @@
 
             <!-- Splash / Loading Screen -->
             <div id="splash-screen" class="absolute inset-0 hidden bg-[#070312]">
-                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
+                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="none" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/85" aria-hidden="true"></div>
                 <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-5 pb-7 pt-10">
                     <div id="loading-log" class="h-5 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 [text-shadow:0_0_8px_rgba(34,211,238,0.65)]" aria-live="off">&gt; initializing night drive systems...</div>
@@ -1666,7 +1666,7 @@
                 </div>
             </div>
             <!-- Splash music loop -->
-            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
+            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="none" loop playsinline></audio>
         </div>
 
         <!-- Santa Teaser Modal (shown on Enter Miami 1986 before Christmas midnight) -->

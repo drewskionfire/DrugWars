@@ -133,7 +133,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(initialVideo.muted).toBe(true);
   expect(initialVideo.autoplay).toBe(true);
   expect(initialVideo.playsInline).toBe(true);
-  expect(initialVideo.preload).toBe('auto');
+  expect(initialVideo.preload).toBe('none');
   await expect.poll(async () => {
     const video = await getVideoState();
     return !video.paused && video.currentTime > 0;
@@ -152,7 +152,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   const initialMusic = await getMusicState();
   expect(initialMusic.src).toBe('./assets/media/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
-  expect(initialMusic.preload).toBe('auto');
+  expect(initialMusic.preload).toBe('none');
   await expect.poll(
     () => page.evaluate(() => bootMusicState === 'playing' || bootMusicState === 'blocked'),
     { timeout: 2000 }
