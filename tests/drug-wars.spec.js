@@ -1492,7 +1492,7 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   expect(s.cash).toBe(2800);
 });
 
-test('avatar: losing a fight shows the shot face, then returns to neutral', async ({ page }) => {
+test('avatar: losing a fight shows the shot face, which stays until a clinic visit', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.999);
@@ -1505,7 +1505,31 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
     return { complete: avatar.complete, width: avatar.naturalWidth, height: avatar.naturalHeight };
   })).toEqual({ complete: true, width: 128, height: 128 });
   await page.waitForTimeout(2300);
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: shot');
+  await page.evaluate(() => { state.cash = 5000; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+});
+
+test('avatar: a shot wound during come-down shows the sick face with a bullet hole until the clinic', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await triggerRaid(page, 'FT. LAUDERDALE');
+  await page.evaluate(() => { state.comeDown = 1; updateUI(); });
+  await setRandom(page, 0.999);
+  await clickPolice(page, 'FIGHT BACK');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-sick-128.png');
+  expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(true);
+  await page.evaluate(() => { state.cash = 5000; updateUI(); });
+  await page.locator('#clinic-stat-btn').click();
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(false);
 });
 
 test('avatar: beaten up by cops shows the bruised face, then returns to neutral', async ({ page }) => {
@@ -1788,7 +1812,7 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
   expect(after).toMatchObject({ day: 6, health: 100, maxHealth: 100, cash: 500, bank: 1050, debt: 5500 });
   expect(await page.evaluate(() => ({ high: state.high, comeDown: state.comeDown }))).toEqual({ high: null, comeDown: 1 });
   await expect(page.locator('#stat-health')).toHaveText('100/100');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSave')));
   expect(saved).toMatchObject({ day: 6, health: 100, cash: 500, bank: 1050, debt: 5500, high: null, comeDown: 1 });

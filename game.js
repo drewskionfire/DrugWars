@@ -326,6 +326,7 @@ const state = {
     reputation: {},
     high: null,
     comeDown: 0,
+    shotWound: false,
     dangerSaleUsed: false,
     guide: null,
     job: null,
@@ -1121,6 +1122,7 @@ function getSaveSnapshot() {
         favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
+        shotWound: state.shotWound === true,
         dangerSaleUsed: state.dangerSaleUsed === true,
         respect: state.respect,
         scentSpray: state.scentSpray,
@@ -2179,6 +2181,12 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > COME_DOWN_DAYS) return null;
         comeDown = data.comeDown;
     }
+    // Older version 3 saves have no shot wound flag. They load without one.
+    let shotWound = false;
+    if (data.version >= 3 && data.shotWound !== undefined && data.shotWound !== null) {
+        if (typeof data.shotWound !== 'boolean') return null;
+        shotWound = data.shotWound;
+    }
     // Older saves have no daily danger bonus flag. They load with the bonus ready.
     let dangerSaleUsed = false;
     if (data.version >= 3 && data.dangerSaleUsed !== undefined && data.dangerSaleUsed !== null) {
@@ -2344,6 +2352,7 @@ function parseSavedGame(raw) {
         costBasis,
         high,
         comeDown,
+        shotWound,
         dangerSaleUsed,
         guide,
         job,
@@ -2406,6 +2415,7 @@ function resumeSavedGame() {
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
+    state.shotWound = saved.shotWound === true;
     state.dangerSaleUsed = saved.dangerSaleUsed;
     state.guide = saved.guide;
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
@@ -2480,6 +2490,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
     state.comeDown = 0;
+    state.shotWound = false;
     state.dangerSaleUsed = false;
     state.guide = guidedFirstRun ? createFirstRunGuide() : null;
     state.job = null;
@@ -3234,10 +3245,16 @@ function updateTicker(message = null) {
 
 function getBaseAvatarEmotion() {
     if (isPlayerDead) return 'dead';
+    // A gunshot wound stays visible until the player visits the clinic.
+    if (state.shotWound) {
+        if (state.comeDown > 0) return 'sick';
+        return 'shot';
+    }
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
     if (isLowHealth()) return 'worried';
     if (getActiveHigh()) return 'stoned';
+    if (state.comeDown > 0) return 'sick';
     return 'neutral';
 }
 
@@ -3285,6 +3302,8 @@ function updatePlayerAvatar() {
     avatar.dataset.baseEmotion = getBaseAvatarEmotion();
     if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
     avatar.alt = `Player avatar: ${emotion}`;
+    const frame = avatar.parentElement;
+    if (frame) frame.classList.toggle('has-shot-wound', state.shotWound === true && emotion === 'sick');
 
     const avatarBg = document.getElementById('player-avatar-bg');
     const backdrop = document.getElementById('app-backdrop-bg');
@@ -4753,7 +4772,15 @@ function finishPoliceEncounter(tookDamage = false, wasShot = false) {
         endGame(true);
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
+        if (tookDamage) {
+            if (wasShot) {
+                state.shotWound = true;
+                clearAvatarReaction();
+                updatePlayerAvatar();
+            } else if (!isLowHealth()) {
+                triggerAvatarReaction('bruised');
+            }
+        }
         saveGame();
     }
 }
@@ -5147,8 +5174,10 @@ function useClinic() {
     state.cash -= CLINIC_COST;
     advanceDay();
     state.health = state.maxHealth;
+    state.shotWound = false;
     closeClinicModal();
     clearAvatarReaction();
+    updatePlayerAvatar();
     playGameSound('heal');
     if (isPastLastRunDay()) {
         endGame();
@@ -5166,8 +5195,10 @@ function useClinicCure() {
     state.cash -= cost;
     state.high = null;
     state.comeDown = 0;
+    state.shotWound = false;
     closeClinicModal();
     clearAvatarReaction();
+    updatePlayerAvatar();
     playGameSound('heal');
     updateUI();
     showGameMessage(`Cured your ${active.drug.name} high for ${formatMoney(cost)}. No day passes.`, 'success');
@@ -5370,7 +5401,15 @@ function finishFactionEncounter(tookDamage = false, wasShot = false) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
+        if (tookDamage) {
+            if (wasShot) {
+                state.shotWound = true;
+                clearAvatarReaction();
+                updatePlayerAvatar();
+            } else if (!isLowHealth()) {
+                triggerAvatarReaction('bruised');
+            }
+        }
         saveGame();
     }
 }
@@ -5809,6 +5848,8 @@ function renderTrapHouse() {
         if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
         avatar.alt = `Player avatar: ${emotion}`;
         avatar.dataset.emotion = emotion;
+        const frame = avatar.parentElement;
+        if (frame) frame.classList.toggle('has-shot-wound', state.shotWound === true && emotion === 'sick');
     }
     const avatarBg = document.getElementById('trap-avatar-bg');
     const backdrop = document.getElementById('app-backdrop-bg');
