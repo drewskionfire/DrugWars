@@ -56,10 +56,10 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-credits')).toBeVisible();
   await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
 
-  // The tap starts the music at once and it keeps playing through the intro.
+  // The tap primes the music loop muted so it is unlocked before the splash screen opens.
   await expect.poll(async () => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && !music.muted && music.currentTime > 0;
+    return !music.paused && music.muted && music.currentTime > 0;
   }), { timeout: 3000 }).toBe(true);
 
   // "Produced by" types out, pauses, and fades.
@@ -109,6 +109,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     const music = document.getElementById('splash-music');
     return {
       paused: music.paused,
+      muted: music.muted,
       currentTime: music.currentTime,
       volume: music.volume,
       loop: music.loop,
@@ -162,7 +163,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     { timeout: 2000 }
   ).toBeGreaterThan(initialPercent + 5);
 
-  // Splash music: the loop starts when the splash opens, or on the first tap if autoplay is blocked.
+  // Splash music: the loop primed by the tap becomes audible when the splash opens.
   const initialMusic = await getMusicState();
   expect(initialMusic.src).toBe('./assets/media/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
@@ -178,7 +179,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   }
   await expect.poll(async () => {
     const music = await getMusicState();
-    return !music.paused && music.currentTime > 0;
+    return !music.paused && !music.muted && music.currentTime > 0;
   }, { timeout: 4000 }).toBe(true);
   const playingMusic = await getMusicState();
   expect(playingMusic.volume).toBeCloseTo(0.55, 5);
@@ -500,7 +501,7 @@ function getMusicStateForRetry(page) {
   });
 }
 
-test('Tap to start plays the splash music during the intro and loading screen', async ({ page }) => {
+test('Tap to start unlocks the splash music muted during the intro and plays it on the loading screen', async ({ page }) => {
   test.setTimeout(35_000);
   await page.addInitScript(() => {
     let gestureActive = false;
@@ -531,16 +532,19 @@ test('Tap to start plays the splash music during the intro and loading screen', 
     return { paused: music.paused, state: bootMusicState, introStarted: bootIntroStarted };
   })).toEqual({ paused: true, state: 'off', introStarted: false });
 
-  // The tap starts the music unmuted inside the gesture.
+  // The tap starts the music muted inside the gesture so playback is unlocked.
   await page.locator('#start-boot-btn').click();
   await expect.poll(() => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && !music.muted && music.currentTime > 0;
+    return !music.paused && music.muted && music.currentTime > 0;
   }), { timeout: 3000 }).toBe(true);
-  const introTime = await page.evaluate(() => document.getElementById('splash-music').currentTime);
 
-  // The loop keeps playing when the loading screen opens.
+  // When the loading screen opens, the primed loop becomes audible from the start.
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(() => page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return !music.paused && !music.muted && music.currentTime > 0 && bootMusicState === 'playing';
+  }), { timeout: 3000 }).toBe(true);
   const splashMusic = await page.evaluate(() => {
     const music = document.getElementById('splash-music');
     return { paused: music.paused, muted: music.muted, currentTime: music.currentTime, state: bootMusicState };
@@ -548,14 +552,14 @@ test('Tap to start plays the splash music during the intro and loading screen', 
   expect(splashMusic.paused).toBe(false);
   expect(splashMusic.muted).toBe(false);
   expect(splashMusic.state).toBe('playing');
-  expect(splashMusic.currentTime).toBeGreaterThanOrEqual(introTime);
 
   await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
   const loadingMusic = await page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return { paused: music.paused, currentTime: music.currentTime };
+    return { paused: music.paused, muted: music.muted, currentTime: music.currentTime };
   });
   expect(loadingMusic.paused).toBe(false);
+  expect(loadingMusic.muted).toBe(false);
   expect(loadingMusic.currentTime).toBeGreaterThan(splashMusic.currentTime);
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 3000 });
 });
