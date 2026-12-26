@@ -151,13 +151,17 @@ const DAILY_CHALLENGE_VERSION = 1;
 const DAILY_RESULT_LIMIT = 30;
 const SAVE_VERSION = 3;
 // One-time Christmas event. Times are fixed to US Eastern Standard Time (UTC-5).
-const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 26, 1, 0, 0); // Dec 25, 2026 8:00 PM EST
+const SANTA_TEASER_START_MS = Date.UTC(2026, 11, 25, 5, 0, 0); // Dec 25, 2026 12:00 AM EST
+const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 26, 3, 0, 0); // Dec 25, 2026 10:00 PM EST
 const SANTA_GIFT_START_MS = Date.UTC(2026, 11, 26, 5, 0, 0); // Dec 26, 2026 12:00 AM EST
-const SANTA_EVENT_END_MS = SANTA_EVENT_START_MS + 30 * 60 * 60 * 1000; // Dec 27, 2026 2:00 AM EST
+const SANTA_EVENT_END_MS = Date.UTC(2026, 11, 27, 17, 0, 0); // Dec 27, 2026 12:00 PM EST
 const SANTA_COAL_CASH_BONUS = 5000;
 const SANTA_EQUIPMENT_BONUS = 0.20;
 const SANTA_GIFT_UNITS = 1000;
 const SANTA_COAL_ICON = './assets/media/coal.jpg';
+const SANTA_NAUGHTY_GIF = './assets/media/santa-naughty.gif';
+const SANTA_NAUGHTY_END_IMAGE = './assets/media/santa-naughty-end.jpg';
+const SANTA_NAUGHTY_DURATION_MS = 3000; // Length of the bundled GIF.
 const SANTA_COAL_GRANTED_STORAGE_KEY = 'drugWarsCoalBonusGranted';
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
@@ -251,7 +255,8 @@ const CAREER_BADGES = [
     { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
-    { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' }
+    { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' },
+    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' }
 ];
 // Save backups let players move a run, career stats, and run history to
 // another browser with a copy-paste code. The code holds no daily results.
@@ -294,6 +299,8 @@ const MODAL_IDS = [
     'career-modal',
     'backup-modal',
     'santa-gift-modal',
+    'santa-naughty-modal',
+    'santa-dream-modal',
     'gameover-modal',
     'restart-confirm-modal',
     'retire-confirm-modal'
@@ -1398,6 +1405,7 @@ function checkCareerBadges(context = {}) {
     if (stats.citiesVisited.length >= LOCATION_NAMES.length) earned.push('road_trip');
     if (FACTIONS.every(faction => getFactionReputation(faction) >= FACTION_FRIENDLY_THRESHOLD)) earned.push('three_friends');
     if (state.respect >= CAREER_KINGPIN_RESPECT) earned.push('kingpin');
+    if (state.coal) earned.push('bad_bad_man');
     let changed = false;
     earned.forEach(id => {
         if (awardCareerBadge(data, id)) changed = true;
@@ -2434,6 +2442,7 @@ function resumeSavedGame() {
     state.coal = saved.coal === true;
     state.santaClaim = saved.santaClaim || null;
     if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
+    if (state.coal) unlockCareerBadge('bad_bad_man');
     state.rumors = saved.rumors;
     state.eventLog = Array.isArray(saved.eventLog) ? saved.eventLog : [];
     state.runStats = saved.runStats || createRunStats(state.location);
@@ -5380,6 +5389,7 @@ function hideAllPopups() {
     MODAL_IDS.forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
+    resetSantaEventOverlays();
 }
 
 function highlightNav(tab) {
@@ -5643,6 +5653,7 @@ function closeTrapHouseModal() {
     santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.add('hidden');
     document.getElementById('santa-gift-modal')?.classList.add('hidden');
+    resetSantaEventOverlays();
     highlightNav('market');
     updateChristmasTheme();
 }
@@ -7193,15 +7204,24 @@ const SNOWFLAKE_COUNT = 28;
 let menuEntered = false;
 let santaTeaserPending = false;
 let santaGiftPositioned = false;
+let santaNaughtyTimer = null;
+let santaNaughtyToken = 0;
+let santaNaughtyReturnReady = false;
+let santaDreamPending = false;
 let snowBuilt = false;
 let santaThemeBound = false;
 
 function getSantaEventPhase(now = Date.now()) {
     if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
-    if (now < SANTA_EVENT_START_MS) return 'off';
+    if (now < SANTA_TEASER_START_MS) return 'off';
+    if (now < SANTA_EVENT_START_MS) return 'teaser';
     if (now < SANTA_GIFT_START_MS) return 'naughty';
     if (now < SANTA_EVENT_END_MS) return 'christmas';
     return 'ended';
+}
+
+function isSantaEventActive(phase) {
+    return phase === 'teaser' || phase === 'naughty' || phase === 'christmas';
 }
 
 function buildSnowLayer() {
@@ -7260,7 +7280,7 @@ function updateSantaGiftButton(phase = getSantaEventPhase()) {
     const trapOpen = Boolean(modal) && !modal.classList.contains('hidden');
     const active = phase === 'naughty' || phase === 'christmas';
     const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
-    const show = active && trapOpen && !state.santaClaim && !coalLocked;
+    const show = active && trapOpen && !state.santaClaim && !coalLocked && !isSantaNaughtyOverlayOpen();
     if (!show) santaGiftPositioned = false;
     gift.classList.toggle('hidden', !show);
     if (show && !santaGiftPositioned) positionSantaGift();
@@ -7287,7 +7307,7 @@ function playAudioElementSafely(element) {
 }
 
 function syncSantaAudio(phase = getSantaEventPhase()) {
-    const active = phase === 'naughty' || phase === 'christmas';
+    const active = isSantaEventActive(phase);
     const teaserOpen = isSantaTeaserOpen();
     const music = getSantaAudio('santa-music');
     if (music) {
@@ -7315,7 +7335,7 @@ function syncSantaAudio(phase = getSantaEventPhase()) {
 
 function updateChristmasTheme() {
     const phase = getSantaEventPhase();
-    const active = phase === 'naughty' || phase === 'christmas';
+    const active = isSantaEventActive(phase);
     const container = document.getElementById('game-container');
     if (container) container.dataset.christmasTheme = active ? 'on' : 'off';
     updateSnowLayer(active);
@@ -7324,7 +7344,7 @@ function updateChristmasTheme() {
     });
     const eventLabel = document.getElementById('trap-house-event-label');
     if (eventLabel) {
-        const label = phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
+        const label = phase === 'teaser' || phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
         eventLabel.textContent = label;
         eventLabel.classList.toggle('hidden', !label);
     }
@@ -7334,7 +7354,7 @@ function updateChristmasTheme() {
 }
 
 function handleEnterMiamiClick() {
-    if (getSantaEventPhase() === 'naughty') {
+    if (getSantaEventPhase() === 'teaser') {
         showSantaTeaser();
         return;
     }
@@ -7388,43 +7408,28 @@ function openSantaGift() {
         updateChristmasTheme();
         return;
     }
-    let title;
-    let text;
-    let iconSrc;
     if (phase === 'naughty') {
-        state.santaClaim = 'coal';
-        state.coal = true;
-        state.cash += SANTA_COAL_CASH_BONUS;
-        if (state.hasArmor) {
-            const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
-            if (extraArmorHealth > 0) {
-                state.maxHealth += extraArmorHealth;
-                state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
-            }
+        santaGiftPositioned = false;
+        if (!openSantaNaughtyAnimation()) {
+            grantSantaCoalReward();
+            return;
         }
-        markCoalBonusGranted();
-        title = 'Naughty, naughty! looks like Coal for you!';
-        text = `Santa caught you snooping and left you a lump of COAL. You got ${formatMoney(SANTA_COAL_CASH_BONUS)} cash and the "You're a bad, bad man" bonus: +20% to all weapons and armor.`;
-        iconSrc = SANTA_COAL_ICON;
-        playGameSound('hurt');
-    } else {
-        const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
-        state.santaClaim = 'gift';
-        state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
-        title = 'Merry Christmas ya filthy animal!';
-        text = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
-        iconSrc = drug.icon;
-        playGameSound('victory');
+        updateChristmasTheme();
+        return;
     }
+    const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
+    state.santaClaim = 'gift';
+    state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
+    playGameSound('victory');
     santaGiftPositioned = false;
     const modal = document.getElementById('santa-gift-modal');
     if (modal) {
-        document.getElementById('santa-gift-title').textContent = title;
-        document.getElementById('santa-gift-text').textContent = text;
+        document.getElementById('santa-gift-title').textContent = 'Merry Christmas ya filthy animal!';
+        document.getElementById('santa-gift-text').textContent = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
         const icon = document.getElementById('santa-gift-icon');
-        if (icon) icon.src = iconSrc;
+        if (icon) icon.src = drug.icon;
         const okBtn = document.getElementById('santa-gift-ok');
-        if (okBtn) okBtn.textContent = state.santaClaim === 'coal' ? 'COAL IT IS' : 'HO HO HO';
+        if (okBtn) okBtn.textContent = 'HO HO HO';
         modal.dataset.result = state.santaClaim;
         modal.classList.remove('hidden');
         document.getElementById('santa-gift-close')?.focus({ preventScroll: true });
@@ -7432,6 +7437,135 @@ function openSantaGift() {
     updateUI();
     saveGame();
     updateChristmasTheme();
+}
+
+function getSantaCoalRewardMessage() {
+    return `Your pocket feels heavier... You got COAL, ${formatMoney(SANTA_COAL_CASH_BONUS)} cash, and the achievement "You're a bad, bad man!" (+20% to all weapons and armor).`;
+}
+
+function applySantaCoalReward() {
+    state.santaClaim = 'coal';
+    state.coal = true;
+    state.cash += SANTA_COAL_CASH_BONUS;
+    if (state.hasArmor) {
+        const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
+        if (extraArmorHealth > 0) {
+            state.maxHealth += extraArmorHealth;
+            state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
+        }
+    }
+    markCoalBonusGranted();
+    unlockCareerBadge('bad_bad_man');
+    playGameSound('hurt');
+}
+
+function grantSantaCoalReward() {
+    applySantaCoalReward();
+    updateUI();
+    saveGame();
+    updateChristmasTheme();
+    showGameMessage(getSantaCoalRewardMessage(), 'success');
+}
+
+function isSantaNaughtyOverlayOpen() {
+    const modal = document.getElementById('santa-naughty-modal');
+    return Boolean(modal) && !modal.classList.contains('hidden');
+}
+
+function resetSantaEventOverlays() {
+    santaNaughtyToken += 1;
+    if (santaNaughtyTimer !== null) {
+        clearTimeout(santaNaughtyTimer);
+        santaNaughtyTimer = null;
+    }
+    santaNaughtyReturnReady = false;
+    santaDreamPending = false;
+    document.getElementById('santa-naughty-modal')?.classList.add('hidden');
+    const gif = document.getElementById('santa-naughty-gif');
+    if (gif) {
+        gif.removeAttribute('src');
+        gif.classList.remove('hidden');
+    }
+    const endImg = document.getElementById('santa-naughty-end');
+    if (endImg) {
+        endImg.removeAttribute('src');
+        endImg.classList.add('hidden');
+    }
+    document.getElementById('santa-naughty-return')?.classList.add('hidden');
+    document.getElementById('santa-dream-modal')?.classList.add('hidden');
+}
+
+function openSantaNaughtyAnimation() {
+    const modal = document.getElementById('santa-naughty-modal');
+    const gif = document.getElementById('santa-naughty-gif');
+    const endImg = document.getElementById('santa-naughty-end');
+    const returnBtn = document.getElementById('santa-naughty-return');
+    if (!modal || !gif || !endImg || !returnBtn) return false;
+    if (santaNaughtyTimer !== null) {
+        clearTimeout(santaNaughtyTimer);
+        santaNaughtyTimer = null;
+    }
+    const token = ++santaNaughtyToken;
+    santaNaughtyReturnReady = false;
+    santaDreamPending = false;
+    santaGiftPositioned = false;
+    gif.classList.remove('hidden');
+    gif.removeAttribute('src');
+    endImg.classList.add('hidden');
+    endImg.src = SANTA_NAUGHTY_END_IMAGE;
+    returnBtn.classList.add('hidden');
+    modal.classList.remove('hidden');
+    document.getElementById('santa-gift-btn')?.classList.add('hidden');
+    gif.src = SANTA_NAUGHTY_GIF;
+    santaNaughtyTimer = setTimeout(() => finishSantaNaughtyAnimation(token), SANTA_NAUGHTY_DURATION_MS);
+    return true;
+}
+
+function finishSantaNaughtyAnimation(token) {
+    if (token !== santaNaughtyToken) return;
+    santaNaughtyTimer = null;
+    const modal = document.getElementById('santa-naughty-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    document.getElementById('santa-naughty-gif')?.classList.add('hidden');
+    const endImg = document.getElementById('santa-naughty-end');
+    if (endImg) {
+        if (!endImg.getAttribute('src')) endImg.src = SANTA_NAUGHTY_END_IMAGE;
+        endImg.classList.remove('hidden');
+    }
+    santaNaughtyReturnReady = true;
+    const returnBtn = document.getElementById('santa-naughty-return');
+    if (returnBtn) {
+        returnBtn.classList.remove('hidden');
+        returnBtn.focus({ preventScroll: true });
+    }
+}
+
+function returnFromSantaNaughty() {
+    if (!santaNaughtyReturnReady || !isSantaNaughtyOverlayOpen()) return;
+    hideAllPopups();
+    highlightNav('market');
+    updateUI();
+    santaDreamPending = true;
+    const dream = document.getElementById('santa-dream-modal');
+    if (!dream) {
+        santaDreamPending = false;
+        return;
+    }
+    dream.classList.remove('hidden');
+    document.getElementById('santa-dream-claim-btn')?.focus({ preventScroll: true });
+}
+
+function claimSantaCoalReward() {
+    if (!santaDreamPending) return;
+    santaDreamPending = false;
+    document.getElementById('santa-dream-modal')?.classList.add('hidden');
+    if (state.santaClaim || isCoalAlreadyClaimed()) {
+        updateUI();
+        saveGame();
+        updateChristmasTheme();
+        return;
+    }
+    grantSantaCoalReward();
 }
 
 function closeSantaGiftModal() {

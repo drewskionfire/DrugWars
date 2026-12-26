@@ -122,7 +122,7 @@ test('a backup code restores the run, career stats, and run history in a fresh b
   // The trap house backup card shows what the code holds.
   await openBackup(page);
   await expect(page.locator('#backup-summary')).toContainText('Active run: CLASSIC, Day 2 of 30, FT. LAUDERDALE');
-  await expect(page.locator('#backup-summary')).toContainText('career stats (1 / 12 badges)');
+  await expect(page.locator('#backup-summary')).toContainText('career stats (1 / 13 badges)');
   await expect(page.locator('#backup-summary')).toContainText('run history (1 run)');
   const code = await page.locator('#backup-code-output').inputValue();
   expect(code.startsWith('DWB1.')).toBe(true);
@@ -269,7 +269,7 @@ test('a backup with no active run restores career stats and history and keeps th
   await expect(page.locator('#backup-modal')).toBeVisible();
   await expect(page.locator('#backup-status')).toHaveText('Backup restored: career stats and run history. This backup had no active run.');
   await expect(page.locator('#backup-summary')).toContainText('Active run: CLASSIC, Day 2 of 30, FT. LAUDERDALE');
-  await expect(page.locator('#backup-summary')).toContainText('career stats (4 / 12 badges)');
+  await expect(page.locator('#backup-summary')).toContainText('career stats (4 / 13 badges)');
   await expect(page.locator('#backup-summary')).toContainText('run history (1 run)');
   await expect(page.locator('#backup-code-input')).toHaveValue('');
 
@@ -292,7 +292,7 @@ test('a backup with no active run restores career stats and history and keeps th
   await page.locator('#backup-modal [aria-label="Close Backup"]').click();
   await expect(page.locator('#backup-modal')).toBeHidden();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
-  await expect(page.locator('#trap-career-badges')).toHaveText('4 / 12 BADGES');
+  await expect(page.locator('#trap-career-badges')).toHaveText('4 / 13 BADGES');
   await expect(page.locator('#trap-career-summary')).toHaveText('Runs: 3 • Total profit: $42,000 • Cities: 2 / 25');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
@@ -330,7 +330,7 @@ test('backup lives in the Trap House only, is described in How to Play, and keep
   await expect(page.locator('#import-backup-btn')).toHaveText('IMPORT SAVE');
   await expect(page.locator('#backup-code-output')).toHaveValue(/^DWB1\./);
   await expect(page.locator('#backup-summary')).toContainText('Active run: CLASSIC, Day 1 of 30, MIAMI');
-  await expect(page.locator('#backup-summary')).toContainText('career stats (0 / 12 badges)');
+  await expect(page.locator('#backup-summary')).toContainText('career stats (0 / 13 badges)');
   await expect(page.locator('#backup-summary')).toContainText('run history (0 runs)');
 
   // The code holds the run, history, and career, and nothing else.

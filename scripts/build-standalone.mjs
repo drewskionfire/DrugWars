@@ -180,7 +180,7 @@ html = replaceOnce(
     `<audio id="splash-music" src="${splashMusicDataUrl}"`,
     'splash music audio in index.html'
 );
-// Christmas event assets: teaser image, hat, gift, coal, and both audio loops.
+// Christmas event assets: teaser image, hat, gift, coal, naughty-path media, and both audio loops.
 const santaTeaserDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/santa-teaser.jpg')}`;
 html = replaceOnce(
     html,
@@ -204,6 +204,20 @@ js = replaceOnce(
     "'./assets/media/coal.jpg'",
     `'${coalIconDataUrl}'`,
     'coal icon in game.js'
+);
+const santaNaughtyGifDataUrl = `data:image/gif;base64,${readBase64('assets/media/santa-naughty.gif')}`;
+js = replaceOnce(
+    js,
+    "'./assets/media/santa-naughty.gif'",
+    `'${santaNaughtyGifDataUrl}'`,
+    'Santa naughty GIF in game.js'
+);
+const santaNaughtyEndDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/santa-naughty-end.jpg')}`;
+js = replaceOnce(
+    js,
+    "'./assets/media/santa-naughty-end.jpg'",
+    `'${santaNaughtyEndDataUrl}'`,
+    'Santa naughty final frame in game.js'
 );
 const santaMusicDataUrl = `data:audio/mpeg;base64,${readBase64('assets/media/santa-claus-loop.mp3')}`;
 html = replaceOnce(
@@ -239,7 +253,7 @@ for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./st
     }
 }
 
-for (const leftover of ['./assets/media/santa-teaser.jpg', './assets/media/santa-hat.svg', './assets/media/gift.svg', './assets/media/coal.jpg', './assets/media/santa-claus-loop.mp3', './assets/media/jingle-bells-loop.mp3']) {
+for (const leftover of ['./assets/media/santa-teaser.jpg', './assets/media/santa-hat.svg', './assets/media/gift.svg', './assets/media/coal.jpg', './assets/media/santa-naughty.gif', './assets/media/santa-naughty-end.jpg', './assets/media/santa-claus-loop.mp3', './assets/media/jingle-bells-loop.mp3']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains Christmas asset reference: ${leftover}`);
     }
