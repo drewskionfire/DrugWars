@@ -38,6 +38,7 @@ const CORE_ASSETS = [
     './fonts/inter-latin.woff2',
     './fonts/oswald-latin.woff2',
     './assets/media/main-app-bg.jpg',
+    './assets/media/gun-shop.jpg',
     './assets/media/alabama-postcard.jpg',
     './assets/media/florida-postcard.jpg',
     './assets/media/georgia-postcard.jpg',

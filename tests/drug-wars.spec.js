@@ -1481,6 +1481,10 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   });
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
+  const banner = page.locator('#gun-shop-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('#gun-modal .overflow-y-auto > :first-child')).toHaveId('gun-shop-banner');
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');
@@ -1492,7 +1496,7 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   expect(s.cash).toBe(2800);
 });
 
-test('avatar: losing a fight shows the shot face, then returns to neutral', async ({ page }) => {
+test('avatar: losing a fight shows the shot face, which stays until a clinic visit', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await triggerRaid(page, 'FT. LAUDERDALE');
   await setRandom(page, 0.999);
@@ -1505,7 +1509,31 @@ test('avatar: losing a fight shows the shot face, then returns to neutral', asyn
     return { complete: avatar.complete, width: avatar.naturalWidth, height: avatar.naturalHeight };
   })).toEqual({ complete: true, width: 128, height: 128 });
   await page.waitForTimeout(2300);
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: shot');
+  await page.evaluate(() => { state.cash = 5000; updateUI(); });
+  await page.locator('#nav-clinic').click();
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+});
+
+test('avatar: a shot wound during come-down shows the sick face with a bullet hole until the clinic', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await triggerRaid(page, 'FT. LAUDERDALE');
+  await page.evaluate(() => { state.comeDown = 1; updateUI(); });
+  await setRandom(page, 0.999);
+  await clickPolice(page, 'FIGHT BACK');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-sick-128.png');
+  expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(true);
+  await page.evaluate(() => { state.cash = 5000; updateUI(); });
+  await page.locator('#nav-clinic').click();
+  await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
+  await page.locator('#clinic-heal-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(false);
 });
 
 test('avatar: beaten up by cops shows the bruised face, then returns to neutral', async ({ page }) => {
@@ -1766,7 +1794,9 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
   await expect(page.locator('#stat-health')).toHaveText('20/100');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
 
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#stat-health').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   expect(await readVisibleModals(page)).toEqual(['clinic-modal']);
   await expect(page.locator('#clinic-hp-current')).toHaveText('20/100');
@@ -1788,7 +1818,7 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
   expect(after).toMatchObject({ day: 6, health: 100, maxHealth: 100, cash: 500, bank: 1050, debt: 5500 });
   expect(await page.evaluate(() => ({ high: state.high, comeDown: state.comeDown }))).toEqual({ high: null, comeDown: 1 });
   await expect(page.locator('#stat-health')).toHaveText('100/100');
-  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSave')));
   expect(saved).toMatchObject({ day: 6, health: 100, cash: 500, bank: 1050, debt: 5500, high: null, comeDown: 1 });
@@ -1803,7 +1833,7 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
 
 test('clinic: checkup is blocked at full health and without enough cash, and ends the run on day 30', async ({ page }) => {
   await page.evaluate(() => { state.health = 100; state.cash = 2000; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-heal-label')).toHaveText('HEALTH IS FULL');
   await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
@@ -1813,7 +1843,7 @@ test('clinic: checkup is blocked at full health and without enough cash, and end
   await expect(page.locator('#clinic-modal')).toBeHidden();
 
   await page.evaluate(() => { state.health = 40; state.cash = 1499; state.day = 2; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-heal-label')).toHaveText('NOT ENOUGH CASH');
   await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
   await expect(page.locator('#clinic-note')).toHaveText('You need $1,500 in cash for a checkup.');
@@ -1825,7 +1855,7 @@ test('clinic: checkup is blocked at full health and without enough cash, and end
   // Day 30 uses the same rule as travel: the checkup spends the last day and
   // the run ends after it.
   await page.evaluate(() => { state.health = 40; state.cash = 2000; state.day = 30; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-heal-label')).toHaveText('FULL CHECKUP — $1,500 + 1 DAY');
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();

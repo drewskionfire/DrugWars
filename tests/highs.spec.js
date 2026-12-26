@@ -91,7 +91,7 @@ async function tradeInMarket(page, drugName, mode, qty) {
 async function openClinic(page) {
   const dismiss = page.locator('#game-message-close');
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
 }
 
@@ -262,7 +262,7 @@ test('buying does not start a high; TEST YOUR STASH uses 1 unit, starts the high
   s = await readState(page);
   expect(s.high).toBeNull();
   expect(s.comeDown).toBe(1);
-  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: neutral');
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
   await expect(page.locator('#high-status-row')).toBeHidden();
   await expect(page.locator('#come-down-row')).toBeVisible();
   await expect(page.locator('#stat-come-down-days')).toHaveText('1 DAY LEFT');

@@ -191,7 +191,7 @@ test('free play: day-30 victory continues with no day limit, saves, and records 
 
   // The clinic still works after day 30.
   await page.evaluate(() => { state.health = 40; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-heal-label')).toHaveText('FULL CHECKUP — $1,500 + 1 DAY');
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
@@ -293,7 +293,7 @@ test('free play: debt does not grow, entry keeps prices, and RETIRE ends the run
 
   // The clinic preview shows that debt stays the same in Free Play.
   await page.evaluate(() => { state.health = 40; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-debt-after')).toHaveText('$1,100');
   await expect(page.locator('#clinic-note')).toHaveText('One day passes: debt does not grow, bank pays no interest, and any high or come-down advances.');
