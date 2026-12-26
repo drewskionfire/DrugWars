@@ -1484,7 +1484,7 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const banner = page.locator('#gun-shop-banner');
   await expect(banner).toBeVisible();
   await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-  expect(await page.locator('#gun-modal .overflow-y-auto').evaluate(el => el.firstElementChild?.id)).toBe('gun-shop-banner');
+  await expect(page.locator('#gun-modal .overflow-y-auto > :first-child')).toHaveId('gun-shop-banner');
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');

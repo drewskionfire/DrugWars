@@ -5355,27 +5355,24 @@ function hideAllPopups() {
 }
 
 function highlightNav(tab) {
-    const tabs = ['market', 'travel', 'shark', 'bank', 'clinic', 'guns'];
-    tabs.forEach(t => {
-        const btn = document.getElementById(`nav-${t}`);
-        if (!btn) return;
-        if (t === tab) {
-            btn.classList.add('text-accentCyan');
-            btn.classList.remove('text-slate-300');
-        } else {
-            btn.classList.remove('text-accentCyan');
-            btn.classList.add('text-slate-300');
-        }
+    document.querySelectorAll('#bottom-nav button').forEach(btn => {
+        const active = btn.id === `nav-${tab}`;
+        btn.classList.toggle('text-accentCyan', active);
+        btn.classList.toggle('text-slate-300', !active);
     });
 }
 
+const TAB_OPENERS = {
+    market: openStreetMarketModal,
+    travel: openTravelModal,
+    shark: openLoanSharkModal,
+    bank: openBankModal,
+    clinic: openClinicModal,
+    guns: openGunShopModal
+};
+
 function setActiveTab(tab) {
-    if (tab === 'market') openStreetMarketModal();
-    if (tab === 'travel') openTravelModal();
-    if (tab === 'shark') openLoanSharkModal();
-    if (tab === 'bank') openBankModal();
-    if (tab === 'clinic') openClinicModal();
-    if (tab === 'guns') openGunShopModal();
+    TAB_OPENERS[tab]?.();
 }
 
 function triggerFactionAttack() {
