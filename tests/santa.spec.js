@@ -229,7 +229,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
   await expect(page.locator('#trap-inventory-coal')).toContainText('COAL');
   await expect(page.locator('#trap-inventory-coal')).toContainText('You\'re a bad, bad man');
   await expect(page.locator('#trap-coat')).toHaveText('0 / 100');
-  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 13 BADGES');
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 14 BADGES');
   await page.locator('#open-career-btn').click();
   await expect(page.locator('#career-modal')).toBeVisible();
   const badgeRow = page.locator('#career-badge-list [data-badge="bad_bad_man"]');
