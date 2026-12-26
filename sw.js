@@ -46,6 +46,8 @@ const CORE_ASSETS = [
     './assets/media/santa-hat.svg',
     './assets/media/gift.svg',
     './assets/media/coal.jpg',
+    './assets/media/santa-naughty.gif',
+    './assets/media/santa-naughty-end.jpg',
     './assets/media/santa-claus-loop.mp3',
     './assets/media/jingle-bells-loop.mp3'
 ];

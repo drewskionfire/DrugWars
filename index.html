@@ -1044,7 +1044,7 @@
                 <div class="card-3d rounded-xl p-3.5">
                     <div class="flex justify-between items-center gap-2 mb-1">
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
-                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 12 BADGES</span>
+                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 13 BADGES</span>
                     </div>
                     <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
@@ -1083,6 +1083,21 @@
                 </div>
                 <p id="santa-gift-text" class="text-[11px] text-slate-200 leading-snug"></p>
                 <button id="santa-gift-ok" type="button" onclick="closeSantaGiftModal()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">HO HO HO</button>
+            </div>
+        </div>
+
+        <!-- Santa naughty path animation: plays the GIF, freezes on its last frame, then offers a return button -->
+        <div id="santa-naughty-modal" class="hidden absolute inset-0 z-[80] bg-black flex items-center justify-center overflow-hidden" role="dialog" aria-modal="true" aria-label="Santa naughty path animation">
+            <img id="santa-naughty-gif" alt="Santa naughty path animation" draggable="false" class="w-full h-full max-w-full max-h-full object-contain">
+            <img id="santa-naughty-end" alt="" aria-hidden="true" draggable="false" class="hidden w-full h-full max-w-full max-h-full object-contain">
+            <button id="santa-naughty-return" type="button" onclick="returnFromSantaNaughty()" class="hidden absolute left-1/2 bottom-6 -translate-x-1/2 z-10 btn-3d btn-3d-amber px-5 py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase whitespace-nowrap">Return to game</button>
+        </div>
+
+        <!-- "Did I dream that?" modal shown on the main screen after the naughty animation -->
+        <div id="santa-dream-modal" class="hidden absolute inset-0 z-[80] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-dream-title">
+            <div class="relative w-full max-w-sm min-h-[190px] card-3d rounded-2xl p-5 border-amber-500/60 flex flex-col items-center justify-between text-center gap-6">
+                <h3 id="santa-dream-title" class="text-xl font-extrabold text-slate-100 leading-tight pt-2">Did I dream that?</h3>
+                <button id="santa-dream-claim-btn" type="button" onclick="claimSantaCoalReward()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-extrabold text-sm tracking-wide">Your pocket feels heavier...</button>
             </div>
         </div>
 
@@ -1127,7 +1142,7 @@
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
-                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 12</p>
+                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 13</p>
                     </div>
                 </div>
 
@@ -1169,6 +1184,13 @@
                     <textarea id="backup-code-input" rows="4" aria-label="Paste backup code" placeholder="Paste your backup code here" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-text"></textarea>
                     <button id="import-backup-btn" type="button" onclick="importBackupCode()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">IMPORT SAVE</button>
                     <p id="backup-status" class="hidden text-[10px] leading-snug" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Automatic Backup</h4>
+                    <p class="text-[10px] text-slate-300 leading-snug">This browser keeps one automatic backup of your last saved run. Restore it if a save is lost or damaged.</p>
+                    <button id="restore-auto-backup-btn" type="button" onclick="restoreAutomaticSaveBackup()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">RESTORE AUTOMATIC BACKUP</button>
+                    <button id="restore-restore-point-btn" type="button" onclick="restoreSaveRestorePoint()" class="btn-3d btn-3d-slate w-full py-2.5 rounded-xl text-slate-100 font-black text-[10px] tracking-wider uppercase">RESTORE SAVE POINT</button>
                 </div>
             </div>
         </div>
@@ -1356,7 +1378,7 @@
                 <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">
                     <div class="flex justify-between items-center gap-2 mb-1.5">
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
-                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 12 BADGES</span>
+                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 13 BADGES</span>
                     </div>
                     <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
@@ -1532,7 +1554,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 13 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1669,7 +1691,7 @@
             <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="none" loop playsinline></audio>
         </div>
 
-        <!-- Santa Teaser Modal (shown on Enter Miami 1986 before Christmas midnight) -->
+        <!-- Santa Teaser Modal (shown on Enter Miami 1986 on Dec 25 until 10:00 PM EST) -->
         <div id="santa-teaser-modal" class="hidden absolute inset-0 z-[75] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-teaser-title">
             <div class="relative w-full max-w-sm">
                 <button id="santa-teaser-close" type="button" onclick="dismissSantaTeaser()" aria-label="Close Santa teaser" class="absolute -right-1 -top-1 z-10 h-10 w-10 flex items-center justify-center rounded-full border-2 border-amber-200 bg-slate-950/95 text-slate-100 shadow-lg hover:text-amber-300 active:scale-95">

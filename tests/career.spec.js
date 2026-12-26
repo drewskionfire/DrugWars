@@ -149,7 +149,7 @@ test('career stats track profit, best sale, fines, and cities, and persist acros
   // The Trap House career card opens the Career & Badges panel.
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
-  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 12 BADGES');
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 13 BADGES');
   await expect(page.locator('#trap-career-summary')).toHaveText(`Runs: 0 • Total profit: ${money(expectedProfit)} • Cities: 3 / 25`);
   await page.locator('#open-career-btn').click();
   await expect(page.locator('#career-modal')).toBeVisible();
@@ -159,8 +159,8 @@ test('career stats track profit, best sale, fines, and cities, and persist acros
   await expect(page.locator('#career-best-sale')).toHaveText(money(expectedProfit));
   await expect(page.locator('#career-biggest-fine')).toHaveText('$5,400');
   await expect(page.locator('#career-cities')).toHaveText('3 / 25');
-  await expect(page.locator('#career-badge-count')).toHaveText('1 / 12');
-  await expect(page.locator('#career-badge-list > div')).toHaveCount(12);
+  await expect(page.locator('#career-badge-count')).toHaveText('1 / 13');
+  await expect(page.locator('#career-badge-list > div')).toHaveCount(13);
   await expect(page.locator('#career-badge-list [data-badge="deep_pockets"]')).toContainText('UNLOCKED');
   await expect(page.locator('#career-badge-list [data-badge="first_run"]')).toContainText('LOCKED');
   await page.locator('#career-modal [aria-label="Close Career"]').click();
@@ -191,7 +191,7 @@ test('finishing runs updates runs played, unlocks run badges, and shows career o
   expect(career.stats.runsPlayed).toBe(1);
   expect(career.badges).toEqual({ first_run: true });
   await expect(page.locator('#gameover-career-line')).toContainText('Runs: 1');
-  await expect(page.locator('#gameover-career-badges')).toHaveText('1 / 12 BADGES');
+  await expect(page.locator('#gameover-career-badges')).toHaveText('1 / 13 BADGES');
   await expect(page.locator('#gameover-badge-list [data-badge="first_run"]')).toHaveText('FIRST NIGHT OUT');
 
   // Run 2: finish with $0 debt and a score of $20,000.
@@ -210,7 +210,7 @@ test('finishing runs updates runs played, unlocks run badges, and shows career o
   career = await readCareer(page);
   expect(career.stats.runsPlayed).toBe(2);
   expect(career.badges).toEqual({ first_run: true, debt_free: true, corner_boss: true });
-  await expect(page.locator('#gameover-career-badges')).toHaveText('3 / 12 BADGES');
+  await expect(page.locator('#gameover-career-badges')).toHaveText('3 / 13 BADGES');
   await expect(page.locator('#gameover-badge-list [data-badge="debt_free"]')).toHaveText('DEBT FREE');
   await expect(page.locator('#gameover-badge-list [data-badge="corner_boss"]')).toHaveText('CORNER BOSS');
 
@@ -230,7 +230,7 @@ test('finishing runs updates runs played, unlocks run badges, and shows career o
   career = await readCareer(page);
   expect(career.stats.runsPlayed).toBe(3);
   expect(career.badges).toEqual({ first_run: true, debt_free: true, corner_boss: true, hard_survivor: true });
-  await expect(page.locator('#gameover-career-badges')).toHaveText('4 / 12 BADGES');
+  await expect(page.locator('#gameover-career-badges')).toHaveText('4 / 13 BADGES');
   await expect(page.locator('#gameover-badge-list [data-badge="hard_survivor"]')).toHaveText('HARD MILES');
 
   // Run 4: finish with a score of $1,000,000 or more.
@@ -310,7 +310,7 @@ test('faction, respect, job, and fight badges unlock and save', async ({ page })
   expect(career.badges).toEqual({ kingpin: true, three_friends: true, job_runner: true, faction_breaker: true });
 
   await openCareer(page);
-  await expect(page.locator('#career-badge-count')).toHaveText('4 / 12');
+  await expect(page.locator('#career-badge-count')).toHaveText('4 / 13');
   for (const id of ['kingpin', 'three_friends', 'job_runner', 'faction_breaker']) {
     await expect(page.locator(`#career-badge-list [data-badge="${id}"]`)).toContainText('UNLOCKED');
   }
@@ -336,16 +336,16 @@ test('career data stays out of the v3 run save and bad career data starts clean'
   await page.locator('#help-btn').click();
   await expect(page.locator('#howto-modal')).toBeVisible();
   await expect(page.locator('#howto-scroll')).toContainText('The game keeps lifetime stats in this browser');
-  await expect(page.locator('#howto-scroll')).toContainText('Earn up to 12 badges');
+  await expect(page.locator('#howto-scroll')).toContainText('Earn up to 13 badges');
   await page.locator('#howto-start-btn').click();
   await expect(page.locator('#howto-modal')).toBeHidden();
 
-  // The Career panel starts clean with all 12 badges locked.
+  // The Career panel starts clean with all 13 badges locked.
   await openCareer(page);
   await expect(page.locator('#career-runs')).toHaveText('0');
   await expect(page.locator('#career-profit')).toHaveText('$0');
   await expect(page.locator('#career-cities')).toHaveText('1 / 25');
-  await expect(page.locator('#career-badge-count')).toHaveText('0 / 12');
-  await expect(page.locator('#career-badge-list > div')).toHaveCount(12);
+  await expect(page.locator('#career-badge-count')).toHaveText('0 / 13');
+  await expect(page.locator('#career-badge-list > div')).toHaveCount(13);
   await expect(page.locator('#career-badge-list')).toContainText('LOCKED');
 });
