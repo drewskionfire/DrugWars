@@ -1527,6 +1527,22 @@ test('avatar: a shot wound during come-down shows the sick face with a bullet ho
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: sick');
   await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-sick-128.png');
   expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(true);
+  // The bullet hole is centered on the forehead, like the wound on the shot face,
+  // so the Santa hat brim does not hide it.
+  const hole = await page.locator('#player-avatar').evaluate(avatar => {
+    const frame = avatar.parentElement;
+    const style = getComputedStyle(frame, '::after');
+    const px = value => parseFloat(value);
+    return {
+      left: px(style.left),
+      right: px(style.right),
+      centerX: (px(style.left) + px(style.width) / 2) / frame.clientWidth,
+      centerY: (px(style.top) + px(style.height) / 2) / frame.clientHeight,
+    };
+  });
+  expect(hole.left).toBeCloseTo(hole.right, 1);
+  expect(hole.centerX).toBeCloseTo(0.5, 2);
+  expect(hole.centerY).toBeCloseTo(0.32, 2);
   await page.evaluate(() => { state.cash = 5000; updateUI(); });
   await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();

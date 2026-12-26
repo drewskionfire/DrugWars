@@ -74,12 +74,13 @@
         transform: scale(1.12);
     }
 
-    /* Bullet hole shown on the sick avatar when the player has a gunshot wound. */
+    /* Bullet hole shown on the sick avatar when the player has a gunshot wound.
+       It sits on the middle of the forehead, like the wound on the shot face. */
     .avatar-frame.has-shot-wound::after {
         content: '';
         position: absolute;
-        top: 16%;
-        right: 12%;
+        top: 20%;
+        left: 38%;
         width: 24%;
         height: 24%;
         border-radius: 50%;
