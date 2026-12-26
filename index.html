@@ -382,6 +382,8 @@
 
             <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
+            <div id="price-compare-events" class="hidden text-slate-300 bg-rose-950/20 border border-rose-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
+
             <div id="coat-deals-wrap" class="card-3d rounded-xl p-2.5 mb-2.5 space-y-1.5">
                 <div class="flex justify-between items-center gap-2">
                     <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-accentCyan">Coat Deals</h4>
@@ -1043,7 +1045,7 @@
                 <div class="card-3d rounded-xl p-3.5">
                     <div class="flex justify-between items-center gap-2 mb-1">
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
-                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 12 BADGES</span>
+                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 13 BADGES</span>
                     </div>
                     <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
@@ -1082,6 +1084,21 @@
                 </div>
                 <p id="santa-gift-text" class="text-[11px] text-slate-200 leading-snug"></p>
                 <button id="santa-gift-ok" type="button" onclick="closeSantaGiftModal()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">HO HO HO</button>
+            </div>
+        </div>
+
+        <!-- Santa naughty path animation: plays the GIF, freezes on its last frame, then offers a return button -->
+        <div id="santa-naughty-modal" class="hidden absolute inset-0 z-[80] bg-black flex items-center justify-center overflow-hidden" role="dialog" aria-modal="true" aria-label="Santa naughty path animation">
+            <img id="santa-naughty-gif" alt="Santa naughty path animation" draggable="false" class="w-full h-full max-w-full max-h-full object-contain">
+            <img id="santa-naughty-end" alt="" aria-hidden="true" draggable="false" class="hidden w-full h-full max-w-full max-h-full object-contain">
+            <button id="santa-naughty-return" type="button" onclick="returnFromSantaNaughty()" class="hidden absolute left-1/2 bottom-6 -translate-x-1/2 z-10 btn-3d btn-3d-amber px-5 py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase whitespace-nowrap">Return to game</button>
+        </div>
+
+        <!-- "Did I dream that?" modal shown on the main screen after the naughty animation -->
+        <div id="santa-dream-modal" class="hidden absolute inset-0 z-[80] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-dream-title">
+            <div class="relative w-full max-w-sm min-h-[190px] card-3d rounded-2xl p-5 border-amber-500/60 flex flex-col items-center justify-between text-center gap-6">
+                <h3 id="santa-dream-title" class="text-xl font-extrabold text-slate-100 leading-tight pt-2">Did I dream that?</h3>
+                <button id="santa-dream-claim-btn" type="button" onclick="claimSantaCoalReward()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-extrabold text-sm tracking-wide">Your pocket feels heavier...</button>
             </div>
         </div>
 
@@ -1126,7 +1143,7 @@
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
-                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 12</p>
+                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 13</p>
                     </div>
                 </div>
 
@@ -1362,7 +1379,7 @@
                 <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">
                     <div class="flex justify-between items-center gap-2 mb-1.5">
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
-                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 12 BADGES</span>
+                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 13 BADGES</span>
                     </div>
                     <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
@@ -1436,6 +1453,11 @@
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Market Rumors</h3>
                         <p id="howto-rumors-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The news ticker carries one or two rumors each day, like "Word is WEED is cheap in ATLANTA." Most rumors are true, but some are wrong. A cheap rumor is true when that city has the lowest price for the drug that day. A pays well rumor is true when that city has the highest price that day. Check the PRICE RADAR before you spend a day on a trip. Rumors never name faction drugs.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Market Events</h3>
+                        <p id="howto-events-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The PRICE RADAR keeps a short log of recent market events. Each event moves one drug far above or far below its start for one day. The log shows the day, the headline, and whether the drug spiked or crashed. Use it to spot a trend, then check the city prices below before you travel. The log holds the last eight events.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1533,7 +1555,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 12 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 13 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1641,7 +1663,11 @@
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
-                <div id="intro-credits" class="intro-fade relative z-10 w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
+                <button id="start-boot-btn" type="button" onclick="startBootIntroWithSound()" class="relative z-20 flex flex-col items-center gap-2 rounded-2xl border border-emerald-300/40 bg-black/60 px-6 py-4 font-mono text-center text-[#d9ffe4] shadow-[0_0_24px_rgba(52,211,153,0.25)] backdrop-blur-sm transition-transform active:scale-95">
+                    <span class="text-sm sm:text-base font-bold uppercase tracking-[0.2em]">Tap to start</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Sound on</span>
+                </button>
+                <div id="intro-credits" class="intro-fade relative z-10 hidden w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
                     <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
                     <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>
                 </div>
@@ -1649,7 +1675,7 @@
 
             <!-- Splash / Loading Screen -->
             <div id="splash-screen" class="absolute inset-0 hidden bg-[#070312]">
-                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="auto" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
+                <video id="splash-video" src="./assets/media/splash-video.mp4" width="1080" height="1920" autoplay loop muted playsinline preload="none" disablepictureinpicture draggable="false" aria-hidden="true" class="absolute inset-0 w-full h-full object-contain object-center"></video>
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/85" aria-hidden="true"></div>
                 <div class="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-5 pb-7 pt-10">
                     <div id="loading-log" class="h-5 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-200 [text-shadow:0_0_8px_rgba(34,211,238,0.65)]" aria-live="off">&gt; initializing night drive systems...</div>
@@ -1671,10 +1697,10 @@
                 </div>
             </div>
             <!-- Splash music loop -->
-            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="auto" loop playsinline></audio>
+            <audio id="splash-music" src="./assets/media/splash-music.mp3" preload="none" loop playsinline></audio>
         </div>
 
-        <!-- Santa Teaser Modal (shown on Enter Miami 1986 before Christmas midnight) -->
+        <!-- Santa Teaser Modal (shown on Enter Miami 1986 on Dec 25 until 10:00 PM EST) -->
         <div id="santa-teaser-modal" class="hidden absolute inset-0 z-[75] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="santa-teaser-title">
             <div class="relative w-full max-w-sm">
                 <button id="santa-teaser-close" type="button" onclick="dismissSantaTeaser()" aria-label="Close Santa teaser" class="absolute -right-1 -top-1 z-10 h-10 w-10 flex items-center justify-center rounded-full border-2 border-amber-200 bg-slate-950/95 text-slate-100 shadow-lg hover:text-amber-300 active:scale-95">

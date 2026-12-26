@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.0';
+const CACHE_NAME = 'drug-wars-v3.26.3';
 
 const CORE_ASSETS = [
     './',
@@ -25,6 +25,7 @@ const CORE_ASSETS = [
     './assets/drug-icons/png/crystal-meth.png',
     './assets/drug-icons/png/heroin.png',
     './assets/drug-icons/png/ludes.png',
+    './assets/drug-icons/png/moonshine.png',
     './assets/drug-icons/png/morphine.png',
     './assets/drug-icons/png/painkillers.png',
     './assets/drug-icons/png/pcp.png',
@@ -42,12 +43,12 @@ const CORE_ASSETS = [
     './assets/media/florida-postcard.jpg',
     './assets/media/georgia-postcard.jpg',
     './assets/media/texas-postcard.jpg',
-    './assets/media/splash-video.mp4',
-    './assets/media/splash-music.mp3',
     './assets/media/santa-teaser.jpg',
     './assets/media/santa-hat.svg',
     './assets/media/gift.svg',
     './assets/media/coal.jpg',
+    './assets/media/santa-naughty.gif',
+    './assets/media/santa-naughty-end.jpg',
     './assets/media/santa-claus-loop.mp3',
     './assets/media/jingle-bells-loop.mp3'
 ];

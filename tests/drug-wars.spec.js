@@ -520,7 +520,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
         id: 'moonshine',
         name: 'MOONSHINE',
         price: 12000,
-        icon: './assets/drug-icons/svg/moonshine.svg',
+        icon: './assets/drug-icons/png/moonshine.png',
         high: {
           days: 3,
           bonus: '+25% fight odds',
@@ -822,7 +822,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x0');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/png/red-rock.png');
-  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'MOONSHINE' }).locator('img[data-drug-icon="moonshine"]')).toHaveAttribute('src', './assets/drug-icons/svg/moonshine.svg');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'MOONSHINE' }).locator('img[data-drug-icon="moonshine"]')).toHaveAttribute('src', './assets/drug-icons/png/moonshine.png');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
   await expect(page.locator('#trap-factions')).toContainText('SUNSHINE HARVEST MINISTRIES');

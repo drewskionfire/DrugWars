@@ -23,6 +23,9 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect(page.locator('#splash-screen')).toBeHidden();
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
+  const startButton = page.locator('#start-boot-btn');
+  await expect(startButton).toBeVisible();
+  await expect(startButton).toContainText('Tap to start');
   const skipButton = page.locator('#skip-boot-btn');
   await expect(skipButton).toBeVisible();
   await expect(skipButton).toContainText('Skip intro');
@@ -43,10 +46,21 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(introStyle.fontFamily.toLowerCase()).toMatch(/mono|courier|consolas|menlo/);
   expect(introStyle.textAlign).toBe('center');
 
-  // The intro starts typing on its own, with no tap gate.
-  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
+  // The intro waits for a tap so the music can start inside the tap gesture.
+  await expect(page.locator('#intro-credits')).toBeHidden();
+  await expect(page.locator('#intro-text-1')).toHaveText('');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#intro-text-1')).toHaveText('');
+  await startButton.click();
+  await expect(startButton).toBeHidden();
   await expect(page.locator('#intro-credits')).toBeVisible();
   await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
+
+  // The tap starts the music at once and it keeps playing through the intro.
+  await expect.poll(async () => page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return !music.paused && !music.muted && music.currentTime > 0;
+  }), { timeout: 3000 }).toBe(true);
 
   // "Produced by" types out, pauses, and fades.
   await expect(page.locator('#intro-text-1')).toHaveText('Produced by', { timeout: 4000 });
@@ -133,7 +147,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(initialVideo.muted).toBe(true);
   expect(initialVideo.autoplay).toBe(true);
   expect(initialVideo.playsInline).toBe(true);
-  expect(initialVideo.preload).toBe('auto');
+  expect(initialVideo.preload).toBe('none');
   await expect.poll(async () => {
     const video = await getVideoState();
     return !video.paused && video.currentTime > 0;
@@ -152,7 +166,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   const initialMusic = await getMusicState();
   expect(initialMusic.src).toBe('./assets/media/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
-  expect(initialMusic.preload).toBe('auto');
+  expect(initialMusic.preload).toBe('none');
   await expect.poll(
     () => page.evaluate(() => bootMusicState === 'playing' || bootMusicState === 'blocked'),
     { timeout: 2000 }
@@ -227,12 +241,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
         descriptor.set.call(this, value);
       },
     });
-    // Advance time in fixed steps so the fade check does not depend on timer timing.
-    let fadeClock = 0;
-    Object.defineProperty(performance, 'now', {
-      configurable: true,
-      value: () => (fadeClock += 40),
-    });
   });
   await page.locator('#enter-miami-btn').click();
   // During the Christmas teaser window, Enter Miami shows the Santa teaser first.
@@ -242,7 +250,6 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   }
   await expect.poll(async () => (await getMusicState()).paused, { timeout: 1500 }).toBe(true);
   const fade = await page.evaluate(() => {
-    delete performance.now;
     const music = document.getElementById('splash-music');
     return {
       volumes: window.__splashMusicVolumes,
@@ -283,7 +290,9 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await expect(skipButton).toBeVisible();
   await expect(skipButton).toContainText('Skip intro');
 
-  // The control stays available on the loading screen and skips straight into the game.
+  // The tap starts the intro, then the control skips from the loading screen straight into the game.
+  await expect(page.locator('#start-boot-btn')).toBeVisible();
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect(skipButton).toBeVisible();
   await skipButton.click();
@@ -304,6 +313,7 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeVisible();
   await expect(page.locator('#intro-screen')).toBeVisible();
+  await expect(page.locator('#start-boot-btn')).toBeVisible();
   await expect(skipButton).toBeVisible();
   await skipButton.click();
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -331,9 +341,9 @@ test('Enter Miami 1986 waits for slow splash music while the video is ready', as
   const musicGate = await holdAsset(page, '**/assets/media/splash-music.mp3');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await expect.poll(musicGate.wasRequested, { timeout: 2000 }).toBe(true);
-
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(musicGate.wasRequested, { timeout: 5000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => document.getElementById('splash-video').readyState), { timeout: 4000 }).toBeGreaterThanOrEqual(3);
   const video = await page.evaluate(() => {
     const el = document.getElementById('splash-video');
@@ -364,9 +374,9 @@ test('Enter Miami 1986 waits for a slow splash video while the music is ready', 
   const videoGate = await holdAsset(page, '**/assets/media/splash-video.mp4');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await expect.poll(videoGate.wasRequested, { timeout: 2000 }).toBe(true);
-
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(videoGate.wasRequested, { timeout: 5000 }).toBe(true);
   await expect.poll(
     () => page.evaluate(() => document.getElementById('splash-music').readyState),
     { timeout: 3000 }
@@ -419,6 +429,7 @@ test('Try again retries failed splash video and music without reloading the page
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   const retryButton = page.locator('#retry-splash-btn');
   await expect(retryButton).toBeVisible({ timeout: 7000 });
@@ -489,41 +500,62 @@ function getMusicStateForRetry(page) {
   });
 }
 
-test('Intro starts without a gate and the first tap unlocks key sounds and splash music', async ({ page }) => {
-  test.setTimeout(30_000);
+test('Tap to start plays the splash music during the intro and loading screen', async ({ page }) => {
+  test.setTimeout(35_000);
   await page.addInitScript(() => {
     let gestureActive = false;
-    let playedInGesture = false;
+    let unlocked = false;
     const originalPlay = HTMLMediaElement.prototype.play;
     document.addEventListener('pointerdown', () => {
       gestureActive = true;
       setTimeout(() => { gestureActive = false; }, 0);
     }, true);
     HTMLMediaElement.prototype.play = function(...args) {
-      if (!gestureActive && !playedInGesture) {
+      if (!gestureActive && !unlocked) {
         return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
       }
-      if (gestureActive && this.id === 'splash-music') playedInGesture = true;
-      return originalPlay.apply(this, args);
+      const result = originalPlay.apply(this, args);
+      if (gestureActive && this.id === 'splash-music') unlocked = true;
+      return result;
     };
   });
+
   await page.goto('/');
-  await expect(page.locator('#intro-screen')).toBeVisible();
-  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
-  await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
-  await page.locator('#intro-screen').click({ position: { x: 16, y: 220 } });
-  await expect.poll(() => page.evaluate(() => introKeyAudio && introKeyAudio.state), { timeout: 2000 }).toBe('running');
+  await expect(page.locator('#start-boot-btn')).toBeVisible();
+  await expect(page.locator('#intro-credits')).toBeHidden();
 
-  // The tap unlocks the loop and keeps it playing silently during the intro.
-  await expect.poll(async () => page.evaluate(() => {
+  // With no tap, the intro waits and the music stays off.
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && music.muted && music.currentTime >= 0;
-  }), { timeout: 2000 }).toBe(true);
+    return { paused: music.paused, state: bootMusicState, introStarted: bootIntroStarted };
+  })).toEqual({ paused: true, state: 'off', introStarted: false });
 
-  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
-  await expect.poll(async () => page.evaluate(() => {
+  // The tap starts the music unmuted inside the gesture.
+  await page.locator('#start-boot-btn').click();
+  await expect.poll(() => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && !music.muted && music.currentTime > 0 && Math.abs(music.volume - 0.55) < 0.001;
+    return !music.paused && !music.muted && music.currentTime > 0;
   }), { timeout: 3000 }).toBe(true);
-  await expect(page.locator('#splash-music-btn')).toHaveCount(0);
+  const introTime = await page.evaluate(() => document.getElementById('splash-music').currentTime);
+
+  // The loop keeps playing when the loading screen opens.
+  await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
+  const splashMusic = await page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return { paused: music.paused, muted: music.muted, currentTime: music.currentTime, state: bootMusicState };
+  });
+  expect(splashMusic.paused).toBe(false);
+  expect(splashMusic.muted).toBe(false);
+  expect(splashMusic.state).toBe('playing');
+  expect(splashMusic.currentTime).toBeGreaterThanOrEqual(introTime);
+
+  await expect(page.locator('#loading-percent')).toHaveText('100%', { timeout: 7000 });
+  const loadingMusic = await page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return { paused: music.paused, currentTime: music.currentTime };
+  });
+  expect(loadingMusic.paused).toBe(false);
+  expect(loadingMusic.currentTime).toBeGreaterThan(splashMusic.currentTime);
+  await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 3000 });
 });

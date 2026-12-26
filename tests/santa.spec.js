@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const SAVE_KEY = 'drugWarsSave';
+const CAREER_KEY = 'drugWarsCareer';
 
 async function freezeDate(page, iso) {
   await page.addInitScript(({ fixed }) => {
@@ -30,11 +31,62 @@ async function prepareMenu(page, iso, { skipBoot = true, random = 0.99 } = {}) {
   }, { skip: skipBoot, roll: random });
 }
 
-test('naughty phase: Enter Miami shows the Santa teaser with jingle bells, then Coal and the bad bad man bonus', async ({ page }) => {
-  test.setTimeout(45_000);
-  await prepareMenu(page, '2026-12-25T02:00:00Z', { skipBoot: false });
+async function playNaughtyPathAndClaim(page) {
+  await page.locator('#santa-gift-btn').click();
+  await expect(page.locator('#santa-naughty-modal')).toBeVisible();
+  const returnBtn = page.locator('#santa-naughty-return');
+  await expect(returnBtn).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#santa-naughty-gif')).toBeHidden();
+  await expect(page.locator('#santa-naughty-end')).toBeVisible();
+  await returnBtn.click();
+  const dream = page.locator('#santa-dream-modal');
+  await expect(dream).toBeVisible();
+  await expect(page.locator('#santa-dream-title')).toHaveText('Did I dream that?');
+  await page.locator('#santa-dream-claim-btn').click();
+  await expect(dream).toBeHidden();
+}
+
+function getCareer(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), CAREER_KEY);
+}
+
+function isJinglePaused(page) {
+  return page.evaluate(() => document.getElementById('santa-jingle').paused);
+}
+
+test('before the event starts the snow and Santa hats show, but event music, labels, and gift stay off', async ({ page }) => {
+  // Dec 24, 2026 11:30 PM EST.
+  await prepareMenu(page, '2026-12-25T04:30:00Z', { skipBoot: true });
 
   await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#snow-layer')).toBeVisible();
+  await expect.poll(() => page.locator('#snow-layer .snowflake').count()).toBeGreaterThan(10);
+  await expect(page.locator('#player-santa-hat')).toBeVisible();
+  await expect(page.locator('#trap-santa-hat')).toHaveClass(/^(?!.*hidden)/);
+  await expect(page.locator('#trap-house-event-label')).toBeHidden();
+  expect(await page.evaluate(() => ({
+    phase: getSantaEventPhase(),
+    theme: document.getElementById('game-container').dataset.christmasTheme,
+    musicPaused: document.getElementById('santa-music').paused,
+    jinglePaused: document.getElementById('santa-jingle').paused,
+  }))).toEqual({ phase: 'off', theme: 'on', musicPaused: true, jinglePaused: true });
+
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(page.locator('#trap-santa-hat')).toBeVisible();
+  await expect(page.locator('#santa-gift-btn')).toBeHidden();
+});
+
+test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all of Dec 25 until 10:00 PM EST', async ({ page }) => {
+  test.setTimeout(45_000);
+  // Dec 25, 2026 9:00 PM EST.
+  await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: false });
+
+  await page.goto('/');
+  await expect(page.locator('#start-boot-btn')).toBeVisible();
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 25_000 });
   await page.locator('#enter-miami-btn').click();
 
@@ -76,6 +128,24 @@ test('naughty phase: Enter Miami shows the Santa teaser with jingle bells, then 
     return !music.paused && music.loop && music.currentTime > 0;
   }), { timeout: 3000 }).toBe(true);
 
+  // The naughty path is not live yet: no gift in the Trap House before 10:00 PM EST.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(page.locator('#trap-santa-hat')).toBeVisible();
+  await expect(page.locator('#santa-gift-btn')).toBeHidden();
+});
+
+test('naughty phase: the Trap House gift plays the GIF, freezes on its last frame, asks "Did I dream that?", then awards Coal, $5,000, and the achievement', async ({ page }) => {
+  test.setTimeout(45_000);
+  // Dec 25, 2026 10:30 PM EST.
+  await prepareMenu(page, '2026-12-26T03:30:00Z', { skipBoot: true });
+
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#santa-teaser-modal')).toBeHidden();
+  await expect(page.locator('#trap-house-event-label')).toHaveText('Look for Santa');
+
   // Opening the Trap House shows a gift at a random spot near the top.
   await page.locator('#trap-house-btn').click();
   const trapModal = page.locator('#trap-house-modal');
@@ -90,26 +160,87 @@ test('naughty phase: Enter Miami shows the Santa teaser with jingle bells, then 
   expect(giftBox.x + giftBox.width).toBeLessThanOrEqual(modalBox.x + modalBox.width);
   expect(giftBox.y + giftBox.height).toBeLessThanOrEqual(modalBox.y + modalBox.height);
 
+  // Tapping the gift plays the naughty animation. No reward is given yet.
   await gift.click();
-  const result = page.locator('#santa-gift-modal');
-  await expect(result).toBeVisible();
-  await expect(page.locator('#santa-gift-title')).toHaveText('Naughty, naughty! looks like Coal for you!');
-  await expect(page.locator('#santa-gift-text')).toContainText('COAL');
-  await expect(page.locator('#santa-gift-text')).toContainText("You're a bad, bad man");
+  const naughty = page.locator('#santa-naughty-modal');
+  const naughtyGif = page.locator('#santa-naughty-gif');
+  const naughtyEnd = page.locator('#santa-naughty-end');
+  const returnBtn = page.locator('#santa-naughty-return');
+  await expect(naughty).toBeVisible();
+  await expect(naughtyGif).toBeVisible();
+  await expect(naughtyEnd).toBeHidden();
+  await expect(returnBtn).toBeHidden();
+  await expect(page.locator('#santa-gift-modal')).toBeHidden();
   expect(await page.evaluate(() => ({
     cash: state.cash,
     coal: state.coal,
     claim: state.santaClaim,
     slots: getUsedSlots(),
-  }))).toEqual({ cash: 7000, coal: true, claim: 'coal', slots: 0 });
+  }))).toEqual({ cash: 2000, coal: false, claim: null, slots: 0 });
+  expect((await getCareer(page)).badges.bad_bad_man).toBeUndefined();
 
-  await page.locator('#santa-gift-ok').click();
-  await expect(result).toBeHidden();
+  // When the GIF ends, the final frame stays on screen and the return button appears.
+  await expect(returnBtn).toBeVisible({ timeout: 15_000 });
+  await expect(naughtyGif).toBeHidden();
+  await expect(naughtyEnd).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('santa-naughty-end');
+    return img.complete && img.naturalWidth;
+  })).toBe(640);
+
+  // The return button brings the player to the main screen with the "Did I dream that?" modal.
+  await returnBtn.click();
+  await expect(naughty).toBeHidden();
+  await expect(trapModal).toBeHidden();
+  await expect(page.locator('#main-play-space')).toBeVisible();
+  const dream = page.locator('#santa-dream-modal');
+  await expect(dream).toBeVisible();
+  await expect(page.locator('#santa-dream-title')).toHaveText('Did I dream that?');
+  const claimBtn = page.locator('#santa-dream-claim-btn');
+  await expect(claimBtn).toHaveText('Your pocket feels heavier...');
+  const btnBox = await claimBtn.boundingBox();
+  const dialogBox = await page.locator('#santa-dream-modal > div').boundingBox();
+  expect(Math.abs((btnBox.x + btnBox.width / 2) - (dialogBox.x + dialogBox.width / 2))).toBeLessThan(2);
+  expect(dialogBox.y + dialogBox.height - (btnBox.y + btnBox.height)).toBeLessThan(32);
+  expect(await page.evaluate(() => ({
+    cash: state.cash,
+    coal: state.coal,
+    claim: state.santaClaim,
+    slots: getUsedSlots(),
+  }))).toEqual({ cash: 2000, coal: false, claim: null, slots: 0 });
+
+  // Pressing "Your pocket feels heavier..." awards the Coal item, $5,000, and the achievement.
+  await claimBtn.click();
+  await expect(dream).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Your pocket feels heavier... You got COAL, $5,000 cash, and the achievement "You\'re a bad, bad man!" (+20% to all weapons and armor).');
+  expect(await page.evaluate(() => ({
+    cash: state.cash,
+    coal: state.coal,
+    claim: state.santaClaim,
+    slots: getUsedSlots(),
+    badge: Boolean(loadCareerData().badges.bad_bad_man),
+  }))).toEqual({ cash: 7000, coal: true, claim: 'coal', slots: 0, badge: true });
+
+  // Coal shows in the Trap House inventory and the achievement shows in Career & Badges.
+  await page.locator('#trap-house-btn').click();
+  await expect(trapModal).toBeVisible();
   await expect(gift).toBeHidden();
   await expect(page.locator('#trap-inventory-coal')).toBeVisible();
   await expect(page.locator('#trap-inventory-coal')).toContainText('COAL');
   await expect(page.locator('#trap-inventory-coal')).toContainText('You\'re a bad, bad man');
   await expect(page.locator('#trap-coat')).toHaveText('0 / 100');
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 13 BADGES');
+  await page.locator('#open-career-btn').click();
+  await expect(page.locator('#career-modal')).toBeVisible();
+  const badgeRow = page.locator('#career-badge-list [data-badge="bad_bad_man"]');
+  await expect(badgeRow).toContainText('UNLOCKED');
+  await expect(badgeRow).toContainText("YOU'RE A BAD, BAD MAN!");
+  await expect(badgeRow).toContainText('+20% to all weapons and armor');
+  await page.locator('#career-modal [aria-label="Close Career"]').click();
+  await expect(trapModal).toBeVisible();
+  await expect(page.locator('#trap-inventory-coal')).toBeVisible();
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(trapModal).toBeHidden();
 
   // Coal does not count as a drug for coat slots, and it boosts weapons and armor by 20%.
   const bonus = await page.evaluate(() => {
@@ -132,26 +263,23 @@ test('naughty phase: Enter Miami shows the Santa teaser with jingle bells, then 
   expect(bonus.armorBonus).toBe(60);
   expect(bonus.maxHealth).toBe(160);
 
-  // The coal, money, and claimed gift survive a reload.
+  // The coal, money, claim, and achievement survive a reload.
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
   expect(saved).toMatchObject({ coal: true, santaClaim: 'coal' });
   await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
-  expect(await page.evaluate(() => ({ cash: state.cash, coal: state.coal, claim: state.santaClaim, maxHealth: state.maxHealth, armor: state.hasArmor })))
-    .toMatchObject({ coal: true, claim: 'coal' });
+  expect(await page.evaluate(() => ({ cash: state.cash, coal: state.coal, claim: state.santaClaim, maxHealth: state.maxHealth, armor: state.hasArmor, badge: Boolean(loadCareerData().badges.bad_bad_man) })))
+    .toMatchObject({ coal: true, claim: 'coal', badge: true });
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
   await expect(page.locator('#trap-inventory-coal')).toBeVisible();
 });
 
-function isJinglePaused(page) {
-  return page.evaluate(() => document.getElementById('santa-jingle').paused);
-}
-
 test('Coal bonus is granted once per player: reload, loaded save, backup import, and new run cannot grant it again', async ({ page }) => {
-  test.setTimeout(60_000);
-  await prepareMenu(page, '2026-12-25T02:00:00Z', { skipBoot: true });
+  test.setTimeout(75_000);
+  // Dec 25, 2026 10:30 PM EST (naughty phase).
+  await prepareMenu(page, '2026-12-26T03:30:00Z', { skipBoot: true });
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
@@ -163,12 +291,10 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
     .toEqual({ cash: 500, maxHealth: 150, health: 150 });
   const backupBeforeCoal = await page.evaluate(() => buildBackupCode());
 
-  // Claim Coal once: +$5,000 cash and +10 armor health.
+  // Claim Coal once: +$5,000 cash, +10 armor health, and the achievement.
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
-  await page.locator('#santa-gift-btn').click();
-  await expect(page.locator('#santa-gift-modal')).toBeVisible();
-  await page.locator('#santa-gift-ok').click();
+  await playNaughtyPathAndClaim(page);
   expect(await page.evaluate(() => ({
     cash: state.cash,
     maxHealth: state.maxHealth,
@@ -176,15 +302,20 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
     coal: state.coal,
     claim: state.santaClaim,
     granted: hasCoalBonusBeenGranted(),
-  }))).toEqual({ cash: 5500, maxHealth: 160, health: 160, coal: true, claim: 'coal', granted: true });
+    badge: Boolean(loadCareerData().badges.bad_bad_man),
+  }))).toEqual({ cash: 5500, maxHealth: 160, health: 160, coal: true, claim: 'coal', granted: true, badge: true });
 
-  // Reload a saved run that owns Coal but has no claim marker and no player
-  // flag. Loading must not grant the cash or armor bonus again.
+  // Reload a saved run that owns Coal but has no claim marker, no player flag,
+  // and no achievement badge. Loading must not grant the cash or armor bonus
+  // again, and it restores the achievement for the saved Coal item.
   await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
     delete saved.santaClaim;
     localStorage.removeItem('drugWarsCoalBonusGranted');
     localStorage.setItem('drugWarsSave', JSON.stringify(saved));
+    const career = JSON.parse(localStorage.getItem('drugWarsCareer'));
+    delete career.badges.bad_bad_man;
+    localStorage.setItem('drugWarsCareer', JSON.stringify(career));
   });
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -196,11 +327,13 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
     coal: state.coal,
     claim: state.santaClaim,
     granted: hasCoalBonusBeenGranted(),
-  }))).toEqual({ cash: 5500, maxHealth: 160, health: 160, coal: true, claim: 'coal', granted: true });
+    badge: Boolean(loadCareerData().badges.bad_bad_man),
+  }))).toEqual({ cash: 5500, maxHealth: 160, health: 160, coal: true, claim: 'coal', granted: true, badge: true });
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
   await page.evaluate(() => openSantaGift());
+  await expect(page.locator('#santa-naughty-modal')).toBeHidden();
   await expect(page.locator('#santa-gift-modal')).toBeHidden();
   expect(await page.evaluate(() => ({ cash: state.cash, maxHealth: state.maxHealth, health: state.health })))
     .toEqual({ cash: 5500, maxHealth: 160, health: 160 });
@@ -224,6 +357,7 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
   await page.evaluate(() => openSantaGift());
+  await expect(page.locator('#santa-naughty-modal')).toBeHidden();
   await expect(page.locator('#santa-gift-modal')).toBeHidden();
   expect(await page.evaluate(() => ({ cash: state.cash, maxHealth: state.maxHealth, health: state.health, coal: state.coal })))
     .toEqual({ cash: 500, maxHealth: 150, health: 150, coal: false });
@@ -235,6 +369,7 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
   await page.evaluate(() => openSantaGift());
+  await expect(page.locator('#santa-naughty-modal')).toBeHidden();
   await expect(page.locator('#santa-gift-modal')).toBeHidden();
   expect(await page.evaluate(() => ({
     cash: state.cash,
@@ -246,8 +381,8 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
 });
 
 test('Christmas phase: Trap House says "See what Santa brought me!" and the gift gives 1000 units of a random drug', async ({ page }) => {
-  // Dec 25, 2026 9:00 AM EST. Math.random = 0 picks the first drug (COCAINE).
-  await prepareMenu(page, '2026-12-25T14:00:00Z', { skipBoot: true, random: 0 });
+  // Dec 26, 2026 9:00 AM EST. Math.random = 0 picks the first drug (COCAINE).
+  await prepareMenu(page, '2026-12-26T14:00:00Z', { skipBoot: true, random: 0 });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -289,8 +424,8 @@ test('Christmas phase: Trap House says "See what Santa brought me!" and the gift
 });
 
 test('after the event window the Christmas theme, music, labels, and gift are off', async ({ page }) => {
-  // Dec 26, 2026 3:00 AM EST (the 30 hours are over).
-  await prepareMenu(page, '2026-12-26T08:00:00Z', { skipBoot: true });
+  // Dec 27, 2026 12:30 PM EST (the event ended at noon).
+  await prepareMenu(page, '2026-12-27T17:30:00Z', { skipBoot: true });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -298,6 +433,8 @@ test('after the event window the Christmas theme, music, labels, and gift are of
   await expect(page.locator('#player-santa-hat')).toBeHidden();
   await expect(page.locator('#trap-santa-hat')).toBeHidden();
   await expect(page.locator('#trap-house-event-label')).toBeHidden();
+  await expect(page.locator('#santa-naughty-modal')).toBeHidden();
+  await expect(page.locator('#santa-dream-modal')).toBeHidden();
   expect(await page.evaluate(() => ({
     phase: getSantaEventPhase(),
     theme: document.getElementById('game-container').dataset.christmasTheme,
@@ -310,20 +447,24 @@ test('after the event window the Christmas theme, music, labels, and gift are of
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
 });
 
-test('event times are pinned to 8:00 PM EST Dec 24, midnight Dec 25, and 30 hours', async ({ page }) => {
-  await prepareMenu(page, '2026-12-25T02:00:00Z');
+test('event times are pinned to midnight Dec 25, 10:00 PM EST Dec 25, midnight Dec 26, and noon Dec 27', async ({ page }) => {
+  await prepareMenu(page, '2026-12-26T02:00:00Z');
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   const phases = await page.evaluate(() => ({
-    beforeStart: getSantaEventPhase(Date.UTC(2026, 11, 25, 0, 59, 59)), // 7:59:59 PM EST Dec 24
-    startNaughty: getSantaEventPhase(Date.UTC(2026, 11, 25, 1, 0, 0)), // 8:00 PM EST Dec 24
-    beforeMidnight: getSantaEventPhase(Date.UTC(2026, 11, 25, 4, 59, 59)), // 11:59:59 PM EST Dec 24
-    midnightChristmas: getSantaEventPhase(Date.UTC(2026, 11, 25, 5, 0, 0)), // 12:00 AM EST Dec 25
-    beforeEnd: getSantaEventPhase(Date.UTC(2026, 11, 26, 6, 59, 59)), // 1:59:59 AM EST Dec 26
-    atEnd: getSantaEventPhase(Date.UTC(2026, 11, 26, 7, 0, 0)), // 2:00 AM EST Dec 26
+    beforeStart: getSantaEventPhase(Date.UTC(2026, 11, 25, 4, 59, 59)), // 11:59:59 PM EST Dec 24
+    startTeaser: getSantaEventPhase(Date.UTC(2026, 11, 25, 5, 0, 0)), // 12:00 AM EST Dec 25
+    beforeEvent: getSantaEventPhase(Date.UTC(2026, 11, 26, 2, 59, 59)), // 9:59:59 PM EST Dec 25
+    startNaughty: getSantaEventPhase(Date.UTC(2026, 11, 26, 3, 0, 0)), // 10:00 PM EST Dec 25
+    beforeMidnight: getSantaEventPhase(Date.UTC(2026, 11, 26, 4, 59, 59)), // 11:59:59 PM EST Dec 25
+    midnightChristmas: getSantaEventPhase(Date.UTC(2026, 11, 26, 5, 0, 0)), // 12:00 AM EST Dec 26
+    beforeEnd: getSantaEventPhase(Date.UTC(2026, 11, 27, 16, 59, 59)), // 11:59:59 AM EST Dec 27
+    atEnd: getSantaEventPhase(Date.UTC(2026, 11, 27, 17, 0, 0)), // 12:00 PM EST Dec 27
   }));
   expect(phases).toEqual({
     beforeStart: 'off',
+    startTeaser: 'teaser',
+    beforeEvent: 'teaser',
     startNaughty: 'naughty',
     beforeMidnight: 'naughty',
     midnightChristmas: 'christmas',

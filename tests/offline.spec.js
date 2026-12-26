@@ -66,7 +66,7 @@ test('source app loads its fonts locally and makes no external network requests'
       errorCode: video.error ? video.error.code : null,
     };
   });
-  expect(splashVideo).toEqual({ src: './assets/media/splash-video.mp4', width: 1080, height: 1920, loop: true, muted: true, autoplay: true, playsInline: true, preload: 'auto', errorCode: null });
+  expect(splashVideo).toEqual({ src: './assets/media/splash-video.mp4', width: 1080, height: 1920, loop: true, muted: true, autoplay: true, playsInline: true, preload: 'none', errorCode: null });
   const splashAudio = await page.evaluate(() => {
     const audio = document.getElementById('splash-music');
     return {
@@ -76,7 +76,7 @@ test('source app loads its fonts locally and makes no external network requests'
       hasSoundButton: Boolean(document.getElementById('splash-music-btn')),
     };
   });
-  expect(splashAudio).toEqual({ src: './assets/media/splash-music.mp3', loop: true, preload: 'auto', hasSoundButton: false });
+  expect(splashAudio).toEqual({ src: './assets/media/splash-music.mp3', loop: true, preload: 'none', hasSoundButton: false });
   const appBackground = await page.evaluate(async () => {
     const img = document.getElementById('app-backdrop-bg');
     const backdrop = document.getElementById('app-backdrop');
@@ -226,6 +226,10 @@ test('single-file export works from file:// with no network and keeps gameplay w
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
+
+  // Regression: inlining game.js must keep the dollar sign in money formatting.
+  await expect(page.locator('#stat-cash')).toHaveText('$2,000');
+  expect(await page.evaluate(() => formatMoney(5000))).toBe('$5,000');
 
   await page.locator('#howto-start-btn').click();
   await expect(page.locator('#howto-modal')).toBeHidden();

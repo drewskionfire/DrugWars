@@ -151,13 +151,17 @@ const DAILY_CHALLENGE_VERSION = 1;
 const DAILY_RESULT_LIMIT = 30;
 const SAVE_VERSION = 3;
 // One-time Christmas event. Times are fixed to US Eastern Standard Time (UTC-5).
-const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 25, 1, 0, 0); // Dec 24, 2026 8:00 PM EST
-const SANTA_GIFT_START_MS = Date.UTC(2026, 11, 25, 5, 0, 0); // Dec 25, 2026 12:00 AM EST
-const SANTA_EVENT_END_MS = SANTA_EVENT_START_MS + 30 * 60 * 60 * 1000; // Dec 26, 2026 2:00 AM EST
+const SANTA_TEASER_START_MS = Date.UTC(2026, 11, 25, 5, 0, 0); // Dec 25, 2026 12:00 AM EST
+const SANTA_EVENT_START_MS = Date.UTC(2026, 11, 26, 3, 0, 0); // Dec 25, 2026 10:00 PM EST
+const SANTA_GIFT_START_MS = Date.UTC(2026, 11, 26, 5, 0, 0); // Dec 26, 2026 12:00 AM EST
+const SANTA_EVENT_END_MS = Date.UTC(2026, 11, 27, 17, 0, 0); // Dec 27, 2026 12:00 PM EST
 const SANTA_COAL_CASH_BONUS = 5000;
 const SANTA_EQUIPMENT_BONUS = 0.20;
 const SANTA_GIFT_UNITS = 1000;
 const SANTA_COAL_ICON = './assets/media/coal.jpg';
+const SANTA_NAUGHTY_GIF = './assets/media/santa-naughty.gif';
+const SANTA_NAUGHTY_END_IMAGE = './assets/media/santa-naughty-end.jpg';
+const SANTA_NAUGHTY_DURATION_MS = 3000; // Length of the bundled GIF.
 const SANTA_COAL_GRANTED_STORAGE_KEY = 'drugWarsCoalBonusGranted';
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
@@ -251,7 +255,8 @@ const CAREER_BADGES = [
     { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
-    { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' }
+    { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' },
+    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' }
 ];
 // Save backups let players move a run, career stats, and run history to
 // another browser with a copy-paste code. The code holds no daily results.
@@ -294,6 +299,8 @@ const MODAL_IDS = [
     'career-modal',
     'backup-modal',
     'santa-gift-modal',
+    'santa-naughty-modal',
+    'santa-dream-modal',
     'gameover-modal',
     'restart-confirm-modal',
     'retire-confirm-modal'
@@ -481,7 +488,7 @@ const FACTIONS = [
         description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/svg/moonshine.svg', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -1002,7 +1009,12 @@ const EVENTS = [
     { text: "The clubs are dry: Ludes prices skyrocket!", drug: 'ludes', factor: 2.5, msg: "LUDES IN HIGH DEMAND!", targetLoc: null },
     { text: "Police crackdown on Speed synthesis!", drug: 'speed', factor: 2.0, msg: "SPEED SURGES!", targetLoc: null },
     { text: "Biker gang war over PCP!", drug: 'pcp', factor: 1.9, msg: "PCP PRICES JUMP!", targetLoc: null },
-    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null }
+    { text: "A massive shipment of Peyote hit the ports!", drug: 'peyote', factor: 0.5, msg: "PEYOTE PRICES CRASH!", targetLoc: null },
+    { text: "Clinics report a Painkiller shortage across the South!", drug: 'painkillers', factor: 2.2, msg: "PAINKILLER PRICES SURGE!", targetLoc: null },
+    { text: "A hospital bust dumps Morphine on the street!", drug: 'morphine', factor: 0.5, msg: "MORPHINE PRICES DROP!", targetLoc: null },
+    { text: "A lab raid cuts Crystal Meth supply!", drug: 'crystal-meth', factor: 1.9, msg: "CRYSTAL METH SPIKES!", targetLoc: null },
+    { text: "A truck hijack floods Miami with cheap Speed!", drug: 'speed', factor: 0.5, msg: "SPEED PRICES CRASH!", targetLoc: 'MIAMI' },
+    { text: "A festival drives Weed demand in Atlanta!", drug: 'weed', factor: 2.0, msg: "WEED PRICES SURGE IN ATLANTA!", targetLoc: 'ATLANTA' }
 ];
 
 // Market rumors: one or two each day on the news ticker. Most are true, but
@@ -1141,6 +1153,7 @@ function getSaveSnapshot() {
         coal: state.coal === true,
         santaClaim: state.santaClaim || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
+        eventLog: (state.eventLog || []).map(entry => ({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor })),
         runStats: state.runStats ? {
             bestSale: state.runStats.bestSale,
             salesProfit: state.runStats.salesProfit,
@@ -1394,6 +1407,7 @@ function checkCareerBadges(context = {}) {
     if (stats.citiesVisited.length >= LOCATION_NAMES.length) earned.push('road_trip');
     if (FACTIONS.every(faction => getFactionReputation(faction) >= FACTION_FRIENDLY_THRESHOLD)) earned.push('three_friends');
     if (state.respect >= CAREER_KINGPIN_RESPECT) earned.push('kingpin');
+    if (state.coal) earned.push('bad_bad_man');
     let changed = false;
     earned.forEach(id => {
         if (awardCareerBadge(data, id)) changed = true;
@@ -2227,6 +2241,19 @@ function parseSavedGame(raw) {
             rumors.push({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind });
         }
     }
+    // Older version 3 saves have no event log. They load with an empty log.
+    const eventLog = [];
+    if (data.version >= 3 && data.eventLog !== undefined && data.eventLog !== null) {
+        if (!Array.isArray(data.eventLog) || data.eventLog.length > 8) return null;
+        for (const entry of data.eventLog) {
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+            if (!Number.isInteger(entry.day) || entry.day < 1) return null;
+            if (typeof entry.msg !== 'string' || !entry.msg) return null;
+            if (typeof entry.drug !== 'string' || !DRUG_DATA.some(drug => drug.id === entry.drug)) return null;
+            if (typeof entry.factor !== 'number' || !Number.isFinite(entry.factor) || entry.factor <= 0) return null;
+            eventLog.push({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor });
+        }
+    }
     // Older saves have no first-run goals. They load without the guide.
     let guide = null;
     if (data.version >= 3 && data.guide !== undefined && data.guide !== null) {
@@ -2362,6 +2389,7 @@ function parseSavedGame(raw) {
         coal,
         santaClaim,
         rumors,
+        eventLog,
         runStats
     };
 }
@@ -2424,7 +2452,9 @@ function resumeSavedGame() {
     state.coal = saved.coal === true;
     state.santaClaim = saved.santaClaim || null;
     if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
+    if (state.coal) unlockCareerBadge('bad_bad_man');
     state.rumors = saved.rumors;
+    state.eventLog = Array.isArray(saved.eventLog) ? saved.eventLog : [];
     state.runStats = saved.runStats || createRunStats(state.location);
     state.prices = {};
     state.activeTradeDrug = null;
@@ -2499,6 +2529,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.coal = false;
     state.santaClaim = null;
     state.rumors = [];
+    state.eventLog = [];
     state.runStats = createRunStats();
     state.activeTradeDrug = null;
     state.tradeMode = 'BUY';
@@ -2571,6 +2602,13 @@ function generatePrices() {
 
     if (eventApplied) {
         state.currentEvent = chosenEvent;
+        if (!Array.isArray(state.eventLog)) state.eventLog = [];
+        // Keep one entry per day so a reload or re-roll does not duplicate it.
+        const alreadyLogged = state.eventLog.some(entry => entry.day === state.day && entry.msg === chosenEvent.msg);
+        if (!alreadyLogged) {
+            state.eventLog.unshift({ day: state.day, msg: chosenEvent.msg, drug: chosenEvent.drug, factor: chosenEvent.factor });
+            if (state.eventLog.length > 8) state.eventLog.length = 8;
+        }
     }
 
     state.rumors = generateDailyRumors();
@@ -3546,6 +3584,35 @@ function renderPriceRumors() {
     wrap.appendChild(hint);
 }
 
+function renderPriceEvents() {
+    const wrap = document.getElementById('price-compare-events');
+    if (!wrap) return;
+    wrap.replaceChildren();
+    const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+    if (!log.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    const title = document.createElement('div');
+    title.className = 'text-[9px] font-extrabold uppercase tracking-wide text-rose-300';
+    title.textContent = `Recent market events (last ${log.length})`;
+    wrap.appendChild(title);
+    log.forEach(entry => {
+        const line = document.createElement('div');
+        line.className = 'text-[10px] text-slate-300 leading-snug';
+        const drug = DRUG_DATA.find(item => item.id === entry.drug);
+        const drugName = drug ? drug.name : entry.drug;
+        const direction = entry.factor < 1 ? 'crash' : 'spike';
+        line.textContent = `• Day ${entry.day}: ${entry.msg} (${drugName} ${direction})`;
+        wrap.appendChild(line);
+    });
+    const hint = document.createElement('div');
+    hint.className = 'text-[9px] text-slate-400 leading-snug';
+    hint.textContent = 'Events move prices for one day. Check the city prices below before you travel.';
+    wrap.appendChild(hint);
+}
+
 // A price watch has a drug, a city and a target sell price. Its chip shows
 // today's live sell price, and the watch is met when you are in that city and
 // its live sell price reaches the target.
@@ -3678,6 +3745,7 @@ function removePriceWatch(drugId, city) {
 
 function renderPriceComparison() {
     renderPriceRumors();
+    renderPriceEvents();
     const list = document.getElementById('price-comparison-list');
     if (!list) return;
     list.replaceChildren();
@@ -5352,6 +5420,7 @@ function hideAllPopups() {
     MODAL_IDS.forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
+    resetSantaEventOverlays();
 }
 
 function highlightNav(tab) {
@@ -5621,6 +5690,7 @@ function closeTrapHouseModal() {
     santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.add('hidden');
     document.getElementById('santa-gift-modal')?.classList.add('hidden');
+    resetSantaEventOverlays();
     highlightNav('market');
     updateChristmasTheme();
 }
@@ -6427,6 +6497,11 @@ function startSplashMusic() {
         stopSplashMusic();
         return;
     }
+    if (bootMusicWanted && !music.paused && bootMusicState === 'playing') {
+        music.muted = false;
+        music.volume = BOOT_MUSIC_VOLUME;
+        return;
+    }
     bootMusicWanted = true;
     music.muted = false;
     try { music.currentTime = 0; } catch {}
@@ -6516,7 +6591,7 @@ function primeSplashMusic(fromGesture = false) {
 }
 
 function primeSplashMusicOnGesture(event) {
-    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn')) return;
+    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn, #start-boot-btn')) return;
     const introScreen = document.getElementById('intro-screen');
     const bootScreen = document.getElementById('boot-screen');
     if (!introScreen || !bootScreen) return;
@@ -7005,7 +7080,9 @@ function startBootIntroWithSound() {
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    primeSplashMusic();
+    startSplashMusic();
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -7063,6 +7140,7 @@ function startSplashLoading(session) {
     const log = document.getElementById('loading-log');
     const barWrap = document.getElementById('loading-bar-wrap');
     let logIndex = 0;
+    preloadSplashAssets();
     startSplashMusic();
     playSplashVideo();
 
@@ -7096,7 +7174,7 @@ function startSplashLoading(session) {
         log.textContent = '> finalizing assets // waiting for splash...';
 
         const finishLoading = async () => {
-            const assets = await (splashPreloadPromise || preloadSplashAssets());
+            const assets = await splashPreloadPromise;
             showSplashLoadResult(session, assets);
         };
         finishLoading();
@@ -7111,7 +7189,6 @@ function startBootSequence() {
     }
     stopBootTimers();
     stopSplashMusic();
-    const session = bootSession;
     const bootScreen = document.getElementById('boot-screen');
     const introScreen = document.getElementById('intro-screen');
     const splashScreen = document.getElementById('splash-screen');
@@ -7122,8 +7199,14 @@ function startBootSequence() {
     bootIntroStarted = false;
     bootScreen.classList.remove('hidden');
     introScreen.classList.remove('hidden');
-    credits.classList.remove('hidden');
+    credits.classList.add('hidden');
     credits.classList.remove('is-faded');
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) {
+        startButton.classList.remove('hidden');
+        startButton.disabled = false;
+        startButton.focus({ preventScroll: true });
+    }
     line1.classList.remove('is-faded');
     document.getElementById('intro-text-1').textContent = '';
     document.getElementById('intro-text-2').textContent = '';
@@ -7135,7 +7218,6 @@ function startBootSequence() {
     const splashVideo = document.getElementById('splash-video');
     splashVideo.classList.remove('hidden');
     try { splashVideo.currentTime = 0; } catch {}
-    playSplashVideo();
     document.getElementById('loading-bar-wrap').classList.remove('hidden');
     document.getElementById('loading-bar-fill').style.width = '0%';
     document.getElementById('loading-percent').textContent = '0%';
@@ -7148,8 +7230,6 @@ function startBootSequence() {
     retryButton.disabled = false;
 
     updateDeviceTime();
-    preloadSplashAssets();
-    startBootIntroWithSound();
 }
 
 function enterMiami() {
@@ -7173,15 +7253,24 @@ const SNOWFLAKE_COUNT = 28;
 let menuEntered = false;
 let santaTeaserPending = false;
 let santaGiftPositioned = false;
+let santaNaughtyTimer = null;
+let santaNaughtyToken = 0;
+let santaNaughtyReturnReady = false;
+let santaDreamPending = false;
 let snowBuilt = false;
 let santaThemeBound = false;
 
 function getSantaEventPhase(now = Date.now()) {
     if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
-    if (now < SANTA_EVENT_START_MS) return 'off';
+    if (now < SANTA_TEASER_START_MS) return 'off';
+    if (now < SANTA_EVENT_START_MS) return 'teaser';
     if (now < SANTA_GIFT_START_MS) return 'naughty';
     if (now < SANTA_EVENT_END_MS) return 'christmas';
     return 'ended';
+}
+
+function isSantaEventActive(phase) {
+    return phase === 'teaser' || phase === 'naughty' || phase === 'christmas';
 }
 
 function buildSnowLayer() {
@@ -7240,7 +7329,7 @@ function updateSantaGiftButton(phase = getSantaEventPhase()) {
     const trapOpen = Boolean(modal) && !modal.classList.contains('hidden');
     const active = phase === 'naughty' || phase === 'christmas';
     const coalLocked = phase === 'naughty' && isCoalAlreadyClaimed();
-    const show = active && trapOpen && !state.santaClaim && !coalLocked;
+    const show = active && trapOpen && !state.santaClaim && !coalLocked && !isSantaNaughtyOverlayOpen();
     if (!show) santaGiftPositioned = false;
     gift.classList.toggle('hidden', !show);
     if (show && !santaGiftPositioned) positionSantaGift();
@@ -7267,7 +7356,7 @@ function playAudioElementSafely(element) {
 }
 
 function syncSantaAudio(phase = getSantaEventPhase()) {
-    const active = phase === 'naughty' || phase === 'christmas';
+    const active = isSantaEventActive(phase);
     const teaserOpen = isSantaTeaserOpen();
     const music = getSantaAudio('santa-music');
     if (music) {
@@ -7295,16 +7384,17 @@ function syncSantaAudio(phase = getSantaEventPhase()) {
 
 function updateChristmasTheme() {
     const phase = getSantaEventPhase();
-    const active = phase === 'naughty' || phase === 'christmas';
+    // Snow and hats show before the event starts too; the event itself stays off.
+    const themeActive = phase !== 'ended';
     const container = document.getElementById('game-container');
-    if (container) container.dataset.christmasTheme = active ? 'on' : 'off';
-    updateSnowLayer(active);
+    if (container) container.dataset.christmasTheme = themeActive ? 'on' : 'off';
+    updateSnowLayer(themeActive);
     ['player-santa-hat', 'trap-santa-hat'].forEach(id => {
-        document.getElementById(id)?.classList.toggle('hidden', !active);
+        document.getElementById(id)?.classList.toggle('hidden', !themeActive);
     });
     const eventLabel = document.getElementById('trap-house-event-label');
     if (eventLabel) {
-        const label = phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
+        const label = phase === 'teaser' || phase === 'naughty' ? 'Look for Santa' : phase === 'christmas' ? 'See what Santa brought me!' : '';
         eventLabel.textContent = label;
         eventLabel.classList.toggle('hidden', !label);
     }
@@ -7314,7 +7404,7 @@ function updateChristmasTheme() {
 }
 
 function handleEnterMiamiClick() {
-    if (getSantaEventPhase() === 'naughty') {
+    if (getSantaEventPhase() === 'teaser') {
         showSantaTeaser();
         return;
     }
@@ -7368,43 +7458,28 @@ function openSantaGift() {
         updateChristmasTheme();
         return;
     }
-    let title;
-    let text;
-    let iconSrc;
     if (phase === 'naughty') {
-        state.santaClaim = 'coal';
-        state.coal = true;
-        state.cash += SANTA_COAL_CASH_BONUS;
-        if (state.hasArmor) {
-            const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
-            if (extraArmorHealth > 0) {
-                state.maxHealth += extraArmorHealth;
-                state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
-            }
+        santaGiftPositioned = false;
+        if (!openSantaNaughtyAnimation()) {
+            grantSantaCoalReward();
+            return;
         }
-        markCoalBonusGranted();
-        title = 'Naughty, naughty! looks like Coal for you!';
-        text = `Santa caught you snooping and left you a lump of COAL. You got ${formatMoney(SANTA_COAL_CASH_BONUS)} cash and the "You're a bad, bad man" bonus: +20% to all weapons and armor.`;
-        iconSrc = SANTA_COAL_ICON;
-        playGameSound('hurt');
-    } else {
-        const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
-        state.santaClaim = 'gift';
-        state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
-        title = 'Merry Christmas ya filthy animal!';
-        text = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
-        iconSrc = drug.icon;
-        playGameSound('victory');
+        updateChristmasTheme();
+        return;
     }
+    const drug = DRUG_DATA[Math.floor(Math.random() * DRUG_DATA.length)];
+    state.santaClaim = 'gift';
+    state.inventory[drug.id] = (state.inventory[drug.id] ?? 0) + SANTA_GIFT_UNITS;
+    playGameSound('victory');
     santaGiftPositioned = false;
     const modal = document.getElementById('santa-gift-modal');
     if (modal) {
-        document.getElementById('santa-gift-title').textContent = title;
-        document.getElementById('santa-gift-text').textContent = text;
+        document.getElementById('santa-gift-title').textContent = 'Merry Christmas ya filthy animal!';
+        document.getElementById('santa-gift-text').textContent = `Santa left ${SANTA_GIFT_UNITS.toLocaleString('en-US')} units of ${drug.name} in your inventory.`;
         const icon = document.getElementById('santa-gift-icon');
-        if (icon) icon.src = iconSrc;
+        if (icon) icon.src = drug.icon;
         const okBtn = document.getElementById('santa-gift-ok');
-        if (okBtn) okBtn.textContent = state.santaClaim === 'coal' ? 'COAL IT IS' : 'HO HO HO';
+        if (okBtn) okBtn.textContent = 'HO HO HO';
         modal.dataset.result = state.santaClaim;
         modal.classList.remove('hidden');
         document.getElementById('santa-gift-close')?.focus({ preventScroll: true });
@@ -7412,6 +7487,135 @@ function openSantaGift() {
     updateUI();
     saveGame();
     updateChristmasTheme();
+}
+
+function getSantaCoalRewardMessage() {
+    return `Your pocket feels heavier... You got COAL, ${formatMoney(SANTA_COAL_CASH_BONUS)} cash, and the achievement "You're a bad, bad man!" (+20% to all weapons and armor).`;
+}
+
+function applySantaCoalReward() {
+    state.santaClaim = 'coal';
+    state.coal = true;
+    state.cash += SANTA_COAL_CASH_BONUS;
+    if (state.hasArmor) {
+        const extraArmorHealth = getArmorHealthBonus() - ARMOR_HEALTH_BONUS;
+        if (extraArmorHealth > 0) {
+            state.maxHealth += extraArmorHealth;
+            state.health = Math.min(state.maxHealth, state.health + extraArmorHealth);
+        }
+    }
+    markCoalBonusGranted();
+    unlockCareerBadge('bad_bad_man');
+    playGameSound('hurt');
+}
+
+function grantSantaCoalReward() {
+    applySantaCoalReward();
+    updateUI();
+    saveGame();
+    updateChristmasTheme();
+    showGameMessage(getSantaCoalRewardMessage(), 'success');
+}
+
+function isSantaNaughtyOverlayOpen() {
+    const modal = document.getElementById('santa-naughty-modal');
+    return Boolean(modal) && !modal.classList.contains('hidden');
+}
+
+function resetSantaEventOverlays() {
+    santaNaughtyToken += 1;
+    if (santaNaughtyTimer !== null) {
+        clearTimeout(santaNaughtyTimer);
+        santaNaughtyTimer = null;
+    }
+    santaNaughtyReturnReady = false;
+    santaDreamPending = false;
+    document.getElementById('santa-naughty-modal')?.classList.add('hidden');
+    const gif = document.getElementById('santa-naughty-gif');
+    if (gif) {
+        gif.removeAttribute('src');
+        gif.classList.remove('hidden');
+    }
+    const endImg = document.getElementById('santa-naughty-end');
+    if (endImg) {
+        endImg.removeAttribute('src');
+        endImg.classList.add('hidden');
+    }
+    document.getElementById('santa-naughty-return')?.classList.add('hidden');
+    document.getElementById('santa-dream-modal')?.classList.add('hidden');
+}
+
+function openSantaNaughtyAnimation() {
+    const modal = document.getElementById('santa-naughty-modal');
+    const gif = document.getElementById('santa-naughty-gif');
+    const endImg = document.getElementById('santa-naughty-end');
+    const returnBtn = document.getElementById('santa-naughty-return');
+    if (!modal || !gif || !endImg || !returnBtn) return false;
+    if (santaNaughtyTimer !== null) {
+        clearTimeout(santaNaughtyTimer);
+        santaNaughtyTimer = null;
+    }
+    const token = ++santaNaughtyToken;
+    santaNaughtyReturnReady = false;
+    santaDreamPending = false;
+    santaGiftPositioned = false;
+    gif.classList.remove('hidden');
+    gif.removeAttribute('src');
+    endImg.classList.add('hidden');
+    endImg.src = SANTA_NAUGHTY_END_IMAGE;
+    returnBtn.classList.add('hidden');
+    modal.classList.remove('hidden');
+    document.getElementById('santa-gift-btn')?.classList.add('hidden');
+    gif.src = SANTA_NAUGHTY_GIF;
+    santaNaughtyTimer = setTimeout(() => finishSantaNaughtyAnimation(token), SANTA_NAUGHTY_DURATION_MS);
+    return true;
+}
+
+function finishSantaNaughtyAnimation(token) {
+    if (token !== santaNaughtyToken) return;
+    santaNaughtyTimer = null;
+    const modal = document.getElementById('santa-naughty-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    document.getElementById('santa-naughty-gif')?.classList.add('hidden');
+    const endImg = document.getElementById('santa-naughty-end');
+    if (endImg) {
+        if (!endImg.getAttribute('src')) endImg.src = SANTA_NAUGHTY_END_IMAGE;
+        endImg.classList.remove('hidden');
+    }
+    santaNaughtyReturnReady = true;
+    const returnBtn = document.getElementById('santa-naughty-return');
+    if (returnBtn) {
+        returnBtn.classList.remove('hidden');
+        returnBtn.focus({ preventScroll: true });
+    }
+}
+
+function returnFromSantaNaughty() {
+    if (!santaNaughtyReturnReady || !isSantaNaughtyOverlayOpen()) return;
+    hideAllPopups();
+    highlightNav('market');
+    updateUI();
+    santaDreamPending = true;
+    const dream = document.getElementById('santa-dream-modal');
+    if (!dream) {
+        santaDreamPending = false;
+        return;
+    }
+    dream.classList.remove('hidden');
+    document.getElementById('santa-dream-claim-btn')?.focus({ preventScroll: true });
+}
+
+function claimSantaCoalReward() {
+    if (!santaDreamPending) return;
+    santaDreamPending = false;
+    document.getElementById('santa-dream-modal')?.classList.add('hidden');
+    if (state.santaClaim || isCoalAlreadyClaimed()) {
+        updateUI();
+        saveGame();
+        updateChristmasTheme();
+        return;
+    }
+    grantSantaCoalReward();
 }
 
 function closeSantaGiftModal() {
