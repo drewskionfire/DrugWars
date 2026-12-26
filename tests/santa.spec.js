@@ -85,6 +85,8 @@ test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all
   await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: false });
 
   await page.goto('/');
+  await expect(page.locator('#start-boot-btn')).toBeVisible();
+  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 25_000 });
   await page.locator('#enter-miami-btn').click();
 

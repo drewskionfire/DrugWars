@@ -1658,7 +1658,11 @@
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
-                <div id="intro-credits" class="intro-fade relative z-10 w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
+                <button id="start-boot-btn" type="button" onclick="startBootIntroWithSound()" class="relative z-20 flex flex-col items-center gap-2 rounded-2xl border border-emerald-300/40 bg-black/60 px-6 py-4 font-mono text-center text-[#d9ffe4] shadow-[0_0_24px_rgba(52,211,153,0.25)] backdrop-blur-sm transition-transform active:scale-95">
+                    <span class="text-sm sm:text-base font-bold uppercase tracking-[0.2em]">Tap to start</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Sound on</span>
+                </button>
+                <div id="intro-credits" class="intro-fade relative z-10 hidden w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
                     <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
                     <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>
                 </div>

@@ -6458,6 +6458,11 @@ function startSplashMusic() {
         stopSplashMusic();
         return;
     }
+    if (bootMusicWanted && !music.paused && bootMusicState === 'playing') {
+        music.muted = false;
+        music.volume = BOOT_MUSIC_VOLUME;
+        return;
+    }
     bootMusicWanted = true;
     music.muted = false;
     try { music.currentTime = 0; } catch {}
@@ -6547,7 +6552,7 @@ function primeSplashMusic(fromGesture = false) {
 }
 
 function primeSplashMusicOnGesture(event) {
-    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn')) return;
+    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn, #start-boot-btn')) return;
     const introScreen = document.getElementById('intro-screen');
     const bootScreen = document.getElementById('boot-screen');
     if (!introScreen || !bootScreen) return;
@@ -7036,7 +7041,9 @@ function startBootIntroWithSound() {
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    primeSplashMusic();
+    startSplashMusic();
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -7143,7 +7150,6 @@ function startBootSequence() {
     }
     stopBootTimers();
     stopSplashMusic();
-    const session = bootSession;
     const bootScreen = document.getElementById('boot-screen');
     const introScreen = document.getElementById('intro-screen');
     const splashScreen = document.getElementById('splash-screen');
@@ -7154,8 +7160,14 @@ function startBootSequence() {
     bootIntroStarted = false;
     bootScreen.classList.remove('hidden');
     introScreen.classList.remove('hidden');
-    credits.classList.remove('hidden');
+    credits.classList.add('hidden');
     credits.classList.remove('is-faded');
+    const startButton = document.getElementById('start-boot-btn');
+    if (startButton) {
+        startButton.classList.remove('hidden');
+        startButton.disabled = false;
+        startButton.focus({ preventScroll: true });
+    }
     line1.classList.remove('is-faded');
     document.getElementById('intro-text-1').textContent = '';
     document.getElementById('intro-text-2').textContent = '';
@@ -7179,7 +7191,6 @@ function startBootSequence() {
     retryButton.disabled = false;
 
     updateDeviceTime();
-    startBootIntroWithSound();
 }
 
 function enterMiami() {
