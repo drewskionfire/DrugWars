@@ -301,6 +301,15 @@
                 </div>
                 <p class="text-[9px] text-slate-400 mt-1">-10% fight odds. -10% chance to run from police.</p>
             </div>
+
+            <!-- Addiction Row -->
+            <div id="addiction-status-row" class="hidden card-3d p-2 rounded-xl border-rose-600/70">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-rose-300">ADDICTED: <span id="stat-addiction-drug">HEROIN</span></span>
+                    <span id="stat-addiction-timer" class="text-rose-200">DOSE IN 20:00</span>
+                </div>
+                <p id="stat-addiction-note" class="text-[9px] text-slate-400 mt-1">Take more or risk running out. Only a Rehab Center can cure addiction.</p>
+            </div>
         </div>
 
         <!-- Live Events / Ticker -->
@@ -445,6 +454,8 @@
                 <div id="modal-high-info" class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 text-[10px] leading-snug">
                     <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (USE IN TRAP HOUSE)</p>
                     <p id="modal-high-range" class="font-bold text-amber-100 mt-0.5">ACTIVE DAY 1–2 • ENDS ON DAY 3</p>
+                    <p id="modal-high-come-down" class="font-bold text-rose-200 mt-0.5">COME-DOWN — 1 DAY</p>
+                    <p id="modal-high-addiction" class="hidden font-bold text-rose-300 mt-0.5">HIGHLY ADDICTIVE — 3 DAYS IN A ROW CAN CAUSE ADDICTION</p>
                     <p id="modal-high-tolerance" class="hidden font-bold text-amber-300 mt-0.5">TOLERANCE — REPEAT DOSE GIVES 50% EFFECT</p>
                     <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +25% sale prices in other cities</p>
                     <p id="modal-high-downside" class="text-rose-300">Downside: -8 health each day</p>
@@ -1540,7 +1551,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight odds and escape chance drop 10%. Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row. While addicted, a reminder comes every 20 minutes to take more. If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends. Only a Rehab Center can cure an addiction. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1601,6 +1612,51 @@
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-shield"></use></svg>
                 <span class="text-[8px] leading-[13px] font-extrabold tracking-wide whitespace-nowrap">GUN SHOP</span>
             </button>
+        </div>
+
+        <!-- Addiction Reminder Modal -->
+        <div id="addiction-reminder-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[59] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="addiction-reminder-title" aria-describedby="addiction-reminder-text">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4 border border-rose-700/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="addiction-reminder-title" class="text-base font-extrabold text-rose-200 tracking-wide uppercase">ADDICTION REMINDER</h2>
+                        <p class="text-[10px] text-slate-400">You need another dose.</p>
+                    </div>
+                </div>
+                <p id="addiction-reminder-text" class="text-[11px] text-slate-300 leading-snug">You are addicted to HEROIN. Take more now to hold off the craving.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="addiction-reminder-later-btn" type="button" onclick="dismissAddictionReminder()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">LATER</button>
+                    <button id="addiction-take-btn" type="button" onclick="takeAddictionDose()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">TAKE 1</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Addiction Warning Modal -->
+        <div id="addiction-warning-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[59] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="addiction-warning-title" aria-describedby="addiction-warning-text">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4 border border-rose-700/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="addiction-warning-title" class="text-base font-extrabold text-rose-200 tracking-wide uppercase">OUT OF HEROIN</h2>
+                        <p class="text-[10px] text-rose-300 font-bold uppercase">Addiction warning</p>
+                    </div>
+                </div>
+                <p id="addiction-warning-text" class="text-[11px] text-slate-300 leading-snug">You are addicted to HEROIN and have none left. Buy more or go to a Rehab Center before the timer ends, or your health drops to 0 and you die.</p>
+                <div class="text-center card-3d rounded-xl py-3">
+                    <p class="text-[10px] text-slate-400 uppercase tracking-wide">Time left to act</p>
+                    <p id="addiction-warning-timer" class="text-2xl font-black text-rose-400">10:00</p>
+                </div>
+                <button id="addiction-buy-btn" type="button" onclick="goBuyAddictionDrug()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">BUY MORE</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="addiction-rehab-btn" type="button" disabled class="btn-3d btn-3d-slate w-full py-3 text-slate-500 font-extrabold rounded-xl text-[10px] tracking-wider uppercase">REHAB CENTER SOON</button>
+                    <button id="addiction-warning-dismiss-btn" type="button" onclick="dismissAddictionWarning()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">OK</button>
+                </div>
+            </div>
         </div>
 
         <!-- Restart Confirmation Modal -->

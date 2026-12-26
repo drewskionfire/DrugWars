@@ -473,8 +473,10 @@ test('factions: each state has one faction that starts neutral with a custom exc
         name: 'PURE FLAKE',
         price: 32000,
         icon: './assets/drug-icons/png/pure-flake.png',
+        classification: 'high',
         high: {
           days: 3,
+          comeDownDays: 1,
           bonus: '+30% fight odds',
           downside: '+15% police raid chance, fines 25% higher',
           effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 },
@@ -489,8 +491,10 @@ test('factions: each state has one faction that starts neutral with a custom exc
         name: 'SYRUP',
         price: 9000,
         icon: './assets/drug-icons/png/syrup.png',
+        classification: 'medium',
         high: {
           days: 3,
+          comeDownDays: 1,
           bonus: '+30% respect from sales',
           downside: '-15% fight odds',
           effects: { respectMult: 1.30, fightBonus: -0.15 },
@@ -505,8 +509,10 @@ test('factions: each state has one faction that starts neutral with a custom exc
         name: 'RED ROCK',
         price: 16000,
         icon: './assets/drug-icons/png/red-rock.png',
+        classification: 'high',
         high: {
           days: 4,
+          comeDownDays: 1,
           bonus: 'Fines 45% lower',
           downside: '+10% police raid chance',
           effects: { fineMult: 0.55, raidDelta: 0.10 },
@@ -521,8 +527,10 @@ test('factions: each state has one faction that starts neutral with a custom exc
         name: 'MOONSHINE',
         price: 12000,
         icon: './assets/drug-icons/png/moonshine.png',
+        classification: 'medium',
         high: {
           days: 3,
+          comeDownDays: 1,
           bonus: '+25% fight odds',
           downside: '-10% escape chance',
           effects: { fightBonus: 0.25, escapeBonus: -0.10 },
