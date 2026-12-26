@@ -56,10 +56,10 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-credits')).toBeVisible();
   await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
 
-  // The tap primes the music loop muted so it is unlocked before the splash screen opens.
+  // The tap starts the music at once and it keeps playing through the intro.
   await expect.poll(async () => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && music.muted && music.currentTime > 0;
+    return !music.paused && !music.muted && music.currentTime > 0;
   }), { timeout: 3000 }).toBe(true);
 
   // "Produced by" types out, pauses, and fades.
@@ -163,7 +163,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
     { timeout: 2000 }
   ).toBeGreaterThan(initialPercent + 5);
 
-  // Splash music: the loop primed by the tap becomes audible when the splash opens.
+  // Splash music: the loop started by the tap keeps playing on the loading screen.
   const initialMusic = await getMusicState();
   expect(initialMusic.src).toBe('./assets/media/splash-music.mp3');
   expect(initialMusic.loop).toBe(true);
@@ -501,7 +501,7 @@ function getMusicStateForRetry(page) {
   });
 }
 
-test('Tap to start unlocks the splash music muted during the intro and plays it on the loading screen', async ({ page }) => {
+test('Tap to start plays the splash music during the intro and keeps it playing on the loading screen', async ({ page }) => {
   test.setTimeout(35_000);
   await page.addInitScript(() => {
     let gestureActive = false;
@@ -532,14 +532,21 @@ test('Tap to start unlocks the splash music muted during the intro and plays it 
     return { paused: music.paused, state: bootMusicState, introStarted: bootIntroStarted };
   })).toEqual({ paused: true, state: 'off', introStarted: false });
 
-  // The tap starts the music muted inside the gesture so playback is unlocked.
+  // The tap starts the music unmuted inside the gesture, so it plays during the intro.
   await page.locator('#start-boot-btn').click();
   await expect.poll(() => page.evaluate(() => {
     const music = document.getElementById('splash-music');
-    return !music.paused && music.muted && music.currentTime > 0;
+    return !music.paused && !music.muted && music.currentTime > 0 && bootMusicState === 'playing';
   }), { timeout: 3000 }).toBe(true);
+  const introMusic = await page.evaluate(() => {
+    const music = document.getElementById('splash-music');
+    return { paused: music.paused, muted: music.muted, currentTime: music.currentTime, state: bootMusicState };
+  });
+  expect(introMusic.paused).toBe(false);
+  expect(introMusic.muted).toBe(false);
+  expect(introMusic.state).toBe('playing');
 
-  // When the loading screen opens, the primed loop becomes audible from the start.
+  // When the loading screen opens, the same loop keeps playing and is never reloaded.
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(() => page.evaluate(() => {
     const music = document.getElementById('splash-music');
@@ -560,6 +567,6 @@ test('Tap to start unlocks the splash music muted during the intro and plays it 
   });
   expect(loadingMusic.paused).toBe(false);
   expect(loadingMusic.muted).toBe(false);
-  expect(loadingMusic.currentTime).toBeGreaterThan(splashMusic.currentTime);
+  expect(loadingMusic.currentTime).toBeGreaterThan(introMusic.currentTime);
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 3000 });
 });

@@ -6365,13 +6365,11 @@ let splashPreloadPromise = null;
 let splashMusicPausedInBackground = false;
 let splashMusicFadeTimer = null;
 let splashMusicFadeEndTimer = null;
-let splashMusicPriming = false;
-let splashMusicPrimeToken = 0;
-let splashMusicUnlocked = false;
 let introKeyAudio = null;
 let introKeyNoise = null;
 let introKeyUnlockAt = 0;
 let introKeyPrimed = false;
+let introKeyResumePending = false;
 let gameSoundMuted = loadSoundMutedPreference();
 let lastGameSound = null;
 let gameSoundCount = 0;
@@ -6497,7 +6495,8 @@ function startSplashMusic() {
         stopSplashMusic();
         return;
     }
-    if (bootMusicWanted && !music.paused && bootMusicState === 'playing') {
+    // The tap already started the loop: keep it playing and only make sure it is audible.
+    if (bootMusicWanted && !music.paused) {
         music.muted = false;
         music.volume = BOOT_MUSIC_VOLUME;
         return;
@@ -6548,62 +6547,10 @@ function handleSplashVisibilityChange() {
     }
 }
 
-function primeSplashMusic(fromGesture = false) {
-    if (gameSoundMuted) return;
-    if (splashMusicUnlocked || bootMusicWanted || bootMusicState !== 'off') return;
-    if (splashMusicPriming && !fromGesture) return;
-    const music = document.getElementById('splash-music');
-    if (!music) return;
-    splashMusicPriming = true;
-    const token = ++splashMusicPrimeToken;
-    music.muted = true;
-    music.volume = 0;
-    let attempt;
-    try {
-        attempt = music.play();
-    } catch {
-        if (token === splashMusicPrimeToken) {
-            splashMusicPriming = false;
-            music.muted = false;
-            music.volume = BOOT_MUSIC_VOLUME;
-        }
-        return;
-    }
-    const finish = unlocked => {
-        if (token !== splashMusicPrimeToken) return;
-        splashMusicPriming = false;
-        if (unlocked) {
-            splashMusicUnlocked = true;
-            return;
-        }
-        if (!bootMusicWanted && bootMusicState === 'off') {
-            music.pause();
-            music.muted = false;
-            try { music.currentTime = 0; } catch {}
-            music.volume = BOOT_MUSIC_VOLUME;
-        }
-    };
-    if (attempt && typeof attempt.then === 'function') {
-        attempt.then(() => finish(true)).catch(() => finish(false));
-    } else {
-        finish(true);
-    }
-}
-
-function primeSplashMusicOnGesture(event) {
-    if (event.target && event.target.closest && event.target.closest('#skip-boot-btn, #start-boot-btn')) return;
-    const introScreen = document.getElementById('intro-screen');
-    const bootScreen = document.getElementById('boot-screen');
-    if (!introScreen || !bootScreen) return;
-    if (introScreen.classList.contains('hidden') || bootScreen.classList.contains('hidden')) return;
-    primeSplashMusic(true);
-}
-
 function initSplashMusic() {
     const splashScreen = document.getElementById('splash-screen');
     if (!splashScreen) return;
     document.addEventListener('visibilitychange', handleSplashVisibilityChange);
-    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, primeSplashMusicOnGesture));
     splashScreen.addEventListener('pointerdown', event => {
         if (event.target.closest('#enter-miami-btn')) return;
         playSplashVideo();
@@ -6682,8 +6629,8 @@ function waitForSplashMusic(forceReload = false) {
         const onError = () => finish(false);
         audio.addEventListener('canplay', onCanPlay);
         audio.addEventListener('error', onError);
-        // Never reload music that already started: the tap primes it muted during the intro.
-        const started = splashMusicUnlocked || bootMusicWanted || !audio.paused || audio.currentTime > 0;
+        // Never reload music that already started on the tap: it plays through the intro and loading screen.
+        const started = bootMusicWanted || bootMusicState !== 'off' || !audio.paused || audio.currentTime > 0;
         if (forceReload || (!started && audio.networkState !== HTMLMediaElement.NETWORK_LOADING)) {
             audio.load();
         }
@@ -6789,12 +6736,27 @@ function initIntroKeyAudio() {
     ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, unlockIntroKeyAudio, { capture: true, passive: true }));
 }
 
-function playIntroKeyClick(strength = 1) {
+function playIntroKeyClick(strength = 1, retried = false) {
     if (gameSoundMuted) return;
     const ctx = getIntroKeyAudio();
     if (!ctx) return;
     if (ctx.state !== 'running') {
         if (performance.now() - introKeyUnlockAt > 500) unlockIntroKeyAudio();
+        // If the browser paused the audio context, resume it and play this click once it runs.
+        if (!retried && !introKeyResumePending) {
+            introKeyResumePending = true;
+            try {
+                const attempt = ctx.resume();
+                const done = () => {
+                    introKeyResumePending = false;
+                    if (ctx.state === 'running') playIntroKeyClick(strength, true);
+                };
+                if (attempt && typeof attempt.then === 'function') attempt.then(done).catch(() => { introKeyResumePending = false; });
+                else done();
+            } catch {
+                introKeyResumePending = false;
+            }
+        }
         return;
     }
     const level = BOOT_KEY_CLICK_VOLUME * strength;
@@ -7082,8 +7044,8 @@ function startBootIntroWithSound() {
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    // Prime the splash music muted inside the tap, then unmute it when the loading screen opens.
-    primeSplashMusic(true);
+    // Start the splash music unmuted inside the tap so it plays during the intro and loading screen.
+    startSplashMusic();
     const startButton = document.getElementById('start-boot-btn');
     if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
