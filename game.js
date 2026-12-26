@@ -6682,7 +6682,9 @@ function waitForSplashMusic(forceReload = false) {
         const onError = () => finish(false);
         audio.addEventListener('canplay', onCanPlay);
         audio.addEventListener('error', onError);
-        if (forceReload || audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+        // Never reload music that already started: the tap primes it muted during the intro.
+        const started = splashMusicUnlocked || bootMusicWanted || !audio.paused || audio.currentTime > 0;
+        if (forceReload || (!started && audio.networkState !== HTMLMediaElement.NETWORK_LOADING)) {
             audio.load();
         }
     });
@@ -7080,7 +7082,8 @@ function startBootIntroWithSound() {
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    startSplashMusic();
+    // Prime the splash music muted inside the tap, then unmute it when the loading screen opens.
+    primeSplashMusic(true);
     const startButton = document.getElementById('start-boot-btn');
     if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
