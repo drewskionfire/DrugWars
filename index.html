@@ -243,11 +243,11 @@
                     <span class="text-slate-400 font-medium">Coat:</span>
                     <span id="stat-coat" class="font-bold text-amber-400">0 / 100</span>
                 </div>
-                <button id="clinic-stat-btn" type="button" onclick="openClinicModal()" aria-label="Open Street Clinic" title="Open Street Clinic" class="flex items-center gap-1 justify-center min-w-0 -mx-1 px-1 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 cursor-pointer">
+                <div class="flex items-center gap-1 justify-center min-w-0">
                     <svg class="icon w-3.5 h-3.5 text-rose-500 fill-rose-500/30" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <span class="text-slate-400 font-medium">HP:</span>
                     <span id="stat-health" class="font-bold text-rose-400 whitespace-nowrap">100/100</span>
-                </button>
+                </div>
                 <div class="flex items-center gap-1 justify-end">
                     <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-shield"></use></svg>
                     <span id="stat-weapon" class="font-bold text-slate-300 truncate">No Weapon</span>
@@ -716,6 +716,7 @@
             </div>
 
             <div class="flex-1 space-y-3 overflow-y-auto custom-scroll pr-1">
+                <img id="gun-shop-banner" src="./assets/media/gun-shop.jpg" width="1200" height="800" alt="Gun shop with rifles, handguns, and body armor" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
                     <div>
                         <h4 class="font-bold text-slate-200 text-sm">.38 Special Revolver</h4>
@@ -1496,7 +1497,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. The clinic shows the fee for every drug at your level. A cure removes the high at once, heals no health, and starts no come-down.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap CLINIC in the bottom menu to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. The clinic shows the fee for every drug at your level. A cure removes the high at once, heals no health, and starts no come-down.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1570,9 +1571,13 @@
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-landmark"></use></svg>
                 <span class="text-[9px] font-extrabold tracking-wide">BANK</span>
             </button>
+            <button onclick="setActiveTab('clinic')" id="nav-clinic" class="btn-3d btn-3d-slate flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
+                <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-heart"></use></svg>
+                <span class="text-[9px] font-extrabold tracking-wide">CLINIC</span>
+            </button>
             <button onclick="setActiveTab('guns')" id="nav-guns" class="btn-3d btn-3d-slate flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-shield"></use></svg>
-                <span class="text-[9px] font-extrabold tracking-wide">GUN SHOP</span>
+                <span class="text-[8px] leading-[13px] font-extrabold tracking-wide whitespace-nowrap">GUN SHOP</span>
             </button>
         </div>
 

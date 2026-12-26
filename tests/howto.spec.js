@@ -50,7 +50,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('In Free Play, the bank pays no interest.');
   await expect(modal).toContainText('Cash in your pocket does not earn interest.');
   await expect(modal).toContainText('Your bank balance counts toward your final score and your loan limit.');
-  await expect(modal).toContainText('Tap HP to visit the Street Clinic');
+  await expect(modal).toContainText('Tap CLINIC in the bottom menu to visit the Street Clinic');
   await expect(modal).toContainText('$1,500 and 1 day');
   await expect(modal).toContainText('The day still adds debt interest, adds bank interest, and advances your high or come-down.');
   await expect(modal).toContainText('In Free Play, the day adds no debt interest and no bank interest.');

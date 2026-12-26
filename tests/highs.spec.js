@@ -91,7 +91,7 @@ async function tradeInMarket(page, drugName, mode, qty) {
 async function openClinic(page) {
   const dismiss = page.locator('#game-message-close');
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
 }
 

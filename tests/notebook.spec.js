@@ -245,7 +245,7 @@ test('price notebook updates the current city after a clinic day', async ({ page
     Math.random = () => 0.5;
   });
 
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await page.locator('#clinic-heal-btn').click();
   await expect(page.locator('#clinic-modal')).toBeHidden();

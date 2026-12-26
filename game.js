@@ -5126,7 +5126,7 @@ function getClinicAvailability() {
 function openClinicModal() {
     hideAllPopups();
     document.getElementById('clinic-modal').classList.remove('hidden');
-    highlightNav('market');
+    highlightNav('clinic');
     renderClinicState();
 }
 
@@ -5355,7 +5355,7 @@ function hideAllPopups() {
 }
 
 function highlightNav(tab) {
-    const tabs = ['market', 'travel', 'shark', 'bank', 'guns'];
+    const tabs = ['market', 'travel', 'shark', 'bank', 'clinic', 'guns'];
     tabs.forEach(t => {
         const btn = document.getElementById(`nav-${t}`);
         if (!btn) return;
@@ -5374,6 +5374,7 @@ function setActiveTab(tab) {
     if (tab === 'travel') openTravelModal();
     if (tab === 'shark') openLoanSharkModal();
     if (tab === 'bank') openBankModal();
+    if (tab === 'clinic') openClinicModal();
     if (tab === 'guns') openGunShopModal();
 }
 

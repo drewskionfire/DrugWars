@@ -1481,6 +1481,10 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   });
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
+  const banner = page.locator('#gun-shop-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await page.locator('#gun-modal .overflow-y-auto').evaluate(el => el.firstElementChild?.id)).toBe('gun-shop-banner');
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');
@@ -1507,7 +1511,7 @@ test('avatar: losing a fight shows the shot face, which stays until a clinic vis
   await page.waitForTimeout(2300);
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: shot');
   await page.evaluate(() => { state.cash = 5000; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
   await page.locator('#clinic-heal-btn').click();
   await expect(page.locator('#clinic-modal')).toBeHidden();
@@ -1524,7 +1528,7 @@ test('avatar: a shot wound during come-down shows the sick face with a bullet ho
   await expect(page.locator('#player-avatar')).toHaveAttribute('src', './assets/avatars/avatar-sick-128.png');
   expect(await page.locator('#player-avatar').evaluate(avatar => avatar.parentElement.classList.contains('has-shot-wound'))).toBe(true);
   await page.evaluate(() => { state.cash = 5000; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
   await page.locator('#clinic-heal-btn').click();
   await expect(page.locator('#clinic-modal')).toBeHidden();
@@ -1790,7 +1794,9 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
   await expect(page.locator('#stat-health')).toHaveText('20/100');
   await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: worried');
 
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#stat-health').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   expect(await readVisibleModals(page)).toEqual(['clinic-modal']);
   await expect(page.locator('#clinic-hp-current')).toHaveText('20/100');
@@ -1827,7 +1833,7 @@ test('clinic: full checkup costs $1,500 and 1 day, heals health, and advances in
 
 test('clinic: checkup is blocked at full health and without enough cash, and ends the run on day 30', async ({ page }) => {
   await page.evaluate(() => { state.health = 100; state.cash = 2000; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-heal-label')).toHaveText('HEALTH IS FULL');
   await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
@@ -1837,7 +1843,7 @@ test('clinic: checkup is blocked at full health and without enough cash, and end
   await expect(page.locator('#clinic-modal')).toBeHidden();
 
   await page.evaluate(() => { state.health = 40; state.cash = 1499; state.day = 2; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-heal-label')).toHaveText('NOT ENOUGH CASH');
   await expect(page.locator('#clinic-heal-btn')).toBeDisabled();
   await expect(page.locator('#clinic-note')).toHaveText('You need $1,500 in cash for a checkup.');
@@ -1849,7 +1855,7 @@ test('clinic: checkup is blocked at full health and without enough cash, and end
   // Day 30 uses the same rule as travel: the checkup spends the last day and
   // the run ends after it.
   await page.evaluate(() => { state.health = 40; state.cash = 2000; state.day = 30; updateUI(); });
-  await page.locator('#clinic-stat-btn').click();
+  await page.locator('#nav-clinic').click();
   await expect(page.locator('#clinic-modal')).toBeVisible();
   await expect(page.locator('#clinic-heal-label')).toHaveText('FULL CHECKUP — $1,500 + 1 DAY');
   await expect(page.locator('#clinic-heal-btn')).toBeEnabled();
