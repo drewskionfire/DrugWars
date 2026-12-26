@@ -115,7 +115,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry.');
   await expect(modal).toContainText('Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose).');
   await expect(modal).toContainText('Using a different drug replaces the current high.');
-  await expect(modal).toContainText('When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%.');
+  await expect(modal).toContainText("When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight odds and escape chance drop 10%.");
+  await expect(modal).toContainText('Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row.');
+  await expect(modal).toContainText('While addicted, a reminder comes every 20 minutes to take more.');
+  await expect(modal).toContainText('If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends.');
+  await expect(modal).toContainText('Only a Rehab Center can cure an addiction.');
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
   await expect(modal).toContainText('You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');

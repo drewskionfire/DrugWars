@@ -147,6 +147,7 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   const drugs = await page.evaluate(() => getAllDrugs().map(drug => ({
     id: drug.id,
     name: drug.name,
+    classification: drug.classification,
     high: drug.high,
   })));
 
@@ -160,6 +161,9 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
     expect(Number.isInteger(drug.high.days), `${drug.id} days`).toBe(true);
     expect(drug.high.days).toBeGreaterThanOrEqual(2);
     expect(drug.high.days).toBeLessThanOrEqual(4);
+    expect(['low', 'medium', 'high'], `${drug.id} classification`).toContain(drug.classification);
+    expect(Number.isInteger(drug.high.comeDownDays), `${drug.id} come-down days`).toBe(true);
+    expect(drug.high.comeDownDays, `${drug.id} default come-down`).toBe(1);
     expect(typeof drug.high.bonus).toBe('string');
     expect(drug.high.bonus.length).toBeGreaterThan(0);
     expect(typeof drug.high.downside).toBe('string');
@@ -204,6 +208,8 @@ test('buying does not start a high; TEST YOUR STASH uses 1 unit, starts the high
   await expect(weedRow).toContainText('x2');
   await expect(weedRow).toContainText('2 DAYS • Bonus: +20% fight odds');
   await expect(weedRow).toContainText('Downside: +5% police raid chance');
+  await expect(weedRow).toContainText('Come-down: 1 DAY');
+  await expect(weedRow).not.toContainText('HIGHLY ADDICTIVE');
   await expect(weedRow.getByRole('button', { name: 'USE 1 WEED' })).toBeVisible();
   await weedRow.getByRole('button', { name: 'USE 1 WEED' }).click();
   await expect(page.locator('#stash-tester')).toBeHidden();
@@ -356,6 +362,9 @@ test('trade sheet shows the high duration, bonus, and downside before you buy', 
   await expect(page.locator('#trade-modal')).toBeVisible();
   await expect(page.locator('#modal-high-title')).toHaveText('HIGH — 3 DAYS (USE IN TRAP HOUSE)');
   await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 1–3 • ENDS ON DAY 4');
+  await expect(page.locator('#modal-high-come-down')).toHaveText('COME-DOWN — 1 DAY');
+  await expect(page.locator('#modal-high-addiction')).toBeVisible();
+  await expect(page.locator('#modal-high-addiction')).toHaveText('HIGHLY ADDICTIVE — 3 DAYS IN A ROW CAN CAUSE ADDICTION');
   await expect(page.locator('#modal-high-tolerance')).toBeHidden();
   await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +25% sale prices in other cities');
   await expect(page.locator('#modal-high-downside')).toHaveText('Downside: -8 health each day');
@@ -374,6 +383,8 @@ test('trade sheet shows the high duration, bonus, and downside before you buy', 
   await weedCard.getByRole('button', { name: 'BUY', exact: true }).click();
   await expect(page.locator('#modal-high-title')).toHaveText('HIGH — 2 DAYS (USE IN TRAP HOUSE)');
   await expect(page.locator('#modal-high-range')).toHaveText('ACTIVE DAYS 1–2 • ENDS ON DAY 3');
+  await expect(page.locator('#modal-high-come-down')).toHaveText('COME-DOWN — 1 DAY');
+  await expect(page.locator('#modal-high-addiction')).toBeHidden();
   await expect(page.locator('#modal-high-bonus')).toHaveText('Bonus: +20% fight odds');
   await expect(page.locator('#modal-high-downside')).toHaveText('Downside: +5% police raid chance');
   // MIAMI: fight odds 15% + 20% = 35%; raid chance 40% + 5% = 45%.
@@ -1400,4 +1411,289 @@ test('a save with a broken high falls back to a new run', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expect((await readState(page)).high).toBeNull();
+});
+
+test('each drug has its own come-down days, and a 3-day come-down lasts 3 travel days', async ({ page }) => {
+  const defaults = await page.evaluate(() => getAllDrugs().map(drug => ({
+    id: drug.id,
+    classification: drug.classification,
+    comeDownDays: getComeDownDays(drug),
+  })));
+  for (const drug of defaults) {
+    expect(['low', 'medium', 'high'], `${drug.id} classification`).toContain(drug.classification);
+    expect(drug.comeDownDays, `${drug.id} default come-down`).toBe(1);
+  }
+
+  // Give WEED a 3-day come-down and check the day count and the status row.
+  await page.evaluate(() => {
+    findDrug('weed').high.comeDownDays = 3;
+    state.cash = 100000;
+    updateUI();
+  });
+  await buyDrug(page, 'WEED', 1);
+  await useStashDrug(page, 'WEED');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await travelWithoutRaid(page, 'KEY LARGO');
+  let s = await readState(page);
+  expect(s.high).toBeNull();
+  expect(s.comeDown).toBe(3);
+  await expect(page.locator('#come-down-row')).toBeVisible();
+  await expect(page.locator('#stat-come-down-days')).toHaveText('3 DAYS LEFT');
+  await expect(page.locator('#high-chip-days')).toHaveText('3 DAYS LEFT');
+  expect(await page.evaluate(() => getPoliceEscapeChance('FT. LAUDERDALE'))).toBeCloseTo(0.50, 5);
+
+  await travelWithoutRaid(page, 'PALM BAY');
+  s = await readState(page);
+  expect(s.comeDown).toBe(2);
+  await expect(page.locator('#stat-come-down-days')).toHaveText('2 DAYS LEFT');
+  await travelWithoutRaid(page, 'TALLAHASSEE');
+  s = await readState(page);
+  expect(s.comeDown).toBe(1);
+  await travelWithoutRaid(page, 'JACKSONVILLE');
+  s = await readState(page);
+  expect(s.comeDown).toBe(0);
+  await expect(page.locator('#come-down-row')).toBeHidden();
+});
+
+test('addiction: 3 days in a row of a highly addictive drug adds ADDICTED status; a low-class drug does not', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+
+  // WEED is low class: 3 days in a row does not cause addiction.
+  await buyDrug(page, 'WEED', 3);
+  await useStashDrug(page, 'WEED');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await useStashDrug(page, 'WEED');
+  await travelWithoutRaid(page, 'KEY LARGO');
+  await useStashDrug(page, 'WEED');
+  expect(await page.evaluate(() => ({ addiction: state.addiction, streak: state.addictiveStreak }))).toEqual({ addiction: null, streak: null });
+  await expect(page.locator('#addiction-status-row')).toBeHidden();
+
+  // HEROIN is highly addictive: 2 days in a row is not enough.
+  await buyDrug(page, 'HEROIN', 4);
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'PALM BAY');
+  await useStashDrug(page, 'HEROIN');
+  expect(await page.evaluate(() => state.addiction)).toBeNull();
+  expect(await page.evaluate(() => state.addictiveStreak)).toEqual({ drugId: 'heroin', day: 4, streak: 2 });
+  await expect(page.locator('#addiction-status-row')).toBeHidden();
+
+  // The third day in a row makes the player Addicted to HEROIN.
+  await travelWithoutRaid(page, 'TALLAHASSEE');
+  await openTrapHouse(page);
+  await page.locator('#test-stash-btn').click();
+  await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
+  await expect(page.locator('#stash-tester')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Used 1 HEROIN. You are now ADDICTED to HEROIN!');
+  await closeTrapHouse(page);
+  const hooked = await page.evaluate(() => ({
+    addiction: state.addiction,
+    streak: state.addictiveStreak,
+    inventory: state.inventory.heroin,
+  }));
+  expect(hooked.addiction).toMatchObject({ drugId: 'heroin', outOfStockSince: null });
+  expect(hooked.streak).toEqual({ drugId: 'heroin', day: 5, streak: 3 });
+  expect(hooked.inventory).toBe(1);
+  await expect(page.locator('#addiction-status-row')).toBeVisible();
+  await expect(page.locator('#stat-addiction-drug')).toHaveText('HEROIN');
+  await expect(page.locator('#stat-addiction-timer')).toHaveText(/DOSE IN \d{2}:\d{2}/);
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+
+  // A gap day resets the streak.
+  const gap = await page.evaluate(() => {
+    state.addiction = null;
+    state.addictiveStreak = { drugId: 'heroin', day: 5, streak: 2 };
+    state.day = 7;
+    trackAddictiveDrugUse(findDrug('heroin'));
+    const result = { ...state.addictiveStreak, addiction: state.addiction };
+    state.addictiveStreak = null;
+    return result;
+  });
+  expect(gap).toEqual({ drugId: 'heroin', day: 7, streak: 1, addiction: null });
+});
+
+test('addiction: a reminder comes every 20 minutes, TAKE 1 uses a unit, and the status saves', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+  await buyDrug(page, 'HEROIN', 5);
+  // Use HEROIN on days 1, 2, and 3 to become addicted, with 2 units left.
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'KEY LARGO');
+  await useStashDrug(page, 'HEROIN');
+  const start = await page.evaluate(() => ({ addiction: { ...state.addiction }, inventory: state.inventory.heroin, reminderMs: ADDICTION_REMINDER_MS }));
+  expect(start.addiction.drugId).toBe('heroin');
+  expect(start.inventory).toBe(2);
+  expect(start.reminderMs).toBe(20 * 60 * 1000);
+
+  // No reminder before 20 minutes.
+  await page.evaluate(t => checkAddictionTimers(t), start.addiction.lastReminderAt + start.reminderMs - 1);
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+
+  // At 20 minutes the reminder modal opens.
+  await page.evaluate(t => checkAddictionTimers(t), start.addiction.lastReminderAt + start.reminderMs);
+  await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
+  await expect(page.locator('#addiction-reminder-title')).toHaveText('ADDICTION: HEROIN');
+  await expect(page.locator('#addiction-reminder-text')).toHaveText('You are addicted to HEROIN. Take more now to hold off the craving.');
+  await expect(page.locator('#addiction-take-btn')).toHaveText('TAKE 1 HEROIN');
+
+  await page.locator('#addiction-take-btn').click();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  const after = await page.evaluate(() => ({
+    high: { ...state.high },
+    inventory: state.inventory.heroin,
+    addiction: { ...state.addiction },
+    message: document.getElementById('game-message-text').textContent,
+  }));
+  expect(after.high).toEqual({ drugId: 'heroin', remaining: 4, dose: 3, city: 'KEY LARGO' });
+  expect(after.inventory).toBe(1);
+  expect(after.addiction.outOfStockSince).toBeNull();
+  expect(after.addiction.lastReminderAt).toBeGreaterThan(start.addiction.lastReminderAt);
+  expect(after.message).toBe('Took 1 HEROIN. High active for 4 days.');
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+
+  // The addiction and the streak are saved with the run.
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved.addiction).toMatchObject({ drugId: 'heroin', outOfStockSince: null });
+  expect(saved.addictiveStreak).toEqual({ drugId: 'heroin', day: 3, streak: 3 });
+
+  // Reload resumes the addiction and shows the status row.
+  await page.reload();
+  await expect(page.locator('#day-text')).toHaveText('DAY 3 / 30');
+  await expect(page.locator('#addiction-status-row')).toBeVisible();
+  await expect(page.locator('#stat-addiction-drug')).toHaveText('HEROIN');
+  const restored = await page.evaluate(() => ({ drugId: state.addiction.drugId, inventory: state.inventory.heroin }));
+  expect(restored).toEqual({ drugId: 'heroin', inventory: 1 });
+});
+
+test('addiction: running out shows the warning, buying clears it, and 10 minutes without the drug ends the run', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+  await buyDrug(page, 'HEROIN', 3);
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'KEY LARGO');
+
+  // The third day in a row uses the last unit, so the warning modal opens at once.
+  await openTrapHouse(page);
+  await page.locator('#test-stash-btn').click();
+  await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-title')).toHaveText('OUT OF HEROIN');
+  await expect(page.locator('#addiction-warning-text')).toHaveText('You are addicted to HEROIN and have none left. Buy more or go to a Rehab Center before the timer ends, or your health drops to 0 and you die.');
+  await expect(page.locator('#addiction-warning-timer')).toHaveText('10:00');
+  await expect(page.locator('#addiction-rehab-btn')).toBeDisabled();
+  const out = await page.evaluate(() => ({ addiction: { ...state.addiction }, health: state.health, deathMs: ADDICTION_DEATH_MS }));
+  expect(out.addiction).toMatchObject({ drugId: 'heroin' });
+  expect(typeof out.addiction.outOfStockSince).toBe('number');
+  expect(out.health).toBeGreaterThan(0);
+  expect(out.deathMs).toBe(10 * 60 * 1000);
+
+  // The warning comes back when the player dismisses it and stays on the main screen.
+  await page.locator('#addiction-warning-dismiss-btn').click();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible({ timeout: 4000 });
+
+  // BUY MORE opens the market. Buying the drug clears the timer.
+  await page.locator('#addiction-buy-btn').click();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await tradeInMarket(page, 'HEROIN', 'BUY', 1);
+  await closeMarket(page);
+  const bought = await page.evaluate(() => ({ addiction: { ...state.addiction }, inventory: state.inventory.heroin }));
+  expect(bought.inventory).toBe(1);
+  expect(bought.addiction.outOfStockSince).toBeNull();
+  await expect(page.locator('#addiction-status-row')).toBeVisible();
+  await expect(page.locator('#stat-addiction-timer')).toHaveText(/DOSE IN \d{2}:\d{2}/);
+
+  // Use the last unit again: the warning returns and starts a new 10-minute timer.
+  await openTrapHouse(page);
+  await page.locator('#test-stash-btn').click();
+  await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  const since = await page.evaluate(() => state.addiction.outOfStockSince);
+
+  // One millisecond before 10 minutes: still alive at the same health.
+  await page.evaluate(t => checkAddictionTimers(t), since + out.deathMs - 1);
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  expect(await page.evaluate(() => state.health)).toBe(out.health);
+
+  // At 10 minutes: health drops to 0 and the run ends.
+  await page.evaluate(t => checkAddictionTimers(t), since + out.deathMs);
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+  await expect(page.locator('#gameover-subtitle')).toHaveText('Your addiction killed you. Game ended on Day 3');
+  await expect(page.locator('#run-recap-outcome')).toHaveText('Died of addiction');
+  const dead = await page.evaluate(() => ({
+    health: state.health,
+    dead: isPlayerDead,
+    addiction: state.addiction,
+    saved: localStorage.getItem('drugWarsSave'),
+    topRun: loadRunHistory().runs[0],
+  }));
+  expect(dead.health).toBe(0);
+  expect(dead.dead).toBe(true);
+  expect(dead.addiction).toBeNull();
+  expect(dead.saved).toBeNull();
+  expect(dead.topRun).toMatchObject({ result: 'addiction', day: 3, mode: 'classic' });
+  await expect(page.locator('#player-avatar')).toHaveAttribute('alt', 'Player avatar: dead');
+});
+
+test('addiction: an out-of-stock timer that ran out while away ends the run on resume', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+  await buyDrug(page, 'HEROIN', 3);
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'KEY LARGO');
+  await openTrapHouse(page);
+  await page.locator('#test-stash-btn').click();
+  await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+
+  // Move the saved out-of-stock time to 11 minutes ago, then reload.
+  await page.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.addiction.outOfStockSince = Date.now() - 11 * 60 * 1000;
+    saved.addiction.lastReminderAt = Date.now() - 11 * 60 * 1000;
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, SAVE_KEY);
+  await page.reload();
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+  await expect(page.locator('#gameover-subtitle')).toContainText('Your addiction killed you');
+  expect(await page.evaluate(() => ({ health: state.health, dead: isPlayerDead }))).toEqual({ health: 0, dead: true });
+});
+
+test('addiction: the clinic high cure does not cure addiction; cureAddiction clears it for the Rehab Center', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 200000; updateUI(); });
+  await buyDrug(page, 'HEROIN', 4);
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+  await useStashDrug(page, 'HEROIN');
+  await travelWithoutRaid(page, 'KEY LARGO');
+  await useStashDrug(page, 'HEROIN');
+  const before = await page.evaluate(() => ({ addiction: state.addiction.drugId, high: state.high.drugId }));
+  expect(before).toEqual({ addiction: 'heroin', high: 'heroin' });
+
+  await openClinic(page);
+  await page.locator('#clinic-cure-btn').click();
+  await expect(page.locator('#clinic-modal')).toBeHidden();
+  const afterCure = await page.evaluate(() => ({ high: state.high, addiction: state.addiction && state.addiction.drugId }));
+  expect(afterCure).toEqual({ high: null, addiction: 'heroin' });
+  await expect(page.locator('#addiction-status-row')).toBeVisible();
+  await expect(page.locator('#stat-addiction-drug')).toHaveText('HEROIN');
+
+  // The Rehab Center cure hook clears the addiction and the status row.
+  expect(await page.evaluate(() => cureAddiction())).toBe(true);
+  await expect(page.locator('#addiction-status-row')).toBeHidden();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  const finalState = await page.evaluate(() => ({
+    addiction: state.addiction,
+    streak: state.addictiveStreak,
+    savedAddiction: JSON.parse(localStorage.getItem('drugWarsSave')).addiction,
+  }));
+  expect(finalState).toEqual({ addiction: null, streak: null, savedAddiction: null });
 });
