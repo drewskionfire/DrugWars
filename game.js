@@ -6462,7 +6462,6 @@ function initSplashMusic() {
     const splashScreen = document.getElementById('splash-screen');
     if (!splashScreen) return;
     document.addEventListener('visibilitychange', handleSplashVisibilityChange);
-    ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, primeSplashMusicOnGesture));
     splashScreen.addEventListener('pointerdown', event => {
         if (event.target.closest('#enter-miami-btn')) return;
         playSplashVideo();
@@ -6939,7 +6938,6 @@ function startBootIntroWithSound() {
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    primeSplashMusic();
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -6997,6 +6995,7 @@ function startSplashLoading(session) {
     const log = document.getElementById('loading-log');
     const barWrap = document.getElementById('loading-bar-wrap');
     let logIndex = 0;
+    preloadSplashAssets();
     startSplashMusic();
     playSplashVideo();
 
@@ -7069,7 +7068,6 @@ function startBootSequence() {
     const splashVideo = document.getElementById('splash-video');
     splashVideo.classList.remove('hidden');
     try { splashVideo.currentTime = 0; } catch {}
-    playSplashVideo();
     document.getElementById('loading-bar-wrap').classList.remove('hidden');
     document.getElementById('loading-bar-fill').style.width = '0%';
     document.getElementById('loading-percent').textContent = '0%';
@@ -7082,7 +7080,6 @@ function startBootSequence() {
     retryButton.disabled = false;
 
     updateDeviceTime();
-    preloadSplashAssets();
     startBootIntroWithSound();
 }
 
