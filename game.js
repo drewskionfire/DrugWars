@@ -7335,12 +7335,13 @@ function syncSantaAudio(phase = getSantaEventPhase()) {
 
 function updateChristmasTheme() {
     const phase = getSantaEventPhase();
-    const active = isSantaEventActive(phase);
+    // Snow and hats show before the event starts too; the event itself stays off.
+    const themeActive = phase !== 'ended';
     const container = document.getElementById('game-container');
-    if (container) container.dataset.christmasTheme = active ? 'on' : 'off';
-    updateSnowLayer(active);
+    if (container) container.dataset.christmasTheme = themeActive ? 'on' : 'off';
+    updateSnowLayer(themeActive);
     ['player-santa-hat', 'trap-santa-hat'].forEach(id => {
-        document.getElementById(id)?.classList.toggle('hidden', !active);
+        document.getElementById(id)?.classList.toggle('hidden', !themeActive);
     });
     const eventLabel = document.getElementById('trap-house-event-label');
     if (eventLabel) {

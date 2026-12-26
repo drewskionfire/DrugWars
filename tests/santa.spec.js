@@ -54,6 +54,31 @@ function isJinglePaused(page) {
   return page.evaluate(() => document.getElementById('santa-jingle').paused);
 }
 
+test('before the event starts the snow and Santa hats show, but event music, labels, and gift stay off', async ({ page }) => {
+  // Dec 24, 2026 11:30 PM EST.
+  await prepareMenu(page, '2026-12-25T04:30:00Z', { skipBoot: true });
+
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#snow-layer')).toBeVisible();
+  await expect.poll(() => page.locator('#snow-layer .snowflake').count()).toBeGreaterThan(10);
+  await expect(page.locator('#player-santa-hat')).toBeVisible();
+  await expect(page.locator('#trap-santa-hat')).toHaveClass(/^(?!.*hidden)/);
+  await expect(page.locator('#trap-house-event-label')).toBeHidden();
+  expect(await page.evaluate(() => ({
+    phase: getSantaEventPhase(),
+    theme: document.getElementById('game-container').dataset.christmasTheme,
+    musicPaused: document.getElementById('santa-music').paused,
+    jinglePaused: document.getElementById('santa-jingle').paused,
+  }))).toEqual({ phase: 'off', theme: 'on', musicPaused: true, jinglePaused: true });
+
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(page.locator('#trap-santa-hat')).toBeVisible();
+  await expect(page.locator('#santa-gift-btn')).toBeHidden();
+});
+
 test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all of Dec 25 until 10:00 PM EST', async ({ page }) => {
   test.setTimeout(45_000);
   // Dec 25, 2026 9:00 PM EST.
