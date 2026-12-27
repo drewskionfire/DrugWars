@@ -2213,17 +2213,18 @@ test('rehab: the Rehab Center confirm step pauses the death timer, and closing r
 
 test('addiction: the out-of-stock death timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
   await becomeAddictedToHeroin(page);
+  // Put the app in the background before stock runs out. If stock runs out
+  // first, the out-of-stock warning can open before the app is hidden.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   const base = await page.evaluate(() => {
     state.inventory.heroin = 0;
     state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
     updateUI();
     return { since: state.addiction.outOfStockSince, health: state.health };
-  });
-  // Put the app in the background.
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
   await expect(page.locator('#addiction-warning-modal')).toBeHidden();
