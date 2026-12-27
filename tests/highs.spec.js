@@ -2179,13 +2179,15 @@ test('rehab: the Rehab Center confirm step pauses the reminder timer, and closin
 
 test('rehab: the Rehab Center confirm step pauses the death timer, and closing resumes it', async ({ page }) => {
   await becomeAddictedToHeroin(page);
+  // Open the Rehab Center before stock runs out. If the stock runs out first,
+  // the out-of-stock warning can open and block the Clinic tab.
+  await openRehab(page);
   await page.evaluate(() => {
     state.inventory.heroin = 0;
     state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
     updateUI();
   });
   const before = await page.evaluate(() => ({ health: state.health, day: state.day, cash: state.cash }));
-  await openRehab(page);
   await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
   await expect(page.locator('#rehab-confirm')).toBeVisible();
 
