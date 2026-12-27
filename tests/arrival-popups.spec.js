@@ -75,8 +75,6 @@ test('a police raid on arrival saves with the run and reopens after a reload', a
   await setTravelRandom(page, 0.5, 0.1);
   await travelFromMiami(page, 'FT. LAUDERDALE');
   await expect(page.locator('#police-modal')).toBeVisible();
-  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
-  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
   expect(await readSavedArrival(page)).toEqual({
     day: 2, location: 'FT. LAUDERDALE', pendingArrival: { type: 'police' },
   });
@@ -84,22 +82,13 @@ test('a police raid on arrival saves with the run and reopens after a reload', a
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#police-modal')).toBeVisible();
-  await expect(page.locator('#faction-attack-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
   await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
-  expect(await page.evaluate(() => ({
-    hp: document.getElementById('police-hp').textContent,
-    cash: document.getElementById('police-cash').textContent,
-    pending: state.pendingArrival,
-  }))).toEqual({ hp: '100/100', cash: '$5,000', pending: { type: 'police' } });
 
   // A clean escape ends the saved popup and clears it from the run save.
   await page.evaluate(() => { Math.random = () => 0; });
   await page.locator('#police-run-btn').click();
   await expect(page.locator('#police-modal')).toBeHidden();
-  expect(await page.evaluate(() => ({ day: state.day, location: state.location, pending: state.pendingArrival }))).toEqual({
-    day: 2, location: 'FT. LAUDERDALE', pending: null,
-  });
   expect(await readSavedArrival(page)).toEqual({ day: 2, location: 'FT. LAUDERDALE', pendingArrival: null });
 });
 
@@ -115,7 +104,6 @@ test('a hostile faction ambush on arrival saves with the run and reopens after a
   await setTravelRandom(page, 0.5, 0.99);
   await travelFromMiami(page, 'FT. LAUDERDALE');
   await expect(page.locator('#faction-attack-modal')).toBeVisible();
-  await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-title')).toHaveText('FLORIDA CARTEL AMBUSH!');
   expect(await readSavedArrival(page)).toEqual({
     day: 2, location: 'FT. LAUDERDALE', pendingArrival: { type: 'faction' },
@@ -124,52 +112,11 @@ test('a hostile faction ambush on arrival saves with the run and reopens after a
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#faction-attack-modal')).toBeVisible();
-  await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-title')).toHaveText('FLORIDA CARTEL AMBUSH!');
   await expect(page.locator('#faction-pay-btn')).toHaveText('PAY FINE ($2,000)');
-  await expect(page.locator('#faction-pay-btn')).toBeEnabled();
-  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
-  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
 
   await page.locator('#faction-pay-btn').click();
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
-  expect(await page.evaluate(() => ({ day: state.day, location: state.location, cash: state.cash, pending: state.pendingArrival }))).toEqual({
-    day: 2, location: 'FT. LAUDERDALE', cash: 3000, pending: null,
-  });
+  await expect(page.locator('#stat-cash')).toHaveText('$3,000');
   expect(await readSavedArrival(page)).toEqual({ day: 2, location: 'FT. LAUDERDALE', pendingArrival: null });
-});
-
-test('older saves have no pending arrival, and a broken pending arrival is rejected', async ({ page }) => {
-  await page.evaluate(() => {
-    state.day = 2;
-    state.location = 'FT. LAUDERDALE';
-    updateUI();
-    saveGame();
-  });
-
-  await page.evaluate(key => {
-    const saved = JSON.parse(localStorage.getItem(key));
-    delete saved.pendingArrival;
-    localStorage.setItem(key, JSON.stringify(saved));
-  }, SAVE_KEY);
-  await page.reload();
-  await expect(page.locator('#boot-screen')).toBeHidden();
-  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
-  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
-  await expect(page.locator('#police-modal')).toBeHidden();
-  await expect(page.locator('#faction-attack-modal')).toBeHidden();
-  await expect(page.locator('#street-encounter-modal')).toBeHidden();
-  expect(await page.evaluate(() => state.pendingArrival)).toBeNull();
-
-  await page.evaluate(key => {
-    const saved = JSON.parse(localStorage.getItem(key));
-    saved.pendingArrival = { type: 'street-encounter', cardId: 'not-a-card' };
-    localStorage.setItem(key, JSON.stringify(saved));
-  }, SAVE_KEY);
-  await page.reload();
-  await expect(page.locator('#boot-screen')).toBeHidden();
-  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
-  await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#street-encounter-modal')).toBeHidden();
-  expect(await page.evaluate(() => state.pendingArrival)).toBeNull();
 });

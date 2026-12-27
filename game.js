@@ -2765,16 +2765,13 @@ function parseSavedGame(raw) {
     // Older version 3 saves have no pending arrival popup. They load with none.
     let pendingArrival = null;
     if (data.version >= 3 && data.pendingArrival !== undefined && data.pendingArrival !== null) {
-        if (typeof data.pendingArrival !== 'object' || Array.isArray(data.pendingArrival)) return null;
-        const type = data.pendingArrival.type;
-        if (!['street-encounter', 'police', 'faction'].includes(type)) return null;
-        if (type === 'street-encounter') {
-            const card = STREET_ENCOUNTER_CARDS.find(item => item.id === data.pendingArrival.cardId);
-            if (!card) return null;
-            pendingArrival = { type, cardId: card.id };
-        } else {
-            if (data.pendingArrival.cardId !== undefined && data.pendingArrival.cardId !== null) return null;
+        const { type, cardId } = data.pendingArrival;
+        if (type === 'police' || type === 'faction') {
             pendingArrival = { type };
+        } else if (type === 'street-encounter' && STREET_ENCOUNTER_CARDS.some(item => item.id === cardId)) {
+            pendingArrival = { type, cardId };
+        } else {
+            return null;
         }
     }
     return {
@@ -5061,7 +5058,7 @@ function canAffordStreetEncounterChoice(choice) {
 
 function clearStreetEncounter() {
     pendingStreetEncounter = null;
-    if (state.pendingArrival && state.pendingArrival.type === 'street-encounter') state.pendingArrival = null;
+    state.pendingArrival = null;
     document.getElementById('street-encounter-modal')?.classList.add('hidden');
 }
 
@@ -5128,7 +5125,6 @@ function maybeShowStreetEncounter() {
     const card = rollStreetEncounterForArrival(state.location, state.day);
     if (!card) return false;
     openStreetEncounterModal(card);
-    saveGame();
     return true;
 }
 
@@ -5136,32 +5132,14 @@ function maybeShowStreetEncounter() {
 // The saved card is used as it is, so a reload does not roll or reroll it.
 function reopenPendingArrival() {
     const pending = state.pendingArrival;
-    if (!pending) return false;
+    if (!pending) return;
     if (pending.type === 'street-encounter') {
-        const card = STREET_ENCOUNTER_CARDS.find(item => item.id === pending.cardId);
-        if (!card) {
-            state.pendingArrival = null;
-            return false;
-        }
-        openStreetEncounterModal(card);
-        return true;
+        openStreetEncounterModal(STREET_ENCOUNTER_CARDS.find(item => item.id === pending.cardId));
+        return;
     }
-    if (pending.type === 'police') {
-        hideAllPopups();
-        triggerPoliceRaid(false);
-        return true;
-    }
-    if (pending.type === 'faction') {
-        if (!getFactionForLocation(state.location)) {
-            state.pendingArrival = null;
-            return false;
-        }
-        hideAllPopups();
-        triggerFactionAttack(false);
-        return true;
-    }
-    state.pendingArrival = null;
-    return false;
+    hideAllPopups();
+    if (pending.type === 'police') triggerPoliceRaid();
+    else triggerFactionAttack();
 }
 
 function travelTo(loc) {
@@ -5204,15 +5182,18 @@ function performTravel(loc) {
         const factionStatus = getFactionStatusForLocation(state.location);
         if (factionStatus === FACTION_STATUS.HOSTILE) {
             triggerFactionAttack();
+            saveGame();
             return;
         }
         if (factionStatus !== FACTION_STATUS.FRIENDLY && gameRandom() < getPoliceRaidChance(state.location)) {
             triggerPoliceRaid();
+            saveGame();
             return;
         }
     }
 
-    if (!maybeShowStreetEncounter()) saveGame();
+    maybeShowStreetEncounter();
+    saveGame();
 }
 
 function openTransitModal(dest) {
@@ -5413,7 +5394,7 @@ function loseHalfInventory() {
     });
 }
 
-function triggerPoliceRaid(persist = true) {
+function triggerPoliceRaid() {
     state.pendingArrival = { type: 'police' };
     document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('police-weapon').textContent = state.weapon;
@@ -5437,12 +5418,11 @@ function triggerPoliceRaid(persist = true) {
             : `BRIBE COPS (${formatMoney(bribeCost)}) — NOT ENOUGH CASH`;
     }
     document.getElementById('police-modal').classList.remove('hidden');
-    if (persist) saveGame();
 }
 
 function finishPoliceEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('police-modal').classList.add('hidden');
-    if (state.pendingArrival && state.pendingArrival.type === 'police') state.pendingArrival = null;
+    state.pendingArrival = null;
     if (state.health <= 0) {
         endGame(true);
     } else {
@@ -6277,7 +6257,6 @@ function hideAllPopups() {
         document.getElementById(id)?.classList.add('hidden');
     });
     clearStreetEncounter();
-    state.pendingArrival = null;
     resetSantaEventOverlays();
     syncAddictionPauseState();
 }
@@ -6303,7 +6282,7 @@ function setActiveTab(tab) {
     TAB_OPENERS[tab]?.();
 }
 
-function triggerFactionAttack(persist = true) {
+function triggerFactionAttack() {
     const faction = getFactionForLocation(state.location);
     if (!faction) return;
     state.pendingArrival = { type: 'faction' };
@@ -6320,12 +6299,11 @@ function triggerFactionAttack(persist = true) {
         payBtn.disabled = state.cash < FACTION_AMBUSH_FINE;
     }
     document.getElementById('faction-attack-modal').classList.remove('hidden');
-    if (persist) saveGame();
 }
 
 function finishFactionEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('faction-attack-modal').classList.add('hidden');
-    if (state.pendingArrival && state.pendingArrival.type === 'faction') state.pendingArrival = null;
+    state.pendingArrival = null;
     if (state.health <= 0) {
         endGame(true, 'faction');
     } else {
@@ -7112,6 +7090,7 @@ function defyFaction() {
         closeFactionModal();
         updateUI();
         triggerFactionAttack();
+        saveGame();
     } else {
         updateUI();
         openFactionModal();

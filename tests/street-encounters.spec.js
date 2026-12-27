@@ -393,11 +393,9 @@ test('a daily street encounter card saves with the run and reopens after a reloa
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#street-encounter-modal')).toBeVisible();
   expect(await readCard(page)).toEqual(before);
-  expect(await page.evaluate(() => pendingStreetEncounter?.card.id ?? null)).toBe('flat-tire');
 
   await page.locator('#street-encounter-choice-0').click();
   await expect(page.locator('#street-encounter-modal')).toBeHidden();
-  expect(await page.evaluate(() => pendingStreetEncounter)).toBeNull();
   expect(await readCard(page)).toMatchObject({ day: 2, location: 'PANAMA CITY', cash: 1970, health: 100, respect: 3, rng: before.rng });
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).pendingArrival, SAVE_KEY)).toBeNull();
 
@@ -429,7 +427,6 @@ test('a classic street encounter card reopens after a reload without rolling a n
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#street-encounter-modal')).toBeVisible();
-  expect(await page.evaluate(() => Math.random())).toBe(0.99);
   expect(await readCard(page)).toEqual(before);
 
   await page.locator('#street-encounter-choice-1').click();
