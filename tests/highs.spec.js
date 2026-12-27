@@ -1733,6 +1733,8 @@ test('rehab: the clinic has a REHAB CENTER button, and a clean player sees three
   await expect(page.locator('#rehab-cash')).toHaveText('$2,000');
   await expect(page.locator('#rehab-note')).toHaveText('You are not addicted. No rehab needed.');
   await expect(page.locator('#rehab-options [data-rehab-option]')).toHaveCount(3);
+  // Wait for the three icons to load before reading their size and position.
+  await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('#rehab-options [data-rehab-icon]')).every(img => img.complete && img.naturalWidth > 0))).toBe(true);
 
   const cards = await page.evaluate(() => Array.from(document.querySelectorAll('#rehab-options [data-rehab-option]')).map(card => {
     const icon = card.querySelector('[data-rehab-icon]');
