@@ -24,14 +24,18 @@ const CLINIC_COST = 1500;
 // cures an addiction, charges cash, passes its days, and sets health. Health
 // never drops from a rehab program: if the player is at full health, it stays
 // at full health. Otherwise health rises to the program's share of max health,
-// or stays higher if it already is.
+// or stays higher if it already is. Each program is one button with an icon
+// on the left and its motto on the right. Tapping the button runs the cure.
 const REHAB_OPTIONS = [
     { id: 'ranch', name: 'HALF-ASSED RANCH', tag: 'CHEAPEST', cost: 2000, days: 2, healthFraction: 0.25, badge: null,
-      desc: 'If you are not at full health, you leave with a quarter of max health.' },
+      icon: './assets/rehab-icons/ranch.jpg',
+      desc: 'They will fix you up but you get what you pay for.' },
     { id: 'acres', name: 'BETTER CHANCE ACRES', tag: 'MODERATE', cost: 3000, days: 5, healthFraction: 0.5, badge: null,
-      desc: 'If you are not at full health, you leave with half of max health.' },
+      icon: './assets/rehab-icons/acres.jpg',
+      desc: 'Where your cash equals care!' },
     { id: 'island', name: 'CELEBRITY HANGOVER ISLAND', tag: 'EXPENSIVE', cost: 10000, days: 5, healthFraction: 1, badge: 'rehab_rich_famous',
-      desc: 'If you are not at full health, you leave with max health. Earns the one-time "Drying out with the rich and famous" badge.' }
+      icon: './assets/rehab-icons/island.jpg',
+      desc: 'Where the rich and famous go to dry out.' }
 ];
 // A high cure costs cash only and takes no day. Each drug has its own base
 // fee, and each respect level above 1 cuts the fee by 10%.
@@ -5588,7 +5592,7 @@ function getRehabAvailability(option) {
 
 function getRehabNote() {
     if (!getAddictionInfo()) return 'You are not addicted. No rehab needed.';
-    return 'Each program cures your addiction, charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
+    return 'Tap a program button to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
 }
 
 function getRehabDaysText(option) {
@@ -5596,17 +5600,35 @@ function getRehabDaysText(option) {
     return hasDayLimit() && state.day + option.days > state.maxDays ? `${daysText} • ends the run` : daysText;
 }
 
-function createRehabCard(option) {
+function createRehabOptionButton(option) {
     const availability = getRehabAvailability(option);
-    const card = document.createElement('div');
-    card.className = 'card-3d rounded-xl p-3.5 space-y-2 text-xs';
-    card.dataset.rehabOption = option.id;
+    const badge = option.badge ? getCareerBadge(option.badge) : null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.rehabOption = option.id;
+    btn.className = 'rehab-option btn-3d';
+    btn.disabled = !availability.canUse;
+    btn.addEventListener('click', () => chooseRehabOption(option.id));
 
-    const head = document.createElement('div');
+    const icon = document.createElement('img');
+    icon.className = 'rehab-icon';
+    icon.src = option.icon;
+    icon.width = 64;
+    icon.height = 64;
+    icon.alt = '';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.draggable = false;
+    icon.dataset.rehabIcon = option.id;
+
+    const body = document.createElement('span');
+    body.className = 'flex-1 min-w-0 flex flex-col gap-2';
+
+    const head = document.createElement('span');
     head.className = 'flex items-start justify-between gap-2';
-    const titleWrap = document.createElement('div');
-    const name = document.createElement('h4');
-    name.className = 'font-extrabold text-slate-100 text-xs tracking-wide';
+    const titleWrap = document.createElement('span');
+    titleWrap.className = 'min-w-0';
+    const name = document.createElement('span');
+    name.className = 'block font-extrabold text-slate-100 text-xs tracking-wide';
     name.textContent = option.name;
     const tag = document.createElement('span');
     tag.className = 'block text-[9px] font-black uppercase tracking-wide text-amber-300';
@@ -5617,14 +5639,15 @@ function createRehabCard(option) {
     price.textContent = formatMoney(option.cost);
     head.append(titleWrap, price);
 
-    const desc = document.createElement('p');
-    desc.className = 'text-[10px] text-slate-400 leading-snug';
-    desc.textContent = `${option.desc} Cures your addiction.`;
+    const desc = document.createElement('span');
+    desc.className = 'block text-[10px] text-slate-300 leading-snug';
+    desc.dataset.rehabDesc = option.id;
+    desc.textContent = option.desc;
 
-    const rows = document.createElement('div');
-    rows.className = 'space-y-1.5 border-t border-slate-800 pt-2';
+    const rows = document.createElement('span');
+    rows.className = 'block space-y-1.5 border-t border-slate-700/70 pt-2';
     const addRow = (label, value, dataAttr) => {
-        const row = document.createElement('div');
+        const row = document.createElement('span');
         row.className = 'flex justify-between items-center gap-2';
         const key = document.createElement('span');
         key.className = 'text-slate-400';
@@ -5639,17 +5662,23 @@ function createRehabCard(option) {
     addRow('Time:', getRehabDaysText(option), 'days');
     addRow('Health after:', `${getRehabHealthAfter(option)}/${state.maxHealth}`, 'hp-after');
     addRow('Cash after:', availability.canUse ? formatMoney(state.cash - option.cost) : '—', 'cash-after');
+    body.append(head, desc, rows);
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.rehabBtn = option.id;
-    btn.className = 'btn-3d btn-3d-emerald w-full py-3 text-slate-950 font-black rounded-xl text-[10px] tracking-wider uppercase';
-    btn.textContent = availability.label;
-    btn.disabled = !availability.canUse;
-    btn.addEventListener('click', () => chooseRehabOption(option.id));
+    if (badge) {
+        const badgeNote = document.createElement('span');
+        badgeNote.className = 'block text-[9px] font-bold text-amber-300 leading-snug';
+        badgeNote.textContent = `Awards the one-time badge: ${badge.name}.`;
+        body.appendChild(badgeNote);
+    }
 
-    card.append(head, desc, rows, btn);
-    return card;
+    const cta = document.createElement('span');
+    cta.className = 'rehab-option-cta text-[10px] font-black tracking-wider uppercase';
+    cta.dataset.rehabStatus = option.id;
+    cta.textContent = availability.label;
+    body.appendChild(cta);
+
+    btn.append(icon, body);
+    return btn;
 }
 
 function renderRehabState() {
@@ -5663,7 +5692,7 @@ function renderRehabState() {
     setText('rehab-cash', formatMoney(state.cash));
     setText('rehab-note', getRehabNote());
     const list = document.getElementById('rehab-options');
-    if (list) list.replaceChildren(...REHAB_OPTIONS.map(createRehabCard));
+    if (list) list.replaceChildren(...REHAB_OPTIONS.map(createRehabOptionButton));
 }
 
 function openRehabModal() {

@@ -45,13 +45,17 @@ NOTES
   program cures the addiction at once, charges cash, passes its days, and
   returns you to the main screen. Health never drops from a rehab program:
   at full health you stay at full health.
-  HALF-ASSED RANCH (cheapest): $2,000, 2 days. If not at full health,
-  health rises to a quarter of max health.
-  BETTER CHANCE ACRES (moderate): $3,000, 5 days. If not at full health,
-  health rises to half of max health.
-  CELEBRITY HANGOVER ISLAND (expensive): $10,000, 5 days. If not at full
-  health, health rises to max health. Also gives the one-time badge
-  "Drying out with the rich and famous".
+  Each program is one button with an icon on the left and its motto on
+  the right. Tap the button to pick that program and start the cure.
+  HALF-ASSED RANCH (cheapest): $2,000, 2 days. "They will fix you up
+  but you get what you pay for." If not at full health, health rises to a
+  quarter of max health.
+  BETTER CHANCE ACRES (moderate): $3,000, 5 days. "Where your cash
+  equals care!" If not at full health, health rises to half of max health.
+  CELEBRITY HANGOVER ISLAND (expensive): $10,000, 5 days. "Where the
+  rich and famous go to dry out." If not at full health, health rises to
+  max health. Also gives the one-time badge "Drying out with the rich
+  and famous".
   The Street Clinic still cures an active high, but it does not cure an
   addiction.
 - The Street Clinic can cure an active high for cash only. No day passes.

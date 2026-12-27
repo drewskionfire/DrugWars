@@ -131,6 +131,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('If you are not at full health, Half-Assed Ranch restores you to a quarter of max health, Better Chance Acres restores you to half of max health, and Celebrity Hangover Island restores you to max health.');
   await expect(modal).toContainText('Your health never drops from a rehab program.');
   await expect(modal).toContainText('You can also open the Rehab Center from the addiction warning modal.');
+  await expect(modal).toContainText('Each program is one button with an icon on the left and its motto on the right.');
+  await expect(modal).toContainText('Half-Assed Ranch: "They will fix you up but you get what you pay for."');
+  await expect(modal).toContainText('Better Chance Acres: "Where your cash equals care!"');
+  await expect(modal).toContainText('Celebrity Hangover Island: "Where the rich and famous go to dry out."');
+  await expect(modal).toContainText('Tap the program button to start its cure.');
   await expect(modal).toContainText('Earn up to 14 badges');
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
   await expect(modal).toContainText('You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.');

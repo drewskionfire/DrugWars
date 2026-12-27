@@ -272,6 +272,73 @@
         box-shadow: 0 2px 0 rgba(2, 6, 23, 0.85), 0 4px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
+    /* Rehab Center program button: the icon, motto, effects, and status are
+       one tappable button. */
+    .rehab-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.875rem;
+        text-align: left;
+        cursor: pointer;
+        border-radius: 0.75rem;
+        background: linear-gradient(180deg, rgba(16, 185, 129, 0.16) 0%, rgba(15, 23, 42, 0.9) 46%);
+        border: 1px solid rgba(52, 211, 153, 0.55);
+        border-top-color: rgba(167, 243, 208, 0.7);
+        box-shadow: 0 4px 0 #064e3b, 0 8px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .rehab-option:active:not(:disabled) {
+        box-shadow: 0 1px 0 #064e3b, 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .rehab-option:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+        filter: saturate(0.6);
+    }
+
+    .rehab-option:disabled:active {
+        transform: none !important;
+    }
+
+    .rehab-option:focus-visible {
+        outline: 2px solid #67e8f9;
+        outline-offset: 2px;
+    }
+
+    .rehab-icon {
+        flex-shrink: 0;
+        width: 4rem;
+        height: 4rem;
+        object-fit: cover;
+        border-radius: 0.75rem;
+        border: 2px solid rgba(52, 211, 153, 0.65);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+    }
+
+    .rehab-option-cta {
+        display: block;
+        margin-top: 0.25rem;
+        padding: 0.625rem 0.5rem;
+        border-radius: 0.75rem;
+        text-align: center;
+        color: #020617;
+        background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+        border: 1px solid #6ee7b7;
+        border-top-color: #a7f3d0;
+        box-shadow: 0 3px 0 #064e3b, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .rehab-option:disabled .rehab-option-cta {
+        color: #cbd5e1;
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+        border-color: #475569;
+        box-shadow: 0 3px 0 #020617;
+    }
+
     .qty-range {
         -webkit-appearance: none;
         appearance: none;
@@ -390,6 +457,10 @@ html.large-text .text-\[9px\] {
 }
 
 html.large-text .text-\[10px\] {
+    font-size: 12px;
+}
+
+html.large-text .rehab-option-cta {
     font-size: 12px;
 }
 
