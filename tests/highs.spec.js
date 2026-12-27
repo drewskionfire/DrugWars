@@ -2100,6 +2100,38 @@ test('rehab: the Health after preview includes health lost to an active high dur
   });
 });
 
+test('rehab: confirm warns and the missed job notice stays visible when rehab passes a job deadline', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => {
+    state.cash = 200000;
+    state.health = 100;
+    state.high = null;
+    state.comeDown = 0;
+    state.job = { title: 'TEST JOB', giver: 'MOE', favor: false, deadlineDay: state.day + 1, type: 'pay', amount: 100, progress: 0, rewardCash: 1000, rewardRespect: 1 };
+    updateUI();
+  });
+
+  await openRehab(page);
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toContainText('miss');
+
+  const before = await page.evaluate(() => ({ day: state.day }));
+  await confirmRehab(page);
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toContainText('Job missed: TEST JOB. MOE found someone else.');
+
+  const after = await page.evaluate(() => ({
+    day: state.day,
+    job: state.job,
+    addiction: state.addiction,
+  }));
+  expect(after.day).toBe(before.day + 2);
+  expect(after.job).toBeNull();
+  expect(after.addiction).toBeNull();
+});
+
 test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, and curing clears the out-of-stock timer', async ({ page }) => {
   await page.evaluate(() => { state.cash = 200000; updateUI(); });
   await buyDrug(page, 'HEROIN', 3);

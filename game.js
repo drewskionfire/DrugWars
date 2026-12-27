@@ -5867,6 +5867,10 @@ function getRehabEndsRun(option) {
     return hasDayLimit() && state.day + option.days > state.maxDays;
 }
 
+function getRehabMissesJobDeadline(option) {
+    return Boolean(state.job && option && state.job.deadlineDay < state.day + option.days);
+}
+
 function getRehabDaysText(option) {
     const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
     return getRehabEndsRun(option) ? `${daysText} • ends the run` : daysText;
@@ -5990,8 +5994,15 @@ function renderRehabState() {
     const warning = document.getElementById('rehab-confirm-warning');
     if (warning) {
         const endsRun = getRehabEndsRun(pendingOption);
-        warning.textContent = endsRun ? `Warning: this program passes day ${state.maxDays} and ends the run.` : '';
-        warning.classList.toggle('hidden', !endsRun);
+        const missesJob = getRehabMissesJobDeadline(pendingOption);
+        const warnings = [];
+        if (endsRun) warnings.push(`Warning: this program passes day ${state.maxDays} and ends the run.`);
+        if (missesJob) {
+            const kind = state.job && state.job.favor ? 'favor' : 'job';
+            warnings.push(`Warning: this program will miss your ${kind} deadline.`);
+        }
+        warning.textContent = warnings.join(' ');
+        warning.classList.toggle('hidden', warnings.length === 0);
     }
     document.getElementById('rehab-confirm-cancel')?.focus();
 }
@@ -6046,7 +6057,13 @@ function chooseRehabOption(optionId) {
     if (!info) return;
     const healthAfter = getRehabHealthAfter(option);
     state.cash -= option.cost;
-    for (let i = 0; i < option.days; i += 1) advanceDay();
+    let missedJobMessage = null;
+    for (let i = 0; i < option.days; i += 1) {
+        advanceDay();
+        if (pendingJobMessage && pendingJobMessage.type === 'danger' && /missed/i.test(pendingJobMessage.message)) {
+            missedJobMessage = pendingJobMessage.message;
+        }
+    }
     state.health = healthAfter;
     state.shotWound = false;
     const cured = cureAddiction();
@@ -6067,7 +6084,11 @@ function chooseRehabOption(optionId) {
     saveGame();
     const badgeLine = badgeAwarded && badge ? ` Badge earned: ${badge.name}.` : '';
     const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
-    showGameMessage(`Completed ${option.name}. ${daysText} passed. Your ${info.drug.name} addiction is cured.${badgeLine}`, 'success');
+    if (missedJobMessage) {
+        showGameMessage(missedJobMessage, 'danger');
+    } else {
+        showGameMessage(`Completed ${option.name}. ${daysText} passed. Your ${info.drug.name} addiction is cured.${badgeLine}`, 'success');
+    }
 }
 
 function openGunShopModal() {
