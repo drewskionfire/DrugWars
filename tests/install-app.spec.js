@@ -145,7 +145,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.5']);
+  expect(cached.keys).toEqual(['drug-wars-v3.26.6']);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
@@ -154,6 +154,9 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     '/assets/avatars/avatar-neutral-128.png',
     '/assets/avatars/avatar-bruised-128.png',
     '/assets/icons/icon-192.png',
+    '/assets/rehab-icons/ranch.jpg',
+    '/assets/rehab-icons/acres.jpg',
+    '/assets/rehab-icons/island.jpg',
   ]));
 
   await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
