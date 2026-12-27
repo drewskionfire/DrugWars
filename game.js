@@ -301,6 +301,10 @@ let bankWithdrawAmount = 0;
 let sharkPayAmount = 0;
 // The Rehab Center program the player picked, waiting for confirmation.
 let pendingRehabOptionId = null;
+// Addiction timers pause while the Rehab Center is open or the app is hidden.
+const addictionPauseReasons = new Set();
+let addictionPauseStartedAt = null;
+let addictionPauseSavePending = false;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -813,6 +817,7 @@ function cureAddiction() {
     if (!state.addiction) return false;
     state.addiction = null;
     state.addictiveStreak = null;
+    addictionPauseSavePending = false;
     document.getElementById('addiction-reminder-modal')?.classList.add('hidden');
     document.getElementById('addiction-warning-modal')?.classList.add('hidden');
     updateUI();
@@ -822,6 +827,40 @@ function cureAddiction() {
 
 function isAnyModalOpen(exceptId = null) {
     return MODAL_IDS.some(id => id !== exceptId && !document.getElementById(id)?.classList.contains('hidden'));
+}
+
+function isAddictionPaused() {
+    return addictionPauseStartedAt !== null;
+}
+
+// While paused, the countdown holds at the moment the pause started.
+function getAddictionDisplayNow(now = Date.now()) {
+    if (!isAddictionPaused()) return now;
+    return Math.min(now, addictionPauseStartedAt);
+}
+
+// Pause the addiction timers while the Rehab Center modal is open or the app
+// is hidden. On resume, move the deadlines forward by the paused time so no
+// timer time is used up while paused.
+function syncAddictionPauseState(now = Date.now()) {
+    const rehabModal = document.getElementById('rehab-modal');
+    const rehabOpen = Boolean(rehabModal && !rehabModal.classList.contains('hidden'));
+    if (rehabOpen) addictionPauseReasons.add('rehab');
+    else addictionPauseReasons.delete('rehab');
+    if (document.hidden === true) addictionPauseReasons.add('hidden');
+    else addictionPauseReasons.delete('hidden');
+    if (addictionPauseReasons.size > 0) {
+        if (addictionPauseStartedAt === null) addictionPauseStartedAt = now;
+        return 0;
+    }
+    if (addictionPauseStartedAt === null) return 0;
+    const pausedMs = Math.max(0, now - addictionPauseStartedAt);
+    addictionPauseStartedAt = null;
+    if (!state.addiction) return 0;
+    state.addiction.lastReminderAt += pausedMs;
+    if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += pausedMs;
+    addictionPauseSavePending = true;
+    return pausedMs;
 }
 
 function showAddictionReminder(drug) {
@@ -872,6 +911,7 @@ function goBuyAddictionDrug() {
 }
 
 function renderAddictionState(now = Date.now()) {
+    now = getAddictionDisplayNow(now);
     const row = document.getElementById('addiction-status-row');
     if (!row) return;
     const info = getAddictionInfo();
@@ -911,14 +951,25 @@ function dieFromAddiction() {
 // stock, a warning shows and the player dies 10 minutes later unless they buy
 // more of the drug or cure the addiction at a Rehab Center.
 function checkAddictionTimers(now = Date.now()) {
+    const pausedMs = syncAddictionPauseState();
     if (isPlayerDead) {
+        addictionPauseSavePending = false;
         renderAddictionState(now);
         return;
     }
     const info = getAddictionInfo();
     if (!info) {
+        addictionPauseSavePending = false;
         renderAddictionState(now);
         return;
+    }
+    if (isAddictionPaused()) {
+        renderAddictionState(now);
+        return;
+    }
+    if (pausedMs > 0 || addictionPauseSavePending) {
+        addictionPauseSavePending = false;
+        saveGame();
     }
     const owned = state.inventory[info.drug.id] ?? 0;
     if (owned > 0) {
@@ -948,6 +999,10 @@ function checkAddictionTimers(now = Date.now()) {
         }
     }
     renderAddictionState(now);
+}
+
+function handleAddictionVisibilityChange() {
+    checkAddictionTimers();
 }
 
 function getFactionReputation(faction) {
@@ -5735,6 +5790,7 @@ function openRehabModal() {
     pendingRehabOptionId = null;
     hideAllPopups();
     document.getElementById('rehab-modal').classList.remove('hidden');
+    syncAddictionPauseState();
     highlightNav('clinic');
     renderRehabState();
 }
@@ -5743,6 +5799,7 @@ function closeRehabModal() {
     pendingRehabOptionId = null;
     document.getElementById('rehab-modal').classList.add('hidden');
     highlightNav('market');
+    checkAddictionTimers();
 }
 
 function requestRehabOption(optionId) {
@@ -5950,6 +6007,7 @@ function hideAllPopups() {
         document.getElementById(id)?.classList.add('hidden');
     });
     resetSantaEventOverlays();
+    syncAddictionPauseState();
 }
 
 function highlightNav(tab) {
@@ -8325,4 +8383,5 @@ registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
 setInterval(() => checkAddictionTimers(), 1000);
+document.addEventListener('visibilitychange', handleAddictionVisibilityChange);
 
