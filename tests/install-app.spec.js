@@ -16,6 +16,10 @@ test('installable app: manifest, icons, and phone metadata are served', async ({
     appleCapable: document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.content,
     appleTitle: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content,
     theme: document.querySelector('meta[name="theme-color"]')?.content,
+    ogTitle: document.querySelector('meta[property="og:title"]')?.content,
+    ogImage: document.querySelector('meta[property="og:image"]')?.content,
+    twitterCard: document.querySelector('meta[name="twitter:card"]')?.content,
+    twitterImage: document.querySelector('meta[name="twitter:image"]')?.content,
   }));
   expect(meta).toEqual({
     manifest: './manifest.webmanifest',
@@ -23,7 +27,25 @@ test('installable app: manifest, icons, and phone metadata are served', async ({
     appleCapable: 'yes',
     appleTitle: 'Drug Wars',
     theme: '#060913',
+    ogTitle: 'Drug Wars: Miami 1986',
+    ogImage: 'https://drug-wars-3nlt17.freebuff.site/assets/media/og-image.jpg',
+    twitterCard: 'summary',
+    twitterImage: 'https://drug-wars-3nlt17.freebuff.site/assets/media/og-image.jpg',
   });
+
+  const ogImage = await page.evaluate(async () => {
+    const res = await fetch('./assets/media/og-image.jpg');
+    const url = URL.createObjectURL(await res.blob());
+    const size = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve([res.status, res.headers.get('content-type'), img.naturalWidth, img.naturalHeight]);
+      img.onerror = () => reject(new Error('failed to load og-image.jpg'));
+      img.src = url;
+    });
+    URL.revokeObjectURL(url);
+    return size;
+  });
+  expect(ogImage).toEqual([200, 'image/jpeg', 1200, 1200]);
 
   const manifest = await page.evaluate(async () => {
     const res = await fetch(document.querySelector('link[rel="manifest"]').href);
@@ -145,7 +167,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.7']);
+  expect(cached.keys).toEqual(['drug-wars-v3.26.8']);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
