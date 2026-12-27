@@ -120,6 +120,18 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('While addicted, a reminder comes every 20 minutes to take more.');
   await expect(modal).toContainText('If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends.');
   await expect(modal).toContainText('Only a Rehab Center can cure an addiction.');
+  await expect(modal).toContainText('Only a Rehab Center can cure an addiction; open the Street Clinic and tap REHAB CENTER to choose a program.');
+  await expect(modal).toContainText('Tap CLINIC in the bottom menu and then tap REHAB CENTER to pick one of three programs.');
+  await expect(modal).toContainText('Half-Assed Ranch costs $2,000 and 2 days.');
+  await expect(modal).toContainText('Better Chance Acres costs $3,000 and 5 days.');
+  await expect(modal).toContainText('Celebrity Hangover Island costs $10,000 and 5 days, and gives the one-time "Drying out with the rich and famous" badge.');
+  await expect(modal).toContainText('Every program cures your addiction at once, charges the cash, passes its days, and returns you to the main screen.');
+  await expect(modal).toContainText('If a program passes day 30, the run ends.');
+  await expect(modal).toContainText('If you are at full health, rehab keeps you at full health.');
+  await expect(modal).toContainText('If you are not at full health, Half-Assed Ranch restores you to a quarter of max health, Better Chance Acres restores you to half of max health, and Celebrity Hangover Island restores you to max health.');
+  await expect(modal).toContainText('Your health never drops from a rehab program.');
+  await expect(modal).toContainText('You can also open the Rehab Center from the addiction warning modal.');
+  await expect(modal).toContainText('Earn up to 14 badges');
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
   await expect(modal).toContainText('You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');

@@ -40,8 +40,20 @@ NOTES
 - If you run out of the drug, a warning modal shows and you have 10 real
   minutes to buy more or reach a Rehab Center. If the timer runs out, your
   health drops to 0 and the run ends.
-- Only a Rehab Center can cure an addiction. The Street Clinic still cures
-  an active high, but it does not cure an addiction.
+- Only a Rehab Center can cure an addiction. Tap REHAB CENTER in the Street
+  Clinic (or in the addiction warning modal) to pick a program. Every
+  program cures the addiction at once, charges cash, passes its days, and
+  returns you to the main screen. Health never drops from a rehab program:
+  at full health you stay at full health.
+  HALF-ASSED RANCH (cheapest): $2,000, 2 days. If not at full health,
+  health rises to a quarter of max health.
+  BETTER CHANCE ACRES (moderate): $3,000, 5 days. If not at full health,
+  health rises to half of max health.
+  CELEBRITY HANGOVER ISLAND (expensive): $10,000, 5 days. If not at full
+  health, health rises to max health. Also gives the one-time badge
+  "Drying out with the rich and famous".
+  The Street Clinic still cures an active high, but it does not cure an
+  addiction.
 - The Street Clinic can cure an active high for cash only. No day passes.
   The fee depends on the drug and your level: each level above 1 cuts it
   by 10%. A cure heals no health and starts no come-down.

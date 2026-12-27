@@ -20,6 +20,19 @@ const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
 const CLINIC_COST = 1500;
+// The Rehab Center is a button option in the Street Clinic. Each program
+// cures an addiction, charges cash, passes its days, and sets health. Health
+// never drops from a rehab program: if the player is at full health, it stays
+// at full health. Otherwise health rises to the program's share of max health,
+// or stays higher if it already is.
+const REHAB_OPTIONS = [
+    { id: 'ranch', name: 'HALF-ASSED RANCH', tag: 'CHEAPEST', cost: 2000, days: 2, healthFraction: 0.25, badge: null,
+      desc: 'If you are not at full health, you leave with a quarter of max health.' },
+    { id: 'acres', name: 'BETTER CHANCE ACRES', tag: 'MODERATE', cost: 3000, days: 5, healthFraction: 0.5, badge: null,
+      desc: 'If you are not at full health, you leave with half of max health.' },
+    { id: 'island', name: 'CELEBRITY HANGOVER ISLAND', tag: 'EXPENSIVE', cost: 10000, days: 5, healthFraction: 1, badge: 'rehab_rich_famous',
+      desc: 'If you are not at full health, you leave with max health. Earns the one-time "Drying out with the rich and famous" badge.' }
+];
 // A high cure costs cash only and takes no day. Each drug has its own base
 // fee, and each respect level above 1 cuts the fee by 10%.
 const CURE_LEVEL_DISCOUNT = 0.10;
@@ -256,7 +269,8 @@ const CAREER_BADGES = [
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
     { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' },
-    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' }
+    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' },
+    { id: 'rehab_rich_famous', name: 'Drying out with the rich and famous', desc: 'Complete Celebrity Hangover Island at the Rehab Center.' }
 ];
 // Save backups let players move a run, career stats, and run history to
 // another browser with a copy-paste code. The code holds no daily results.
@@ -289,6 +303,7 @@ const MODAL_IDS = [
     'bank-modal',
     'shark-modal',
     'clinic-modal',
+    'rehab-modal',
     'gun-modal',
     'police-modal',
     'faction-modal',
@@ -5494,6 +5509,9 @@ function renderClinicState() {
     const healBtn = document.getElementById('clinic-heal-btn');
     if (healBtn) healBtn.disabled = !availability.canUse;
 
+    const addiction = getAddictionInfo();
+    setText('clinic-rehab-status', addiction ? `ADDICTED TO ${addiction.drug.name}` : 'NOT ADDICTED');
+
     const cure = getClinicCureAvailability();
     setText('clinic-cure-high', cure.active
         ? `${cure.active.drug.name} — ${cure.active.remaining} ${cure.active.remaining === 1 ? 'day' : 'days'} left`
@@ -5545,6 +5563,149 @@ function useClinicCure() {
     updateUI();
     showGameMessage(`Cured your ${active.drug.name} high for ${formatMoney(cost)}. No day passes.`, 'success');
     saveGame();
+}
+
+function getRehabOption(optionId) {
+    return REHAB_OPTIONS.find(option => option.id === optionId) || null;
+}
+
+function getRehabHealthAfter(option, health = state.health, maxHealth = state.maxHealth) {
+    if (health >= maxHealth) return maxHealth;
+    const target = Math.ceil(maxHealth * option.healthFraction);
+    return Math.min(maxHealth, Math.max(health, target));
+}
+
+function getRehabAvailability(option) {
+    const info = getAddictionInfo();
+    if (!info) {
+        return { canUse: false, label: 'NOT ADDICTED' };
+    }
+    if (state.cash < option.cost) {
+        return { canUse: false, label: 'NOT ENOUGH CASH' };
+    }
+    return { canUse: true, label: `CURE ADDICTION — ${formatMoney(option.cost)}` };
+}
+
+function getRehabNote() {
+    if (!getAddictionInfo()) return 'You are not addicted. No rehab needed.';
+    return 'Each program cures your addiction, charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
+}
+
+function getRehabDaysText(option) {
+    const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
+    return hasDayLimit() && state.day + option.days > state.maxDays ? `${daysText} • ends the run` : daysText;
+}
+
+function createRehabCard(option) {
+    const availability = getRehabAvailability(option);
+    const card = document.createElement('div');
+    card.className = 'card-3d rounded-xl p-3.5 space-y-2 text-xs';
+    card.dataset.rehabOption = option.id;
+
+    const head = document.createElement('div');
+    head.className = 'flex items-start justify-between gap-2';
+    const titleWrap = document.createElement('div');
+    const name = document.createElement('h4');
+    name.className = 'font-extrabold text-slate-100 text-xs tracking-wide';
+    name.textContent = option.name;
+    const tag = document.createElement('span');
+    tag.className = 'block text-[9px] font-black uppercase tracking-wide text-amber-300';
+    tag.textContent = option.tag;
+    titleWrap.append(name, tag);
+    const price = document.createElement('span');
+    price.className = 'font-bold text-rose-300 text-sm shrink-0';
+    price.textContent = formatMoney(option.cost);
+    head.append(titleWrap, price);
+
+    const desc = document.createElement('p');
+    desc.className = 'text-[10px] text-slate-400 leading-snug';
+    desc.textContent = `${option.desc} Cures your addiction.`;
+
+    const rows = document.createElement('div');
+    rows.className = 'space-y-1.5 border-t border-slate-800 pt-2';
+    const addRow = (label, value, dataAttr) => {
+        const row = document.createElement('div');
+        row.className = 'flex justify-between items-center gap-2';
+        const key = document.createElement('span');
+        key.className = 'text-slate-400';
+        key.textContent = label;
+        const val = document.createElement('span');
+        val.className = 'font-bold text-slate-200 text-right';
+        val.textContent = value;
+        val.dataset.rehabField = dataAttr;
+        row.append(key, val);
+        rows.appendChild(row);
+    };
+    addRow('Time:', getRehabDaysText(option), 'days');
+    addRow('Health after:', `${getRehabHealthAfter(option)}/${state.maxHealth}`, 'hp-after');
+    addRow('Cash after:', availability.canUse ? formatMoney(state.cash - option.cost) : '—', 'cash-after');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.rehabBtn = option.id;
+    btn.className = 'btn-3d btn-3d-emerald w-full py-3 text-slate-950 font-black rounded-xl text-[10px] tracking-wider uppercase';
+    btn.textContent = availability.label;
+    btn.disabled = !availability.canUse;
+    btn.addEventListener('click', () => chooseRehabOption(option.id));
+
+    card.append(head, desc, rows, btn);
+    return card;
+}
+
+function renderRehabState() {
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    const info = getAddictionInfo();
+    setText('rehab-addiction', info ? info.drug.name : 'None');
+    setText('rehab-health', `${state.health}/${state.maxHealth}`);
+    setText('rehab-cash', formatMoney(state.cash));
+    setText('rehab-note', getRehabNote());
+    const list = document.getElementById('rehab-options');
+    if (list) list.replaceChildren(...REHAB_OPTIONS.map(createRehabCard));
+}
+
+function openRehabModal() {
+    hideAllPopups();
+    document.getElementById('rehab-modal').classList.remove('hidden');
+    highlightNav('clinic');
+    renderRehabState();
+}
+
+function closeRehabModal() {
+    document.getElementById('rehab-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function chooseRehabOption(optionId) {
+    const option = getRehabOption(optionId);
+    if (!option || !getRehabAvailability(option).canUse) return;
+    const info = getAddictionInfo();
+    if (!info) return;
+    state.cash -= option.cost;
+    for (let i = 0; i < option.days; i += 1) advanceDay();
+    state.health = getRehabHealthAfter(option);
+    state.shotWound = false;
+    const cured = cureAddiction();
+    if (!cured) return;
+    const badgeAwarded = option.badge ? unlockCareerBadge(option.badge) : false;
+    const badge = option.badge ? getCareerBadge(option.badge) : null;
+    hideAllPopups();
+    highlightNav('market');
+    clearAvatarReaction();
+    updatePlayerAvatar();
+    playGameSound('heal');
+    if (isPastLastRunDay()) {
+        endGame();
+        return;
+    }
+    generatePrices();
+    updateUI();
+    saveGame();
+    const badgeLine = badgeAwarded && badge ? ` Badge earned: ${badge.name}.` : '';
+    const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
+    showGameMessage(`Completed ${option.name}. ${daysText} passed. Your ${info.drug.name} addiction is cured.${badgeLine}`, 'success');
 }
 
 function openGunShopModal() {
