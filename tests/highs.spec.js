@@ -2254,7 +2254,7 @@ test('addiction: the out-of-stock death timer pauses while the app is hidden and
   expect(resumed.dead).toBe(false);
   await expect(page.locator('#gameover-modal')).toBeHidden();
 
-  await page.evaluate(t => checkAddictionTimers(t), resumed.since + ADDICTION_DEATH_MS + 1);
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
