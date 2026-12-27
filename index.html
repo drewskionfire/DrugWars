@@ -1381,19 +1381,21 @@
         </div>
 
         <!-- Street Encounter Card (some city arrivals) -->
-        <div id="street-encounter-modal" class="hidden absolute inset-0 z-[60] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="street-encounter-title">
-            <div class="relative w-full max-w-sm card-3d rounded-2xl p-5 border-amber-500/60 flex flex-col gap-3">
-                <div class="flex items-start gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-accentYellow flex items-center justify-center shadow-inner shrink-0">
-                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-map-pin"></use></svg>
+        <div id="street-encounter-modal" class="hidden absolute inset-0 z-[60] bg-[#060913]/85 backdrop-blur-sm overflow-y-auto custom-scroll" role="dialog" aria-modal="true" aria-labelledby="street-encounter-title">
+            <div class="min-h-full w-full flex items-center justify-center">
+                <div class="relative w-full max-w-sm my-auto card-3d rounded-2xl p-5 border-amber-500/60 flex flex-col gap-3">
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-accentYellow flex items-center justify-center shadow-inner shrink-0">
+                            <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-map-pin"></use></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[9px] font-extrabold uppercase tracking-widest text-amber-300">STREET ENCOUNTER • <span id="street-encounter-city">MIAMI</span></p>
+                            <h3 id="street-encounter-title" class="text-base font-black text-slate-100 uppercase tracking-wide leading-tight mt-0.5">ALLEY DOC</h3>
+                        </div>
                     </div>
-                    <div class="min-w-0">
-                        <p class="text-[9px] font-extrabold uppercase tracking-widest text-amber-300">STREET ENCOUNTER • <span id="street-encounter-city">MIAMI</span></p>
-                        <h3 id="street-encounter-title" class="text-base font-black text-slate-100 uppercase tracking-wide leading-tight mt-0.5">ALLEY DOC</h3>
-                    </div>
+                    <p id="street-encounter-text" class="text-[11px] text-slate-300 leading-snug"></p>
+                    <div id="street-encounter-choices" class="space-y-2"></div>
                 </div>
-                <p id="street-encounter-text" class="text-[11px] text-slate-300 leading-snug"></p>
-                <div id="street-encounter-choices" class="space-y-2"></div>
             </div>
         </div>
 
