@@ -2173,7 +2173,7 @@ test('addiction: the out-of-stock death timer pauses while the app is hidden and
     state.inventory.heroin = 0;
     state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
     updateUI();
-    return { since: state.addiction.outOfStockSince };
+    return { since: state.addiction.outOfStockSince, health: state.health };
   });
   // Put the app in the background.
   await page.evaluate(() => {
@@ -2184,7 +2184,7 @@ test('addiction: the out-of-stock death timer pauses while the app is hidden and
   await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
   await expect(page.locator('#addiction-warning-modal')).toBeHidden();
   await expect(page.locator('#gameover-modal')).toBeHidden();
-  expect(await page.evaluate(() => ({ health: state.health, dead: isPlayerDead }))).toEqual({ health: 100, dead: false });
+  expect(await page.evaluate(() => ({ health: state.health, dead: isPlayerDead }))).toEqual({ health: base.health, dead: false });
 
   // Return after 2 minutes. The deadline moves forward, so the 30 seconds still remain.
   const resumed = await page.evaluate(() => {
