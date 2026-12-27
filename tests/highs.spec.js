@@ -108,6 +108,11 @@ async function openRehab(page) {
   await expect(page.locator('#rehab-modal')).toBeVisible();
 }
 
+async function confirmRehab(page) {
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await page.locator('#rehab-confirm-yes').click();
+}
+
 // Uses HEROIN on 3 days in a row to become addicted. Leaves 1 HEROIN in the
 // stash, so the out-of-stock warning does not open.
 async function becomeAddictedToHeroin(page) {
@@ -1800,6 +1805,54 @@ test('rehab: the clinic has a REHAB CENTER button, and a clean player sees three
   expect(await page.evaluate(() => state.addiction)).toBeNull();
 });
 
+test('rehab: a program tap opens a confirm step with cost, days, health after, and an end-of-run warning', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => { state.cash = 20000; state.health = 10; updateUI(); });
+  const before = await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health, addiction: state.addiction.drugId }));
+  await openRehab(page);
+
+  // A tap on a program opens the confirm step and does not start the cure yet.
+  await page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-desc]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await expect(page.locator('#rehab-options')).toBeHidden();
+  await expect(page.locator('#rehab-confirm-title')).toHaveText('HALF-ASSED RANCH');
+  await expect(page.locator('#rehab-confirm-motto')).toHaveText('They will fix you up but you get what you pay for.');
+  await expect(page.locator('#rehab-confirm-cost')).toHaveText('$2,000');
+  await expect(page.locator('#rehab-confirm-days')).toHaveText('2 days');
+  await expect(page.locator('#rehab-confirm-hp')).toHaveText('25/100');
+  await expect(page.locator('#rehab-confirm-yes')).toHaveText('CONFIRM — $2,000');
+  await expect(page.locator('#rehab-confirm-warning')).toBeHidden();
+  await expect(page.locator('#rehab-confirm-cancel')).toBeFocused();
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health, addiction: state.addiction.drugId }))).toEqual(before);
+
+  // Cancel returns to the program list and changes nothing.
+  await page.locator('#rehab-confirm-cancel').click();
+  await expect(page.locator('#rehab-confirm')).toBeHidden();
+  await expect(page.locator('#rehab-options')).toBeVisible();
+  await expect(page.locator('#rehab-options [data-rehab-option="ranch"]')).toBeFocused();
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health, addiction: state.addiction.drugId }))).toEqual(before);
+
+  // On day 29, the confirm step warns that the program ends the run.
+  await page.evaluate(() => { state.day = 29; state.health = 10; updateUI(); renderRehabState(); });
+  const day29 = await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health }));
+  await page.locator('#rehab-options [data-rehab-option="acres"]').click();
+  await expect(page.locator('#rehab-confirm-cost')).toHaveText('$3,000');
+  await expect(page.locator('#rehab-confirm-days')).toHaveText('5 days • ends the run');
+  await expect(page.locator('#rehab-confirm-hp')).toHaveText('50/100');
+  await expect(page.locator('#rehab-confirm-warning')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toHaveText('Warning: this program passes day 30 and ends the run.');
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health }))).toEqual(day29);
+
+  // Closing the Rehab Center also cancels the pending program.
+  await page.locator('#rehab-modal [aria-label="Close Rehab Center"]').click();
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health }))).toEqual(day29);
+  await openRehab(page);
+  await expect(page.locator('#rehab-confirm')).toBeHidden();
+  await expect(page.locator('#rehab-options')).toBeVisible();
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health }))).toEqual(day29);
+});
+
 test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarter of max health, and cures the addiction', async ({ page }) => {
   await becomeAddictedToHeroin(page);
   await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
@@ -1813,13 +1866,14 @@ test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarte
   await expect(page.locator('#rehab-addiction')).toHaveText('HEROIN');
   await expect(page.locator('#rehab-health')).toHaveText('10/100');
   await expect(page.locator('#rehab-cash')).toHaveText('$200,000');
-  await expect(page.locator('#rehab-note')).toHaveText('Tap a program button to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.');
+  await expect(page.locator('#rehab-note')).toHaveText('Tap a program button to see its cost, days, and health after. Confirm to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.');
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="days"]')).toHaveText('2 days');
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="hp-after"]')).toHaveText('25/100');
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="cash-after"]')).toHaveText('$198,000');
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-status]')).toHaveText('CURE ADDICTION — $2,000');
-  // Tapping the motto inside the program button runs the cure.
+  // Tapping the motto inside the program button opens the confirm step.
   await page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-desc]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#addiction-status-row')).toBeHidden();
@@ -1855,6 +1909,7 @@ test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarte
   await openRehab(page);
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="hp-after"]')).toHaveText('60/100');
   await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   expect(await page.evaluate(() => ({ health: state.health, addiction: state.addiction }))).toEqual({ health: 60, addiction: null });
 });
@@ -1870,6 +1925,7 @@ test('addiction: Better Chance Acres costs $3,000, passes 5 days, heals to half 
   await expect(page.locator('#rehab-options [data-rehab-option="acres"] [data-rehab-field="cash-after"]')).toHaveText('$197,000');
   await expect(page.locator('#rehab-options [data-rehab-option="acres"] [data-rehab-status]')).toHaveText('CURE ADDICTION — $3,000');
   await page.locator('#rehab-options [data-rehab-option="acres"]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Completed BETTER CHANCE ACRES. 5 days passed. Your HEROIN addiction is cured.');
@@ -1895,6 +1951,7 @@ test('addiction: Celebrity Hangover Island costs $10,000, passes 5 days, heals t
   await expect(page.locator('#rehab-options [data-rehab-option="island"] [data-rehab-field="hp-after"]')).toHaveText('100/100');
   await expect(page.locator('#rehab-options [data-rehab-option="island"] [data-rehab-status]')).toHaveText('CURE ADDICTION — $10,000');
   await page.locator('#rehab-options [data-rehab-option="island"]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#clinic-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Completed CELEBRITY HANGOVER ISLAND. 5 days passed. Your HEROIN addiction is cured. Badge earned: Drying out with the rich and famous.');
@@ -1933,6 +1990,7 @@ test('addiction: Celebrity Hangover Island costs $10,000, passes 5 days, heals t
   await page.evaluate(() => { state.cash = 200000; becomeAddicted(findDrug('heroin')); state.health = 40; updateUI(); });
   await openRehab(page);
   await page.locator('#rehab-options [data-rehab-option="island"]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('Completed CELEBRITY HANGOVER ISLAND. 5 days passed. Your HEROIN addiction is cured.');
   after = await page.evaluate(() => ({ health: state.health, addiction: state.addiction, badges: loadCareerData().badges }));
@@ -1979,6 +2037,11 @@ test('rehab: rehab days past day 30 end the run', async ({ page }) => {
   await expect(page.locator('#rehab-options [data-rehab-option="acres"] [data-rehab-field="days"]')).toHaveText('5 days • ends the run');
   await expect(page.locator('#rehab-options [data-rehab-option="island"] [data-rehab-field="days"]')).toHaveText('5 days • ends the run');
   await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-days')).toHaveText('2 days • ends the run');
+  await expect(page.locator('#rehab-confirm-warning')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toHaveText('Warning: this program passes day 30 and ends the run.');
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#gameover-title')).toHaveText('30 DAYS COMPLETED!');
@@ -2022,6 +2085,7 @@ test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, a
   await page.evaluate(() => { state.health = 20; state.high = null; updateUI(); renderRehabState(); });
   await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="hp-after"]')).toHaveText('25/100');
   await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await confirmRehab(page);
   await expect(page.locator('#rehab-modal')).toBeHidden();
   await expect(page.locator('#addiction-warning-modal')).toBeHidden();
   await expect(page.locator('#addiction-status-row')).toBeHidden();

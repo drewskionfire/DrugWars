@@ -25,7 +25,8 @@ const CLINIC_COST = 1500;
 // never drops from a rehab program: if the player is at full health, it stays
 // at full health. Otherwise health rises to the program's share of max health,
 // or stays higher if it already is. Each program is one button with an icon
-// on the left and its motto on the right. Tapping the button runs the cure.
+// on the left and its motto on the right. Tapping the button shows a confirm
+// step with the cost, days, health after, and a warning if the run will end.
 const REHAB_OPTIONS = [
     { id: 'ranch', name: 'HALF-ASSED RANCH', tag: 'CHEAPEST', cost: 2000, days: 2, healthFraction: 0.25, badge: null,
       icon: './assets/rehab-icons/ranch.jpg',
@@ -298,6 +299,8 @@ let pendingJobMessage = null;
 let bankDepositAmount = 0;
 let bankWithdrawAmount = 0;
 let sharkPayAmount = 0;
+// The Rehab Center program the player picked, waiting for confirmation.
+let pendingRehabOptionId = null;
 
 const MODAL_IDS = [
     'price-compare-modal',
@@ -5592,12 +5595,16 @@ function getRehabAvailability(option) {
 
 function getRehabNote() {
     if (!getAddictionInfo()) return 'You are not addicted. No rehab needed.';
-    return 'Tap a program button to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
+    return 'Tap a program button to see its cost, days, and health after. Confirm to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
+}
+
+function getRehabEndsRun(option) {
+    return hasDayLimit() && state.day + option.days > state.maxDays;
 }
 
 function getRehabDaysText(option) {
     const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
-    return hasDayLimit() && state.day + option.days > state.maxDays ? `${daysText} • ends the run` : daysText;
+    return getRehabEndsRun(option) ? `${daysText} • ends the run` : daysText;
 }
 
 function createRehabOptionButton(option) {
@@ -5608,7 +5615,7 @@ function createRehabOptionButton(option) {
     btn.dataset.rehabOption = option.id;
     btn.className = 'rehab-option btn-3d';
     btn.disabled = !availability.canUse;
-    btn.addEventListener('click', () => chooseRehabOption(option.id));
+    btn.addEventListener('click', () => requestRehabOption(option.id));
 
     const icon = document.createElement('img');
     icon.className = 'rehab-icon';
@@ -5690,12 +5697,42 @@ function renderRehabState() {
     setText('rehab-addiction', info ? info.drug.name : 'None');
     setText('rehab-health', `${state.health}/${state.maxHealth}`);
     setText('rehab-cash', formatMoney(state.cash));
-    setText('rehab-note', getRehabNote());
     const list = document.getElementById('rehab-options');
-    if (list) list.replaceChildren(...REHAB_OPTIONS.map(createRehabOptionButton));
+    const confirmBox = document.getElementById('rehab-confirm');
+    const note = document.getElementById('rehab-note');
+    const pendingOption = pendingRehabOptionId ? getRehabOption(pendingRehabOptionId) : null;
+    const showConfirm = Boolean(info && pendingOption && getRehabAvailability(pendingOption).canUse);
+    if (!showConfirm) {
+        pendingRehabOptionId = null;
+        setText('rehab-note', getRehabNote());
+        if (note) note.classList.remove('hidden');
+        if (confirmBox) confirmBox.classList.add('hidden');
+        if (list) {
+            list.replaceChildren(...REHAB_OPTIONS.map(createRehabOptionButton));
+            list.classList.remove('hidden');
+        }
+        return;
+    }
+    if (list) list.classList.add('hidden');
+    if (note) note.classList.add('hidden');
+    if (confirmBox) confirmBox.classList.remove('hidden');
+    setText('rehab-confirm-title', pendingOption.name);
+    setText('rehab-confirm-motto', pendingOption.desc);
+    setText('rehab-confirm-cost', formatMoney(pendingOption.cost));
+    setText('rehab-confirm-days', getRehabDaysText(pendingOption));
+    setText('rehab-confirm-hp', `${getRehabHealthAfter(pendingOption)}/${state.maxHealth}`);
+    setText('rehab-confirm-yes', `CONFIRM — ${formatMoney(pendingOption.cost)}`);
+    const warning = document.getElementById('rehab-confirm-warning');
+    if (warning) {
+        const endsRun = getRehabEndsRun(pendingOption);
+        warning.textContent = endsRun ? `Warning: this program passes day ${state.maxDays} and ends the run.` : '';
+        warning.classList.toggle('hidden', !endsRun);
+    }
+    document.getElementById('rehab-confirm-cancel')?.focus();
 }
 
 function openRehabModal() {
+    pendingRehabOptionId = null;
     hideAllPopups();
     document.getElementById('rehab-modal').classList.remove('hidden');
     highlightNav('clinic');
@@ -5703,8 +5740,36 @@ function openRehabModal() {
 }
 
 function closeRehabModal() {
+    pendingRehabOptionId = null;
     document.getElementById('rehab-modal').classList.add('hidden');
     highlightNav('market');
+}
+
+function requestRehabOption(optionId) {
+    const option = getRehabOption(optionId);
+    if (!option || !getRehabAvailability(option).canUse) return;
+    pendingRehabOptionId = option.id;
+    renderRehabState();
+}
+
+function cancelRehabOption() {
+    const optionId = pendingRehabOptionId;
+    pendingRehabOptionId = null;
+    renderRehabState();
+    if (optionId) {
+        document.querySelector(`#rehab-options [data-rehab-option="${optionId}"]`)?.focus();
+    }
+}
+
+function confirmRehabOption() {
+    const option = getRehabOption(pendingRehabOptionId);
+    if (!option || !getRehabAvailability(option).canUse) {
+        pendingRehabOptionId = null;
+        renderRehabState();
+        return;
+    }
+    pendingRehabOptionId = null;
+    chooseRehabOption(option.id);
 }
 
 function chooseRehabOption(optionId) {

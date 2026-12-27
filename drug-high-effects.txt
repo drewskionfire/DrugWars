@@ -46,7 +46,8 @@ NOTES
   returns you to the main screen. Health never drops from a rehab program:
   at full health you stay at full health.
   Each program is one button with an icon on the left and its motto on
-  the right. Tap the button to pick that program and start the cure.
+  the right. Tap the button to see the cost, days, health after, and a
+  warning if the run will end. Then tap CONFIRM to start the cure.
   HALF-ASSED RANCH (cheapest): $2,000, 2 days. "They will fix you up
   but you get what you pay for." If not at full health, health rises to a
   quarter of max health.
