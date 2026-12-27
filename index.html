@@ -757,6 +757,32 @@
 
             <p id="rehab-note" class="text-[10px] text-slate-400 leading-snug">Each program cures your addiction, charges cash, passes its days, and returns you to the main screen.</p>
             <div id="rehab-options" class="space-y-3"></div>
+            <div id="rehab-confirm" class="hidden space-y-3 card-3d p-3 rounded-xl" role="group" aria-labelledby="rehab-confirm-title">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">CONFIRM PROGRAM</p>
+                    <h4 id="rehab-confirm-title" class="text-sm font-extrabold text-slate-100">HALF-ASSED RANCH</h4>
+                    <p id="rehab-confirm-motto" class="text-[11px] text-slate-300 leading-snug"></p>
+                </div>
+                <div class="space-y-1.5 border-t border-slate-700/70 pt-2 text-[11px]">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Cost:</span>
+                        <span id="rehab-confirm-cost" data-rehab-confirm-field="cost" class="font-bold text-rose-300">$2,000</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Days:</span>
+                        <span id="rehab-confirm-days" data-rehab-confirm-field="days" class="font-bold text-slate-200">2 days</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-slate-400">Health after:</span>
+                        <span id="rehab-confirm-hp" data-rehab-confirm-field="hp-after" class="font-bold text-emerald-300">25/100</span>
+                    </div>
+                </div>
+                <p id="rehab-confirm-warning" class="hidden text-[11px] font-bold text-rose-300 leading-snug"></p>
+                <div class="flex gap-2">
+                    <button id="rehab-confirm-cancel" type="button" onclick="cancelRehabOption()" class="btn-3d btn-3d-slate flex-1 py-3 rounded-xl text-slate-200 font-black text-xs tracking-wider">CANCEL</button>
+                    <button id="rehab-confirm-yes" type="button" onclick="confirmRehabOption()" class="btn-3d btn-3d-emerald flex-1 py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider">CONFIRM</button>
+                </div>
+            </div>
         </div>
 
         <!-- Gun Shop Modal -->
@@ -1610,7 +1636,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Rehab Center</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Only a Rehab Center can cure an addiction. Tap CLINIC in the bottom menu and then tap REHAB CENTER to pick one of three programs. Half-Assed Ranch costs $2,000 and 2 days. Better Chance Acres costs $3,000 and 5 days. Celebrity Hangover Island costs $10,000 and 5 days, and gives the one-time "Drying out with the rich and famous" badge. Every program cures your addiction at once, charges the cash, passes its days, and returns you to the main screen. Each day advances your high or come-down, and also adds debt interest and bank interest outside Free Play. If a program passes day 30, the run ends. If you are at full health, rehab keeps you at full health. If you are not at full health, Half-Assed Ranch restores you to a quarter of max health, Better Chance Acres restores you to half of max health, and Celebrity Hangover Island restores you to max health. Your health never drops from a rehab program. You can also open the Rehab Center from the addiction warning modal. Each program is one button with an icon on the left and its motto on the right. Half-Assed Ranch: "They will fix you up but you get what you pay for." Better Chance Acres: "Where your cash equals care!" Celebrity Hangover Island: "Where the rich and famous go to dry out." Tap the program button to start its cure.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Only a Rehab Center can cure an addiction. Tap CLINIC in the bottom menu and then tap REHAB CENTER to pick one of three programs. Half-Assed Ranch costs $2,000 and 2 days. Better Chance Acres costs $3,000 and 5 days. Celebrity Hangover Island costs $10,000 and 5 days, and gives the one-time "Drying out with the rich and famous" badge. Every program cures your addiction at once, charges the cash, passes its days, and returns you to the main screen. Each day advances your high or come-down, and also adds debt interest and bank interest outside Free Play. If a program passes day 30, the run ends. If you are at full health, rehab keeps you at full health. If you are not at full health, Half-Assed Ranch restores you to a quarter of max health, Better Chance Acres restores you to half of max health, and Celebrity Hangover Island restores you to max health. Your health never drops from a rehab program. You can also open the Rehab Center from the addiction warning modal. Each program is one button with an icon on the left and its motto on the right. Half-Assed Ranch: "They will fix you up but you get what you pay for." Better Chance Acres: "Where your cash equals care!" Celebrity Hangover Island: "Where the rich and famous go to dry out." Tap the program button to see the cost, days, health after, and a warning if the run will end. Then tap CONFIRM to start the cure.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
