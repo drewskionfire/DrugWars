@@ -311,6 +311,58 @@ test('a backup with no active run restores career stats and history and keeps th
   expect(afterReload.career).toMatchObject({ runsPlayed: 3, totalProfit: 42000 });
 });
 
+test('the custom save generator makes a valid code and importing it restores the chosen values', async ({ page }) => {
+  await openGame(page);
+  await openBackup(page);
+
+  await page.locator('#custom-save-mode').selectOption('hard');
+  await page.locator('#custom-save-city').selectOption('DALLAS');
+  await page.locator('#custom-save-day').fill('5');
+  await page.locator('#custom-save-cash').fill('50000');
+  await page.locator('#custom-save-weapon').selectOption('9mm Handgun');
+  await page.locator('#generate-custom-backup-btn').click();
+
+  await expect(page.locator('#backup-status')).toHaveText('Custom backup code generated.');
+  const code = await page.locator('#custom-backup-code-output').inputValue();
+  expect(code).toMatch(/^DWB1\./);
+
+  // The code holds only the save, and the save passes the game's own validation.
+  const decoded = await page.evaluate(decodedCode => decodeBackupCode(decodedCode), code);
+  expect(decoded).not.toBeNull();
+  expect(decoded.error).toBeUndefined();
+  expect(Object.keys(decoded).sort()).toEqual(['career', 'history', 'save']);
+  expect(decoded.history).toBeNull();
+  expect(decoded.career).toBeNull();
+  expect(decoded.save).toMatchObject({
+    mode: 'hard',
+    day: 5,
+    maxDays: 30,
+    location: 'DALLAS',
+    cash: 50000,
+    weapon: '9mm Handgun',
+    health: 100,
+    maxHealth: 100,
+    hasArmor: false,
+    coal: false,
+  });
+
+  // Importing the code replaces the current run with the chosen values.
+  await page.locator('#backup-code-input').fill(code);
+  await page.locator('#import-backup-btn').click();
+  await expect(page.locator('#backup-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('Backup restored — Day 5 in DALLAS.');
+  await expect(page.locator('#day-text')).toHaveText('DAY 5 / 30');
+  await expect(page.locator('#current-location')).toHaveText('DALLAS');
+  const restored = await page.evaluate(() => ({
+    mode: state.mode,
+    day: state.day,
+    location: state.location,
+    cash: state.cash,
+    weapon: state.weapon,
+  }));
+  expect(restored).toEqual({ mode: 'hard', day: 5, location: 'DALLAS', cash: 50000, weapon: '9mm Handgun' });
+});
+
 test('backup lives in the Trap House only, is described in How to Play, and keeps career data out of the v3 save', async ({ page }) => {
   await openGame(page);
 

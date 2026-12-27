@@ -1187,6 +1187,38 @@
                 </div>
 
                 <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Custom Save Generator</h4>
+                    <p class="text-[10px] text-slate-300 leading-snug">Build a backup code from your own choices. It does not replace your current run until you import it.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="text-[10px] text-slate-400">Mode
+                            <select id="custom-save-mode" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                                <option value="classic">Classic</option>
+                                <option value="hard">Hard</option>
+                                <option value="daily">Daily</option>
+                                <option value="freeplay">Free Play</option>
+                            </select>
+                        </label>
+                        <label class="text-[10px] text-slate-400">City
+                            <select id="custom-save-city" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200"></select>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="text-[10px] text-slate-400">Day
+                            <input id="custom-save-day" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                        </label>
+                        <label class="text-[10px] text-slate-400">Cash
+                            <input id="custom-save-cash" type="number" min="0" value="2000" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                        </label>
+                    </div>
+                    <label class="text-[10px] text-slate-400">Weapon
+                        <select id="custom-save-weapon" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200"></select>
+                    </label>
+                    <button id="generate-custom-backup-btn" type="button" onclick="generateCustomBackupCode()" class="btn-3d btn-3d-amber w-full py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">GENERATE CODE</button>
+                    <textarea id="custom-backup-code-output" readonly rows="3" aria-label="Custom backup code" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-all"></textarea>
+                    <button id="copy-custom-backup-btn" type="button" onclick="copyBackupCode('custom-backup-code-output', 'copy-custom-backup-btn')" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">COPY CODE</button>
+                </div>
+
+                <div class="card-3d rounded-xl p-3 space-y-2">
                     <h4 class="text-[10px] text-slate-400 font-bold uppercase">Automatic Backup</h4>
                     <p class="text-[10px] text-slate-300 leading-snug">This browser keeps one automatic backup of your last saved run. Restore it if a save is lost or damaged.</p>
                     <button id="restore-auto-backup-btn" type="button" onclick="restoreAutomaticSaveBackup()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">RESTORE AUTOMATIC BACKUP</button>

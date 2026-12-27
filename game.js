@@ -5718,6 +5718,28 @@ function clearBackupStatus() {
     status.textContent = '';
 }
 
+function populateCustomSaveSelects() {
+    const citySelect = document.getElementById('custom-save-city');
+    if (citySelect && !citySelect.options.length) {
+        for (const name of LOCATION_NAMES) {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            citySelect.appendChild(option);
+        }
+        citySelect.value = START_LOCATION;
+    }
+    const weaponSelect = document.getElementById('custom-save-weapon');
+    if (weaponSelect && !weaponSelect.options.length) {
+        for (const name of ['No Weapon', ...WEAPONS.map(weapon => weapon.name)]) {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            weaponSelect.appendChild(option);
+        }
+    }
+}
+
 function renderBackupModal() {
     const output = document.getElementById('backup-code-output');
     const input = document.getElementById('backup-code-input');
@@ -5727,7 +5749,77 @@ function renderBackupModal() {
     if (input) input.value = '';
     if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
     if (copyBtn) copyBtn.textContent = 'COPY CODE';
+    populateCustomSaveSelects();
     clearBackupStatus();
+}
+
+function generateCustomBackupCode() {
+    const mode = getRunMode(document.getElementById('custom-save-mode')?.value);
+    const city = document.getElementById('custom-save-city')?.value;
+    const weapon = document.getElementById('custom-save-weapon')?.value;
+    const maxDays = mode.dayLimit;
+    const maxAllowedDay = maxDays ?? 9999;
+    const rawDay = parseInt(document.getElementById('custom-save-day')?.value, 10);
+    const day = clamp(Number.isFinite(rawDay) ? rawDay : 1, 1, maxAllowedDay);
+    const rawCash = Number(document.getElementById('custom-save-cash')?.value);
+    const cash = Number.isFinite(rawCash) && rawCash > 0 ? Math.round(rawCash) : 0;
+    const safeCity = LOCATION_NAMES.includes(city) ? city : START_LOCATION;
+    const safeWeapon = WEAPONS.some(item => item.name === weapon) ? weapon : 'No Weapon';
+    const dailyDate = mode.id === DAILY_MODE_ID ? getDailyDateKey() : null;
+    const dailyRngState = mode.id === DAILY_MODE_ID ? getDailyInitialRandomState(dailyDate) : 0;
+    const zeroByDrug = () => Object.fromEntries(getAllDrugs().map(drug => [drug.id, 0]));
+    const save = {
+        version: SAVE_VERSION,
+        savedAt: Date.now(),
+        mode: mode.id,
+        dailyDate,
+        dailyRngState,
+        day,
+        maxDays,
+        location: safeCity,
+        cash,
+        debt: mode.startDebt,
+        loanLimit: BASE_LOAN_LIMIT,
+        bank: 0,
+        health: BASE_MAX_HEALTH,
+        maxHealth: BASE_MAX_HEALTH,
+        hasArmor: false,
+        weapon: safeWeapon,
+        coatMax: START_COAT_CAPACITY,
+        inventory: zeroByDrug(),
+        locationPrices: {},
+        priceNotebook: {},
+        priceWatch: [],
+        heat: {},
+        reputation: {},
+        favors: {},
+        high: null,
+        comeDown: 0,
+        dangerSaleUsed: false,
+        respect: 0,
+        scentSpray: 0,
+        costBasis: zeroByDrug(),
+        guide: null,
+        job: null,
+        jobIndex: 0,
+        eventIndex: null,
+        coal: false,
+        santaClaim: null,
+        rumors: [],
+        eventLog: [],
+        runStats: { bestSale: 0, salesProfit: 0, finesPaid: 0, cities: [safeCity], policeWins: 0, factionWins: 0 }
+    };
+    const code = encodeBackupCode({
+        app: BACKUP_APP,
+        version: BACKUP_VERSION,
+        exportedAt: Date.now(),
+        save,
+        history: null,
+        career: null
+    });
+    const output = document.getElementById('custom-backup-code-output');
+    if (output) output.value = code;
+    setBackupStatus('Custom backup code generated.', 'success');
 }
 
 function openBackupModal() {
@@ -5745,9 +5837,9 @@ function closeBackupModal() {
     renderTrapHouse();
 }
 
-async function copyBackupCode() {
-    const output = document.getElementById('backup-code-output');
-    const button = document.getElementById('copy-backup-btn');
+async function copyBackupCode(outputId = 'backup-code-output', buttonId = 'copy-backup-btn') {
+    const output = document.getElementById(outputId);
+    const button = document.getElementById(buttonId);
     if (!output || !output.value) return;
     const copied = await copyTextToClipboard(output.value);
     if (button) button.textContent = copied ? 'COPIED!' : 'COPY CODE';

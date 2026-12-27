@@ -1189,6 +1189,38 @@
                 </div>
 
                 <div class="card-3d rounded-xl p-3 space-y-2">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase">Custom Save Generator</h4>
+                    <p class="text-[10px] text-slate-300 leading-snug">Build a backup code from your own choices. It does not replace your current run until you import it.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="text-[10px] text-slate-400">Mode
+                            <select id="custom-save-mode" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                                <option value="classic">Classic</option>
+                                <option value="hard">Hard</option>
+                                <option value="daily">Daily</option>
+                                <option value="freeplay">Free Play</option>
+                            </select>
+                        </label>
+                        <label class="text-[10px] text-slate-400">City
+                            <select id="custom-save-city" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200"></select>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="text-[10px] text-slate-400">Day
+                            <input id="custom-save-day" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                        </label>
+                        <label class="text-[10px] text-slate-400">Cash
+                            <input id="custom-save-cash" type="number" min="0" value="2000" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200">
+                        </label>
+                    </div>
+                    <label class="text-[10px] text-slate-400">Weapon
+                        <select id="custom-save-weapon" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 text-[10px] text-slate-200"></select>
+                    </label>
+                    <button id="generate-custom-backup-btn" type="button" onclick="generateCustomBackupCode()" class="btn-3d btn-3d-amber w-full py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">GENERATE CODE</button>
+                    <textarea id="custom-backup-code-output" readonly rows="3" aria-label="Custom backup code" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-all"></textarea>
+                    <button id="copy-custom-backup-btn" type="button" onclick="copyBackupCode('custom-backup-code-output', 'copy-custom-backup-btn')" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">COPY CODE</button>
+                </div>
+
+                <div class="card-3d rounded-xl p-3 space-y-2">
                     <h4 class="text-[10px] text-slate-400 font-bold uppercase">Automatic Backup</h4>
                     <p class="text-[10px] text-slate-300 leading-snug">This browser keeps one automatic backup of your last saved run. Restore it if a save is lost or damaged.</p>
                     <button id="restore-auto-backup-btn" type="button" onclick="restoreAutomaticSaveBackup()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">RESTORE AUTOMATIC BACKUP</button>
@@ -7435,6 +7467,28 @@ function clearBackupStatus() {
     status.textContent = '';
 }
 
+function populateCustomSaveSelects() {
+    const citySelect = document.getElementById('custom-save-city');
+    if (citySelect && !citySelect.options.length) {
+        for (const name of LOCATION_NAMES) {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            citySelect.appendChild(option);
+        }
+        citySelect.value = START_LOCATION;
+    }
+    const weaponSelect = document.getElementById('custom-save-weapon');
+    if (weaponSelect && !weaponSelect.options.length) {
+        for (const name of ['No Weapon', ...WEAPONS.map(weapon => weapon.name)]) {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            weaponSelect.appendChild(option);
+        }
+    }
+}
+
 function renderBackupModal() {
     const output = document.getElementById('backup-code-output');
     const input = document.getElementById('backup-code-input');
@@ -7444,7 +7498,77 @@ function renderBackupModal() {
     if (input) input.value = '';
     if (summary) summary.textContent = getBackupSummaryText(getBackupSavedGame());
     if (copyBtn) copyBtn.textContent = 'COPY CODE';
+    populateCustomSaveSelects();
     clearBackupStatus();
+}
+
+function generateCustomBackupCode() {
+    const mode = getRunMode(document.getElementById('custom-save-mode')?.value);
+    const city = document.getElementById('custom-save-city')?.value;
+    const weapon = document.getElementById('custom-save-weapon')?.value;
+    const maxDays = mode.dayLimit;
+    const maxAllowedDay = maxDays ?? 9999;
+    const rawDay = parseInt(document.getElementById('custom-save-day')?.value, 10);
+    const day = clamp(Number.isFinite(rawDay) ? rawDay : 1, 1, maxAllowedDay);
+    const rawCash = Number(document.getElementById('custom-save-cash')?.value);
+    const cash = Number.isFinite(rawCash) && rawCash > 0 ? Math.round(rawCash) : 0;
+    const safeCity = LOCATION_NAMES.includes(city) ? city : START_LOCATION;
+    const safeWeapon = WEAPONS.some(item => item.name === weapon) ? weapon : 'No Weapon';
+    const dailyDate = mode.id === DAILY_MODE_ID ? getDailyDateKey() : null;
+    const dailyRngState = mode.id === DAILY_MODE_ID ? getDailyInitialRandomState(dailyDate) : 0;
+    const zeroByDrug = () => Object.fromEntries(getAllDrugs().map(drug => [drug.id, 0]));
+    const save = {
+        version: SAVE_VERSION,
+        savedAt: Date.now(),
+        mode: mode.id,
+        dailyDate,
+        dailyRngState,
+        day,
+        maxDays,
+        location: safeCity,
+        cash,
+        debt: mode.startDebt,
+        loanLimit: BASE_LOAN_LIMIT,
+        bank: 0,
+        health: BASE_MAX_HEALTH,
+        maxHealth: BASE_MAX_HEALTH,
+        hasArmor: false,
+        weapon: safeWeapon,
+        coatMax: START_COAT_CAPACITY,
+        inventory: zeroByDrug(),
+        locationPrices: {},
+        priceNotebook: {},
+        priceWatch: [],
+        heat: {},
+        reputation: {},
+        favors: {},
+        high: null,
+        comeDown: 0,
+        dangerSaleUsed: false,
+        respect: 0,
+        scentSpray: 0,
+        costBasis: zeroByDrug(),
+        guide: null,
+        job: null,
+        jobIndex: 0,
+        eventIndex: null,
+        coal: false,
+        santaClaim: null,
+        rumors: [],
+        eventLog: [],
+        runStats: { bestSale: 0, salesProfit: 0, finesPaid: 0, cities: [safeCity], policeWins: 0, factionWins: 0 }
+    };
+    const code = encodeBackupCode({
+        app: BACKUP_APP,
+        version: BACKUP_VERSION,
+        exportedAt: Date.now(),
+        save,
+        history: null,
+        career: null
+    });
+    const output = document.getElementById('custom-backup-code-output');
+    if (output) output.value = code;
+    setBackupStatus('Custom backup code generated.', 'success');
 }
 
 function openBackupModal() {
@@ -7462,9 +7586,9 @@ function closeBackupModal() {
     renderTrapHouse();
 }
 
-async function copyBackupCode() {
-    const output = document.getElementById('backup-code-output');
-    const button = document.getElementById('copy-backup-btn');
+async function copyBackupCode(outputId = 'backup-code-output', buttonId = 'copy-backup-btn') {
+    const output = document.getElementById(outputId);
+    const button = document.getElementById(buttonId);
     if (!output || !output.value) return;
     const copied = await copyTextToClipboard(output.value);
     if (button) button.textContent = copied ? 'COPIED!' : 'COPY CODE';
