@@ -2106,3 +2106,143 @@ test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, a
   }));
   expect(final).toEqual({ health: 25, dead: false, gameoverHidden: true });
 });
+
+test('rehab: the Rehab Center confirm step pauses the reminder timer, and closing resumes it', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => { state.addiction.lastReminderAt = Date.now() - ADDICTION_REMINDER_MS + 30000; updateUI(); });
+  const before = await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health, addiction: state.addiction.drugId }));
+  await openRehab(page);
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+
+  // Far past the deadline, the reminder stays hidden and does not close the modal.
+  await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  await expect(page.locator('#rehab-modal')).toBeVisible();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await expect(page.locator('#rehab-options')).toBeHidden();
+  expect(await page.evaluate(() => ({ day: state.day, cash: state.cash, health: state.health, addiction: state.addiction.drugId }))).toEqual(before);
+
+  // Closing the Rehab Center resumes the timer with its 30 seconds still left.
+  await page.locator('#rehab-modal [aria-label="Close Rehab Center"]').click();
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  const resumed = await page.evaluate(() => ({ lastReminderAt: state.addiction.lastReminderAt, now: Date.now(), reminderMs: ADDICTION_REMINDER_MS }));
+  expect(resumed.lastReminderAt + resumed.reminderMs - resumed.now).toBeGreaterThan(20000);
+
+  await page.evaluate(t => checkAddictionTimers(t), resumed.now + 31000);
+  await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
+  await expect(page.locator('#addiction-reminder-title')).toHaveText('ADDICTION: HEROIN');
+});
+
+test('rehab: the Rehab Center confirm step pauses the death timer, and closing resumes it', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+    updateUI();
+  });
+  const before = await page.evaluate(() => ({ health: state.health, day: state.day, cash: state.cash }));
+  await openRehab(page);
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+
+  // Far past the death deadline, the run stays alive and the confirm step stays open.
+  await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  await expect(page.locator('#rehab-modal')).toBeVisible();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  expect(await page.evaluate(() => ({ health: state.health, day: state.day, cash: state.cash, dead: isPlayerDead }))).toEqual({ ...before, dead: false });
+
+  // Closing returns to the game with the 30 seconds still left. The warning shows, then the run ends.
+  await page.locator('#rehab-modal [aria-label="Close Rehab Center"]').click();
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  const remaining = await page.evaluate(() => state.addiction.outOfStockSince + ADDICTION_DEATH_MS - Date.now());
+  expect(remaining).toBeGreaterThan(20000);
+  await page.evaluate(t => checkAddictionTimers(t), Date.now() + 31000);
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
+
+test('addiction: the out-of-stock death timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  const base = await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+    updateUI();
+    return { since: state.addiction.outOfStockSince, health: state.health };
+  });
+  // Put the app in the background.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({ health: state.health, dead: isPlayerDead }))).toEqual({ health: base.health, dead: false });
+
+  // Return after 2 minutes. The deadline moves forward, so the 30 seconds still remain.
+  const resumed = await page.evaluate(() => {
+    const resumedAt = Date.now() + 2 * 60 * 1000;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    const shifted = syncAddictionPauseState(resumedAt);
+    const since = state.addiction.outOfStockSince;
+    checkAddictionTimers(resumedAt + 1000);
+    return {
+      shifted,
+      since,
+      resumedAt,
+      warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
+      dead: isPlayerDead,
+    };
+  });
+  expect(resumed.shifted).toBeGreaterThanOrEqual(2 * 60 * 1000);
+  expect(resumed.shifted).toBeLessThan(125000);
+  expect(resumed.since - base.since).toBe(resumed.shifted);
+  expect(resumed.warningVisible).toBe(true);
+  expect(resumed.dead).toBe(false);
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+
+  await page.evaluate(t => checkAddictionTimers(t), resumed.resumedAt + 30000);
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
+
+test('addiction: the reminder timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => { state.addiction.lastReminderAt = Date.now() - ADDICTION_REMINDER_MS + 30000; updateUI(); });
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+
+  // Return after 2 minutes. The reminder is still 30 seconds away, then it fires.
+  const resumed = await page.evaluate(() => {
+    const resumedAt = Date.now() + 2 * 60 * 1000;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    const shifted = syncAddictionPauseState(resumedAt);
+    checkAddictionTimers(resumedAt + 1000);
+    return {
+      shifted,
+      resumedAt,
+      reminderHidden: document.getElementById('addiction-reminder-modal').classList.contains('hidden'),
+    };
+  });
+  expect(resumed.shifted).toBeGreaterThanOrEqual(2 * 60 * 1000);
+  expect(resumed.shifted).toBeLessThan(125000);
+  expect(resumed.reminderHidden).toBe(true);
+
+  await page.evaluate(t => checkAddictionTimers(t), resumed.resumedAt + 31000);
+  await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
+  await expect(page.locator('#addiction-reminder-title')).toHaveText('ADDICTION: HEROIN');
+});
