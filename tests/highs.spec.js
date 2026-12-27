@@ -2058,6 +2058,48 @@ test('rehab: rehab days past day 30 end the run', async ({ page }) => {
   expect(after.badges.rehab_rich_famous).toBeUndefined();
 });
 
+test('rehab: the Health after preview includes health lost to an active high during the program days', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => {
+    state.cash = 200000;
+    state.health = 100;
+    state.high = { drugId: 'cocaine', remaining: 3, dose: 1, city: state.location };
+    state.comeDown = 0;
+    updateUI();
+  });
+  const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
+
+  await openRehab(page);
+  // COCAINE costs 8 health each day. Ranch passes 2 days: 100 - 16 = 84.
+  await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="hp-after"]')).toHaveText('84/100');
+  // Acres passes 5 days, but COCAINE only lasts 3 more days: 100 - 24 = 76.
+  await expect(page.locator('#rehab-options [data-rehab-option="acres"] [data-rehab-field="hp-after"]')).toHaveText('76/100');
+  // Island heals to max health after the 3 high days: max(76, 100) = 100.
+  await expect(page.locator('#rehab-options [data-rehab-option="island"] [data-rehab-field="hp-after"]')).toHaveText('100/100');
+
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm-hp')).toHaveText('84/100');
+  await confirmRehab(page);
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+
+  const after = await page.evaluate(() => ({
+    day: state.day,
+    cash: state.cash,
+    health: state.health,
+    high: state.high,
+    comeDown: state.comeDown,
+    addiction: state.addiction,
+  }));
+  expect(after).toMatchObject({
+    day: before.day + 2,
+    cash: before.cash - 2000,
+    health: 84,
+    high: { drugId: 'cocaine', remaining: 1, dose: 1 },
+    comeDown: 0,
+    addiction: null,
+  });
+});
+
 test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, and curing clears the out-of-stock timer', async ({ page }) => {
   await page.evaluate(() => { state.cash = 200000; updateUI(); });
   await buyDrug(page, 'HEROIN', 3);

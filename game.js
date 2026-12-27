@@ -5828,7 +5828,20 @@ function getRehabOption(optionId) {
     return REHAB_OPTIONS.find(option => option.id === optionId) || null;
 }
 
-function getRehabHealthAfter(option, health = state.health, maxHealth = state.maxHealth) {
+// Health after a number of passed days, including the daily health change
+// from the high that is active now. The high stops changing health when its
+// remaining days run out.
+function getProjectedHealthAfterHighDays(days, health = state.health, maxHealth = state.maxHealth) {
+    const active = getActiveHigh();
+    if (!active || days <= 0) return health;
+    const activeDays = Math.min(days, active.remaining);
+    const healthPerDay = getToleranceEffects(active.drug, active.dose).healthPerDay || 0;
+    if (healthPerDay < 0) return Math.max(1, health + healthPerDay * activeDays);
+    if (healthPerDay > 0) return Math.min(maxHealth, health + healthPerDay * activeDays);
+    return health;
+}
+
+function getRehabHealthAfter(option, health = getProjectedHealthAfterHighDays(option.days), maxHealth = state.maxHealth) {
     if (health >= maxHealth) return maxHealth;
     const target = Math.ceil(maxHealth * option.healthFraction);
     return Math.min(maxHealth, Math.max(health, target));
@@ -6031,9 +6044,10 @@ function chooseRehabOption(optionId) {
     if (!option || !getRehabAvailability(option).canUse) return;
     const info = getAddictionInfo();
     if (!info) return;
+    const healthAfter = getRehabHealthAfter(option);
     state.cash -= option.cost;
     for (let i = 0; i < option.days; i += 1) advanceDay();
-    state.health = getRehabHealthAfter(option);
+    state.health = healthAfter;
     state.shotWound = false;
     const cured = cureAddiction();
     if (!cured) return;
