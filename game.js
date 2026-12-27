@@ -463,6 +463,8 @@ const state = {
     pendingTravelDestination: null,
     transitScentApplied: false,
     seizedInventory: null,
+    // An arrival popup that still waits for a choice. Saved with the run so a reload reopens it.
+    pendingArrival: null,
     runStats: null
 };
 
@@ -1536,6 +1538,7 @@ function getSaveSnapshot() {
         santaClaim: state.santaClaim || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
         eventLog: (state.eventLog || []).map(entry => ({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor })),
+        pendingArrival: state.pendingArrival ? { ...state.pendingArrival } : null,
         runStats: state.runStats ? {
             bestSale: state.runStats.bestSale,
             salesProfit: state.runStats.salesProfit,
@@ -2759,6 +2762,21 @@ function parseSavedGame(raw) {
             factionWins: stats.factionWins
         };
     }
+    // Older version 3 saves have no pending arrival popup. They load with none.
+    let pendingArrival = null;
+    if (data.version >= 3 && data.pendingArrival !== undefined && data.pendingArrival !== null) {
+        if (typeof data.pendingArrival !== 'object' || Array.isArray(data.pendingArrival)) return null;
+        const type = data.pendingArrival.type;
+        if (!['street-encounter', 'police', 'faction'].includes(type)) return null;
+        if (type === 'street-encounter') {
+            const card = STREET_ENCOUNTER_CARDS.find(item => item.id === data.pendingArrival.cardId);
+            if (!card) return null;
+            pendingArrival = { type, cardId: card.id };
+        } else {
+            if (data.pendingArrival.cardId !== undefined && data.pendingArrival.cardId !== null) return null;
+            pendingArrival = { type };
+        }
+    }
     return {
         mode: mode.id,
         dailyDate,
@@ -2798,6 +2816,7 @@ function parseSavedGame(raw) {
         santaClaim,
         rumors,
         eventLog,
+        pendingArrival,
         runStats
     };
 }
@@ -2874,6 +2893,7 @@ function resumeSavedGame() {
     state.pendingTravelDestination = null;
     state.transitScentApplied = false;
     state.seizedInventory = null;
+    state.pendingArrival = saved.pendingArrival || null;
     currentRunSummary = null;
     pendingJobMessage = null;
     recordCareerCity(state.location);
@@ -2886,6 +2906,7 @@ function resumeSavedGame() {
             : `Run restored — Free Play, Day ${state.day} in ${state.location}. Progress saves automatically.`);
     updateDeviceTime();
     checkAddictionTimers();
+    reopenPendingArrival();
     return true;
 }
 
@@ -2952,6 +2973,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.pendingTravelDestination = null;
     state.transitScentApplied = false;
     state.seizedInventory = null;
+    state.pendingArrival = null;
     currentRunSummary = null;
     pendingJobMessage = null;
     selectedRunMode = mode.id === 'hard' ? 'hard' : DEFAULT_RUN_MODE;
@@ -5039,6 +5061,7 @@ function canAffordStreetEncounterChoice(choice) {
 
 function clearStreetEncounter() {
     pendingStreetEncounter = null;
+    if (state.pendingArrival && state.pendingArrival.type === 'street-encounter') state.pendingArrival = null;
     document.getElementById('street-encounter-modal')?.classList.add('hidden');
 }
 
@@ -5046,6 +5069,7 @@ function openStreetEncounterModal(card) {
     if (!card) return;
     hideAllPopups();
     pendingStreetEncounter = { card };
+    state.pendingArrival = { type: 'street-encounter', cardId: card.id };
     const modal = document.getElementById('street-encounter-modal');
     const cityEl = document.getElementById('street-encounter-city');
     const titleEl = document.getElementById('street-encounter-title');
@@ -5104,7 +5128,40 @@ function maybeShowStreetEncounter() {
     const card = rollStreetEncounterForArrival(state.location, state.day);
     if (!card) return false;
     openStreetEncounterModal(card);
+    saveGame();
     return true;
+}
+
+// Reopen the arrival popup that was waiting for a choice when the run was saved.
+// The saved card is used as it is, so a reload does not roll or reroll it.
+function reopenPendingArrival() {
+    const pending = state.pendingArrival;
+    if (!pending) return false;
+    if (pending.type === 'street-encounter') {
+        const card = STREET_ENCOUNTER_CARDS.find(item => item.id === pending.cardId);
+        if (!card) {
+            state.pendingArrival = null;
+            return false;
+        }
+        openStreetEncounterModal(card);
+        return true;
+    }
+    if (pending.type === 'police') {
+        hideAllPopups();
+        triggerPoliceRaid(false);
+        return true;
+    }
+    if (pending.type === 'faction') {
+        if (!getFactionForLocation(state.location)) {
+            state.pendingArrival = null;
+            return false;
+        }
+        hideAllPopups();
+        triggerFactionAttack(false);
+        return true;
+    }
+    state.pendingArrival = null;
+    return false;
 }
 
 function travelTo(loc) {
@@ -5155,8 +5212,7 @@ function performTravel(loc) {
         }
     }
 
-    saveGame();
-    maybeShowStreetEncounter();
+    if (!maybeShowStreetEncounter()) saveGame();
 }
 
 function openTransitModal(dest) {
@@ -5357,7 +5413,8 @@ function loseHalfInventory() {
     });
 }
 
-function triggerPoliceRaid() {
+function triggerPoliceRaid(persist = true) {
+    state.pendingArrival = { type: 'police' };
     document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('police-weapon').textContent = state.weapon;
     document.getElementById('police-cash').textContent = formatMoney(state.cash);
@@ -5380,10 +5437,12 @@ function triggerPoliceRaid() {
             : `BRIBE COPS (${formatMoney(bribeCost)}) — NOT ENOUGH CASH`;
     }
     document.getElementById('police-modal').classList.remove('hidden');
+    if (persist) saveGame();
 }
 
 function finishPoliceEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('police-modal').classList.add('hidden');
+    if (state.pendingArrival && state.pendingArrival.type === 'police') state.pendingArrival = null;
     if (state.health <= 0) {
         endGame(true);
     } else {
@@ -6218,6 +6277,7 @@ function hideAllPopups() {
         document.getElementById(id)?.classList.add('hidden');
     });
     clearStreetEncounter();
+    state.pendingArrival = null;
     resetSantaEventOverlays();
     syncAddictionPauseState();
 }
@@ -6243,9 +6303,10 @@ function setActiveTab(tab) {
     TAB_OPENERS[tab]?.();
 }
 
-function triggerFactionAttack() {
+function triggerFactionAttack(persist = true) {
     const faction = getFactionForLocation(state.location);
     if (!faction) return;
+    state.pendingArrival = { type: 'faction' };
     document.getElementById('faction-attack-title').textContent = `${faction.name} AMBUSH!`;
     document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. Pay them off, run, or fight back. They hit twice as hard as the cops.`;
     document.getElementById('faction-attack-hp').textContent = `${state.health}/${state.maxHealth}`;
@@ -6259,10 +6320,12 @@ function triggerFactionAttack() {
         payBtn.disabled = state.cash < FACTION_AMBUSH_FINE;
     }
     document.getElementById('faction-attack-modal').classList.remove('hidden');
+    if (persist) saveGame();
 }
 
 function finishFactionEncounter(tookDamage = false, wasShot = false) {
     document.getElementById('faction-attack-modal').classList.add('hidden');
+    if (state.pendingArrival && state.pendingArrival.type === 'faction') state.pendingArrival = null;
     if (state.health <= 0) {
         endGame(true, 'faction');
     } else {
