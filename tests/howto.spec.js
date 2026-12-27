@@ -140,6 +140,9 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Drug downsides never lower health below 1.');
   await expect(modal).toContainText('You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.');
   await expect(modal).toContainText('Traveling with no drugs has no checks and no negative encounters.');
+  await expect(modal).toContainText('Some city arrivals show a street encounter card with two choices.');
+  await expect(modal).toContainText('Each choice has a small cost or reward in cash, health, or respect.');
+  await expect(modal).toContainText('Daily runs fix the card by date, day, and city for every player, and a street encounter never changes the Daily rolls.');
   await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
   await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');
   await expect(modal).toContainText('Crossing a state line with drugs opens a shipping screen.');

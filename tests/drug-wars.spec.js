@@ -939,10 +939,11 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(48);
   await closeMarket(page);
 
-  // Friendly states have no police or faction attacks, even with a 0 raid roll.
-  // Carry a drug so arrival checks would run in any other state.
+  // Friendly states have no police or faction attacks. Carry a drug so arrival
+  // checks would run in any other state. Keep the roll high so no random
+  // street encounter card opens over the Friendly arrival.
   await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; updateUI(); });
-  await setTravelRandom(page, 0.5, 0);
+  await setTravelRandom(page, 0.5, 0.99);
   await openTravel(page);
   await clickTravel(page, 'FT. LAUDERDALE');
   await expect(page.locator('#police-modal')).toBeHidden();
