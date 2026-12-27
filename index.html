@@ -243,11 +243,11 @@
                     <span class="text-slate-400 font-medium">Coat:</span>
                     <span id="stat-coat" class="font-bold text-amber-400">0 / 100</span>
                 </div>
-                <button id="clinic-stat-btn" type="button" onclick="openClinicModal()" aria-label="Open Street Clinic" title="Open Street Clinic" class="flex items-center gap-1 justify-center min-w-0 -mx-1 px-1 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 cursor-pointer">
+                <div class="flex items-center gap-1 justify-center min-w-0">
                     <svg class="icon w-3.5 h-3.5 text-rose-500 fill-rose-500/30" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <span class="text-slate-400 font-medium">HP:</span>
                     <span id="stat-health" class="font-bold text-rose-400 whitespace-nowrap">100/100</span>
-                </button>
+                </div>
                 <div class="flex items-center gap-1 justify-end">
                     <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-shield"></use></svg>
                     <span id="stat-weapon" class="font-bold text-slate-300 truncate">No Weapon</span>
@@ -300,6 +300,15 @@
                     <span id="stat-come-down-days" class="text-rose-200">1 DAY LEFT</span>
                 </div>
                 <p class="text-[9px] text-slate-400 mt-1">-10% fight odds. -10% chance to run from police.</p>
+            </div>
+
+            <!-- Addiction Row -->
+            <div id="addiction-status-row" class="hidden card-3d p-2 rounded-xl border-rose-600/70">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                    <span class="text-rose-300">ADDICTED: <span id="stat-addiction-drug">HEROIN</span></span>
+                    <span id="stat-addiction-timer" class="text-rose-200">DOSE IN 20:00</span>
+                </div>
+                <p id="stat-addiction-note" class="text-[9px] text-slate-400 mt-1">Take more or risk running out. Only a Rehab Center can cure addiction.</p>
             </div>
         </div>
 
@@ -445,6 +454,8 @@
                 <div id="modal-high-info" class="bg-amber-950/30 border border-amber-700/50 rounded-xl p-2.5 text-[10px] leading-snug">
                     <p id="modal-high-title" class="font-extrabold text-amber-300 uppercase tracking-wide">HIGH — 3 DAYS (USE IN TRAP HOUSE)</p>
                     <p id="modal-high-range" class="font-bold text-amber-100 mt-0.5">ACTIVE DAY 1–2 • ENDS ON DAY 3</p>
+                    <p id="modal-high-come-down" class="font-bold text-rose-200 mt-0.5">COME-DOWN — 1 DAY</p>
+                    <p id="modal-high-addiction" class="hidden font-bold text-rose-300 mt-0.5">HIGHLY ADDICTIVE — 3 DAYS IN A ROW CAN CAUSE ADDICTION</p>
                     <p id="modal-high-tolerance" class="hidden font-bold text-amber-300 mt-0.5">TOLERANCE — REPEAT DOSE GIVES 50% EFFECT</p>
                     <p id="modal-high-bonus" class="text-emerald-300 mt-0.5">Bonus: +25% sale prices in other cities</p>
                     <p id="modal-high-downside" class="text-rose-300">Downside: -8 health each day</p>
@@ -630,7 +641,7 @@
                     <svg class="icon text-rose-400 w-5 h-5" aria-hidden="true"><use href="#i-heart"></use></svg>
                     <div>
                         <h3 id="clinic-title" class="text-base font-bold text-slate-100">STREET CLINIC</h3>
-                        <p class="text-[10px] text-slate-400">Full checkup • High cure</p>
+                        <p class="text-[10px] text-slate-400">Full checkup • High cure • Rehab Center</p>
                     </div>
                 </div>
                 <button onclick="closeClinicModal()" aria-label="Close Clinic" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
@@ -703,6 +714,49 @@
                     <span id="clinic-cure-label">NO ACTIVE HIGH</span>
                 </button>
             </div>
+
+            <div class="border-t border-slate-800 pt-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Rehab Center</h4>
+                    <span id="clinic-rehab-status" class="text-right text-xs font-bold text-amber-300">NOT ADDICTED</span>
+                </div>
+                <p id="clinic-rehab-note" class="text-[10px] text-slate-400 leading-snug">Only a Rehab Center can cure an addiction. Choose from three programs: Half-Assed Ranch ($2,000, 2 days), Better Chance Acres ($3,000, 5 days), or Celebrity Hangover Island ($10,000, 5 days).</p>
+                <button id="clinic-rehab-btn" type="button" onclick="openRehabModal()" class="btn-3d btn-3d-cyan w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider">REHAB CENTER</button>
+            </div>
+        </div>
+
+        <!-- Rehab Center Modal -->
+        <div id="rehab-modal" class="hidden absolute inset-x-0 bottom-0 max-h-full overflow-y-auto custom-scroll bg-[#0d1424] border-t-2 border-cyan-600/70 rounded-t-3xl shadow-2xl z-50 p-4 space-y-4" role="dialog" aria-modal="true" aria-labelledby="rehab-title">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <svg class="icon text-cyan-300 w-5 h-5" aria-hidden="true"><use href="#i-heart"></use></svg>
+                    <div>
+                        <h3 id="rehab-title" class="text-base font-bold text-slate-100">REHAB CENTER</h3>
+                        <p class="text-[10px] text-slate-400">Cure your addiction • 3 programs</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRehabModal()" aria-label="Close Rehab Center" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 card-3d p-3 rounded-xl text-center">
+                <div>
+                    <p class="text-[10px] text-slate-400">ADDICTION</p>
+                    <p id="rehab-addiction" class="text-sm font-extrabold text-rose-400">None</p>
+                </div>
+                <div class="border-l border-slate-800">
+                    <p class="text-[10px] text-slate-400">HEALTH</p>
+                    <p id="rehab-health" class="text-sm font-extrabold text-emerald-400">100/100</p>
+                </div>
+                <div class="border-l border-slate-800">
+                    <p class="text-[10px] text-slate-400">CASH</p>
+                    <p id="rehab-cash" class="text-sm font-extrabold text-amber-300">$2,000</p>
+                </div>
+            </div>
+
+            <p id="rehab-note" class="text-[10px] text-slate-400 leading-snug">Each program cures your addiction, charges cash, passes its days, and returns you to the main screen.</p>
+            <div id="rehab-options" class="space-y-3"></div>
         </div>
 
         <!-- Gun Shop Modal -->
@@ -718,6 +772,7 @@
             </div>
 
             <div class="flex-1 space-y-3 overflow-y-auto custom-scroll pr-1">
+                <img id="gun-shop-banner" src="./assets/media/gun-shop.jpg" width="1200" height="800" alt="Gun shop with rifles, handguns, and body armor" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
                     <div>
                         <h4 class="font-bold text-slate-200 text-sm">.38 Special Revolver</h4>
@@ -1044,7 +1099,7 @@
                 <div class="card-3d rounded-xl p-3.5">
                     <div class="flex justify-between items-center gap-2 mb-1">
                         <p class="text-[10px] text-slate-400 font-bold uppercase">Career</p>
-                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 13 BADGES</span>
+                        <span id="trap-career-badges" class="text-[10px] font-bold text-amber-300">0 / 14 BADGES</span>
                     </div>
                     <p id="trap-career-summary" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <button id="open-career-btn" type="button" onclick="openCareerModal()" class="btn-3d btn-3d-amber w-full mt-2.5 py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">VIEW BADGES &amp; STATS</button>
@@ -1142,7 +1197,7 @@
                     </div>
                     <div class="card-3d rounded-xl p-2.5">
                         <p class="text-[10px] text-amber-400 font-bold uppercase">Badges</p>
-                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 13</p>
+                        <p id="career-badge-count" class="text-sm font-extrabold text-amber-300 mt-0.5">0 / 14</p>
                     </div>
                 </div>
 
@@ -1410,7 +1465,7 @@
                 <div class="w-full card-3d rounded-2xl p-3 mb-4 text-left">
                     <div class="flex justify-between items-center gap-2 mb-1.5">
                         <h3 class="text-[10px] text-slate-400 font-bold uppercase">Career</h3>
-                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 13 BADGES</span>
+                        <span id="gameover-career-badges" class="text-[10px] text-amber-300 font-bold">0 / 14 BADGES</span>
                     </div>
                     <p id="gameover-career-line" class="text-[10px] text-slate-300 leading-snug">Runs: 0 • Total profit: $0 • Cities: 0 / 25</p>
                     <div id="gameover-badge-list" class="flex flex-wrap gap-1.5 mt-2"></div>
@@ -1550,7 +1605,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Health &amp; Clinic</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap HP to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. The clinic shows the fee for every drug at your level. A cure removes the high at once, heals no health, and starts no come-down.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Health does not refill on its own. Tap CLINIC in the bottom menu to visit the Street Clinic. A full checkup costs $1,500 and 1 day, and heals you to max health. The day still adds debt interest, adds bank interest, and advances your high or come-down. In Free Play, the day adds no debt interest and no bank interest. Combat damage can drop your health to 0, and 0 health ends the run. On day 30, travel and a checkup both spend the last day and end the run. You can also cure an active drug high at the Street Clinic for cash only; no day passes. The cure fee depends on the drug and your level, and each level above 1 cuts the fee by 10%. The clinic shows the fee for every drug at your level. A cure removes the high at once, heals no health, and starts no come-down.</p>
+                    </section>
+
+                    <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+                        <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Rehab Center</h3>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Only a Rehab Center can cure an addiction. Tap CLINIC in the bottom menu and then tap REHAB CENTER to pick one of three programs. Half-Assed Ranch costs $2,000 and 2 days. Better Chance Acres costs $3,000 and 5 days. Celebrity Hangover Island costs $10,000 and 5 days, and gives the one-time "Drying out with the rich and famous" badge. Every program cures your addiction at once, charges the cash, passes its days, and returns you to the main screen. Each day advances your high or come-down, and also adds debt interest and bank interest outside Free Play. If a program passes day 30, the run ends. If you are at full health, rehab keeps you at full health. If you are not at full health, Half-Assed Ranch restores you to a quarter of max health, Better Chance Acres restores you to half of max health, and Celebrity Hangover Island restores you to max health. Your health never drops from a rehab program. You can also open the Rehab Center from the addiction warning modal. Each program is one button with an icon on the left and its motto on the right. Half-Assed Ranch: "They will fix you up but you get what you pay for." Better Chance Acres: "Where your cash equals care!" Celebrity Hangover Island: "Where the rich and famous go to dry out." Tap the program button to start its cure.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1571,7 +1631,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for 1 day: fight odds and escape chance drop 10%. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight odds and escape chance drop 10%. Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row. While addicted, a reminder comes every 20 minutes to take more. If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends. Only a Rehab Center can cure an addiction; open the Street Clinic and tap REHAB CENTER to choose a program. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1586,7 +1646,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 13 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, or surviving Hard mode. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 14 badges for milestones like finishing with $0 debt, going Friendly with all 4 factions, surviving Hard mode, or drying out at Celebrity Hangover Island. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1624,10 +1684,59 @@
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-landmark"></use></svg>
                 <span class="text-[9px] font-extrabold tracking-wide">BANK</span>
             </button>
+            <button onclick="setActiveTab('clinic')" id="nav-clinic" class="btn-3d btn-3d-slate flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
+                <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-heart"></use></svg>
+                <span class="text-[9px] font-extrabold tracking-wide">CLINIC</span>
+            </button>
             <button onclick="setActiveTab('guns')" id="nav-guns" class="btn-3d btn-3d-slate flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
                 <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-shield"></use></svg>
-                <span class="text-[9px] font-extrabold tracking-wide">GUN SHOP</span>
+                <span class="text-[8px] leading-[13px] font-extrabold tracking-wide whitespace-nowrap">GUN SHOP</span>
             </button>
+        </div>
+
+        <!-- Addiction Reminder Modal -->
+        <div id="addiction-reminder-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[59] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="addiction-reminder-title" aria-describedby="addiction-reminder-text">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4 border border-rose-700/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="addiction-reminder-title" class="text-base font-extrabold text-rose-200 tracking-wide uppercase">ADDICTION REMINDER</h2>
+                        <p class="text-[10px] text-slate-400">You need another dose.</p>
+                    </div>
+                </div>
+                <p id="addiction-reminder-text" class="text-[11px] text-slate-300 leading-snug">You are addicted to HEROIN. Take more now to hold off the craving.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="addiction-reminder-later-btn" type="button" onclick="dismissAddictionReminder()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">LATER</button>
+                    <button id="addiction-take-btn" type="button" onclick="takeAddictionDose()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">TAKE 1</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Addiction Warning Modal -->
+        <div id="addiction-warning-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[59] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="addiction-warning-title" aria-describedby="addiction-warning-text">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4 border border-rose-700/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-shield-alert"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="addiction-warning-title" class="text-base font-extrabold text-rose-200 tracking-wide uppercase">OUT OF HEROIN</h2>
+                        <p class="text-[10px] text-rose-300 font-bold uppercase">Addiction warning</p>
+                    </div>
+                </div>
+                <p id="addiction-warning-text" class="text-[11px] text-slate-300 leading-snug">You are addicted to HEROIN and have none left. Buy more or go to a Rehab Center before the timer ends, or your health drops to 0 and you die.</p>
+                <div class="text-center card-3d rounded-xl py-3">
+                    <p class="text-[10px] text-slate-400 uppercase tracking-wide">Time left to act</p>
+                    <p id="addiction-warning-timer" class="text-2xl font-black text-rose-400">10:00</p>
+                </div>
+                <button id="addiction-buy-btn" type="button" onclick="goBuyAddictionDrug()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">BUY MORE</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="addiction-rehab-btn" type="button" onclick="openRehabModal()" class="btn-3d btn-3d-emerald w-full py-3 text-slate-950 font-black rounded-xl text-[10px] tracking-wider uppercase">REHAB CENTER</button>
+                    <button id="addiction-warning-dismiss-btn" type="button" onclick="dismissAddictionWarning()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">OK</button>
+                </div>
+            </div>
         </div>
 
         <!-- Restart Confirmation Modal -->

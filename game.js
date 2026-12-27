@@ -20,6 +20,23 @@ const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
 const CLINIC_COST = 1500;
+// The Rehab Center is a button option in the Street Clinic. Each program
+// cures an addiction, charges cash, passes its days, and sets health. Health
+// never drops from a rehab program: if the player is at full health, it stays
+// at full health. Otherwise health rises to the program's share of max health,
+// or stays higher if it already is. Each program is one button with an icon
+// on the left and its motto on the right. Tapping the button runs the cure.
+const REHAB_OPTIONS = [
+    { id: 'ranch', name: 'HALF-ASSED RANCH', tag: 'CHEAPEST', cost: 2000, days: 2, healthFraction: 0.25, badge: null,
+      icon: './assets/rehab-icons/ranch.jpg',
+      desc: 'They will fix you up but you get what you pay for.' },
+    { id: 'acres', name: 'BETTER CHANCE ACRES', tag: 'MODERATE', cost: 3000, days: 5, healthFraction: 0.5, badge: null,
+      icon: './assets/rehab-icons/acres.jpg',
+      desc: 'Where your cash equals care!' },
+    { id: 'island', name: 'CELEBRITY HANGOVER ISLAND', tag: 'EXPENSIVE', cost: 10000, days: 5, healthFraction: 1, badge: 'rehab_rich_famous',
+      icon: './assets/rehab-icons/island.jpg',
+      desc: 'Where the rich and famous go to dry out.' }
+];
 // A high cure costs cash only and takes no day. Each drug has its own base
 // fee, and each respect level above 1 cuts the fee by 10%.
 const CURE_LEVEL_DISCOUNT = 0.10;
@@ -256,7 +273,8 @@ const CAREER_BADGES = [
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
     { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' },
-    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' }
+    { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' },
+    { id: 'rehab_rich_famous', name: 'Drying out with the rich and famous', desc: 'Complete Celebrity Hangover Island at the Rehab Center.' }
 ];
 // Save backups let players move a run, career stats, and run history to
 // another browser with a copy-paste code. The code holds no daily results.
@@ -289,6 +307,7 @@ const MODAL_IDS = [
     'bank-modal',
     'shark-modal',
     'clinic-modal',
+    'rehab-modal',
     'gun-modal',
     'police-modal',
     'faction-modal',
@@ -303,7 +322,9 @@ const MODAL_IDS = [
     'santa-dream-modal',
     'gameover-modal',
     'restart-confirm-modal',
-    'retire-confirm-modal'
+    'retire-confirm-modal',
+    'addiction-reminder-modal',
+    'addiction-warning-modal'
 ];
 
 const state = {
@@ -333,6 +354,9 @@ const state = {
     reputation: {},
     high: null,
     comeDown: 0,
+    addictiveStreak: null,
+    addiction: null,
+    shotWound: false,
     dangerSaleUsed: false,
     guide: null,
     job: null,
@@ -353,22 +377,32 @@ const state = {
     runStats: null
 };
 
+// Drug classification sets the risk scale. Highly addictive drugs can cause
+// addiction when used 3 or more days in a row. Come-down days scale from the
+// drug's classification and can be set per drug in its high block.
+const DRUG_CLASSES = {
+    low: { name: 'LOW', highlyAddictive: false, comeDownDays: 1 },
+    medium: { name: 'MEDIUM', highlyAddictive: false, comeDownDays: 1 },
+    high: { name: 'HIGHLY ADDICTIVE', highlyAddictive: true, comeDownDays: 1 }
+};
+const DEFAULT_COME_DOWN_DAYS = 1;
+
 // Each drug high lasts a number of days (one day per travel or checkup) and
 // has one bonus and one downside. A player starts a high by using 1 unit of the
 // drug with TEST YOUR STASH in the Trap House. The stoned avatar stays on while
-// the high is active.
+// the high is active. Each drug lists its come-down days after the high ends.
 const DRUG_DATA = [
-    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/png/cocaine.png', high: { days: 3, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
-    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/png/heroin.png', high: { days: 4, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
-    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/png/acid.png', high: { days: 3, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
-    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/png/weed.png', high: { days: 2, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
-    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/png/speed.png', high: { days: 2, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
-    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/png/ludes.png', high: { days: 2, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
-    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/png/pcp.png', high: { days: 3, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
-    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/png/peyote.png', high: { days: 3, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
-    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/png/painkillers.png', high: { days: 3, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
-    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/png/morphine.png', high: { days: 3, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
-    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/png/crystal-meth.png', high: { days: 3, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
+    { id: 'cocaine', name: 'COCAINE', icon: './assets/drug-icons/png/cocaine.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+25% sale prices in other cities', downside: '-8 health each day', effects: { sellMult: 1.25, healthPerDay: -8 } } },
+    { id: 'heroin', name: 'HEROIN', icon: './assets/drug-icons/png/heroin.png', classification: 'high', high: { days: 4, comeDownDays: 1, bonus: 'Fines 35% lower', downside: '-6 health each day', effects: { fineMult: 0.65, healthPerDay: -6 } } },
+    { id: 'acid', name: 'ACID (LSD)', icon: './assets/drug-icons/png/acid.png', classification: 'low', high: { days: 3, comeDownDays: 1, bonus: 'Buy prices 25% lower', downside: '-20% fight odds', effects: { buyMult: 0.75, fightBonus: -0.20 } } },
+    { id: 'weed', name: 'WEED', icon: './assets/drug-icons/png/weed.png', classification: 'low', high: { days: 2, comeDownDays: 1, bonus: '+20% fight odds', downside: '+5% police raid chance', effects: { fightBonus: 0.20, raidDelta: 0.05 } } },
+    { id: 'speed', name: 'SPEED', icon: './assets/drug-icons/png/speed.png', classification: 'medium', high: { days: 2, comeDownDays: 1, bonus: '+25% escape chance', downside: '-4 health each day', effects: { escapeBonus: 0.25, healthPerDay: -4 } } },
+    { id: 'ludes', name: 'LUDES', icon: './assets/drug-icons/png/ludes.png', classification: 'medium', high: { days: 2, comeDownDays: 1, bonus: 'Police raid chance 10% lower', downside: '-15% escape chance', effects: { raidDelta: -0.10, escapeBonus: -0.15 } } },
+    { id: 'pcp', name: 'PCP', icon: './assets/drug-icons/png/pcp.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+30% fight odds', downside: '-20% escape chance', effects: { fightBonus: 0.30, escapeBonus: -0.20 } } },
+    { id: 'peyote', name: 'PEYOTE', icon: './assets/drug-icons/png/peyote.png', classification: 'low', high: { days: 3, comeDownDays: 1, bonus: '+30% respect from sales', downside: '+10% police raid chance', effects: { respectMult: 1.30, raidDelta: 0.10 } } },
+    { id: 'painkillers', name: 'PAINKILLERS', icon: './assets/drug-icons/png/painkillers.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+6 health each day', downside: '-10% fight odds', effects: { healthPerDay: 6, fightBonus: -0.10 } } },
+    { id: 'morphine', name: 'MORPHINE', icon: './assets/drug-icons/png/morphine.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+10 health each day', downside: '-25% escape chance', effects: { healthPerDay: 10, escapeBonus: -0.25 } } },
+    { id: 'crystal-meth', name: 'CRYSTAL METH', icon: './assets/drug-icons/png/crystal-meth.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+20% escape chance, +15% fight odds', downside: '-8 health each day', effects: { escapeBonus: 0.20, fightBonus: 0.15, healthPerDay: -8 } } }
 ];
 const DEFAULT_HIGH_MODIFIERS = {
     sellMult: 1,
@@ -382,9 +416,14 @@ const DEFAULT_HIGH_MODIFIERS = {
 };
 // Tolerance: a repeat dose of the same drug while its high is active is weaker.
 const HIGH_MAX_DOSE = 3;
-// Come-down: one day of lower fight and run odds after a high wears off.
-const COME_DOWN_DAYS = 1;
+// Come-down: lower fight and run odds after a high wears off. Each drug sets
+// its own come-down days in its high block (default 1 day).
 const COME_DOWN_PENALTY = 0.10;
+// Addiction: a highly addictive drug used on 3 or more days in a row makes the
+// player addicted. These timers run in real time and persist in the save.
+const ADDICTION_STREAK_DAYS = 3;
+const ADDICTION_REMINDER_MS = 20 * 60 * 1000;
+const ADDICTION_DEATH_MS = 10 * 60 * 1000;
 
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
@@ -462,7 +501,7 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
-        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', high: { days: 3, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
+        exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {
         id: 'ga-ministries',
@@ -471,14 +510,14 @@ const FACTIONS = [
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', high: { days: 3, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
+        exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
     },
     {
         id: 'tx-outlaws',
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
-        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', high: { days: 4, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
+        exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', classification: 'high', high: { days: 4, comeDownDays: 1, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
     },
     {
         id: 'al-front',
@@ -487,7 +526,7 @@ const FACTIONS = [
         description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
-        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', high: { days: 3, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
+        exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -612,6 +651,26 @@ function isFactionExclusiveDrug(drugId) {
     return FACTIONS.some(faction => faction.exclusiveDrug.id === drugId);
 }
 
+function getDrugClassification(drug) {
+    return DRUG_CLASSES[drug && drug.classification] || DRUG_CLASSES.low;
+}
+
+function isHighlyAddictiveDrug(drug) {
+    return getDrugClassification(drug).highlyAddictive === true;
+}
+
+// Per-drug come-down days. The drug's high block sets the value; if missing,
+// the drug's classification sets the default.
+function getComeDownDays(drug) {
+    const perDrug = drug && drug.high ? drug.high.comeDownDays : undefined;
+    const value = Number.isInteger(perDrug) ? perDrug : getDrugClassification(drug).comeDownDays;
+    return Number.isInteger(value) && value >= 0 ? value : DEFAULT_COME_DOWN_DAYS;
+}
+
+function getMaxComeDownDays() {
+    return Math.max(DEFAULT_COME_DOWN_DAYS, ...getAllDrugs().map(getComeDownDays));
+}
+
 function getActiveHigh() {
     if (!state.high) return null;
     const drug = findDrug(state.high.drugId);
@@ -662,6 +721,11 @@ function startDrugHigh(drug) {
     // buying and selling in the same city never makes a resale loop.
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
     state.comeDown = 0;
+    if (state.addiction && state.addiction.drugId === drug.id) {
+        // Taking the drug resets the 20-minute reminder countdown.
+        state.addiction.lastReminderAt = Date.now();
+    }
+    trackAddictiveDrugUse(drug);
 }
 
 // Called once per new day (travel or clinic). Applies the per-day health change
@@ -683,7 +747,7 @@ function advanceHighDay() {
     state.high.remaining -= 1;
     if (state.high.remaining <= 0) {
         state.high = null;
-        state.comeDown = COME_DOWN_DAYS;
+        state.comeDown = getComeDownDays(active.drug);
     }
 }
 
@@ -704,6 +768,183 @@ function advanceDay() {
 
 function formatHighEffects(high) {
     return `Bonus: ${high.bonus}. Downside: ${high.downside}.`;
+}
+
+function formatAddictionCountdown(ms) {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+// A highly addictive drug used on 3 or more game days in a row makes the
+// player addicted to that drug. A later day resets the streak.
+function trackAddictiveDrugUse(drug) {
+    if (!isHighlyAddictiveDrug(drug) || state.addiction) return;
+    const last = state.addictiveStreak;
+    if (last && last.drugId === drug.id && last.day === state.day) {
+        // A second dose on the same day does not add a day to the streak.
+    } else if (last && last.drugId === drug.id && last.day === state.day - 1) {
+        state.addictiveStreak = { drugId: drug.id, day: state.day, streak: last.streak + 1 };
+    } else {
+        state.addictiveStreak = { drugId: drug.id, day: state.day, streak: 1 };
+    }
+    if (state.addictiveStreak.streak >= ADDICTION_STREAK_DAYS) becomeAddicted(drug);
+}
+
+function becomeAddicted(drug) {
+    if (!drug || state.addiction) return;
+    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null };
+}
+
+function getAddictionInfo() {
+    if (!state.addiction) return null;
+    const drug = findDrug(state.addiction.drugId);
+    if (!drug) return null;
+    return { ...state.addiction, drug };
+}
+
+// Only a Rehab Center can cure an addiction. The Rehab Center will call this
+// when its cure options are built.
+function cureAddiction() {
+    if (!state.addiction) return false;
+    state.addiction = null;
+    state.addictiveStreak = null;
+    document.getElementById('addiction-reminder-modal')?.classList.add('hidden');
+    document.getElementById('addiction-warning-modal')?.classList.add('hidden');
+    updateUI();
+    saveGame();
+    return true;
+}
+
+function isAnyModalOpen(exceptId = null) {
+    return MODAL_IDS.some(id => id !== exceptId && !document.getElementById(id)?.classList.contains('hidden'));
+}
+
+function showAddictionReminder(drug) {
+    hideAllPopups();
+    const modal = document.getElementById('addiction-reminder-modal');
+    if (!modal) return;
+    const title = document.getElementById('addiction-reminder-title');
+    if (title) title.textContent = `ADDICTION: ${drug.name}`;
+    const text = document.getElementById('addiction-reminder-text');
+    if (text) text.textContent = `You are addicted to ${drug.name}. Take more now to hold off the craving.`;
+    const takeBtn = document.getElementById('addiction-take-btn');
+    if (takeBtn) takeBtn.textContent = `TAKE 1 ${drug.name}`;
+    modal.classList.remove('hidden');
+    renderAddictionState();
+}
+
+function showAddictionWarning(drug) {
+    hideAllPopups();
+    const modal = document.getElementById('addiction-warning-modal');
+    if (!modal) return;
+    const title = document.getElementById('addiction-warning-title');
+    if (title) title.textContent = `OUT OF ${drug.name}`;
+    const text = document.getElementById('addiction-warning-text');
+    if (text) {
+        text.textContent = `You are addicted to ${drug.name} and have none left. Buy more or go to a Rehab Center before the timer ends, or your health drops to 0 and you die.`;
+    }
+    const buyBtn = document.getElementById('addiction-buy-btn');
+    if (buyBtn) buyBtn.textContent = `BUY MORE ${drug.name}`;
+    modal.classList.remove('hidden');
+    renderAddictionState();
+}
+
+function dismissAddictionReminder() {
+    document.getElementById('addiction-reminder-modal')?.classList.add('hidden');
+}
+
+function dismissAddictionWarning() {
+    document.getElementById('addiction-warning-modal')?.classList.add('hidden');
+    renderAddictionState();
+}
+
+function goBuyAddictionDrug() {
+    const info = getAddictionInfo();
+    if (!info) return;
+    document.getElementById('addiction-warning-modal')?.classList.add('hidden');
+    if (isDrugAvailableInLocation(info.drug.id, state.location)) openStreetMarketModal();
+    else openTravelModal();
+}
+
+function renderAddictionState(now = Date.now()) {
+    const row = document.getElementById('addiction-status-row');
+    if (!row) return;
+    const info = getAddictionInfo();
+    if (!info || isPlayerDead) {
+        row.classList.add('hidden');
+        return;
+    }
+    row.classList.remove('hidden');
+    const drugEl = document.getElementById('stat-addiction-drug');
+    const timerEl = document.getElementById('stat-addiction-timer');
+    const noteEl = document.getElementById('stat-addiction-note');
+    const owned = state.inventory[info.drug.id] ?? 0;
+    if (drugEl) drugEl.textContent = info.drug.name;
+    const warningTimer = document.getElementById('addiction-warning-timer');
+    if (owned > 0) {
+        const nextIn = Math.max(0, Math.min(ADDICTION_REMINDER_MS, ADDICTION_REMINDER_MS - (now - info.lastReminderAt)));
+        if (timerEl) timerEl.textContent = `DOSE IN ${formatAddictionCountdown(nextIn)}`;
+        if (noteEl) noteEl.textContent = `Take more ${info.drug.name} or risk running out. Only a Rehab Center can cure addiction.`;
+    } else {
+        const outSince = info.outOfStockSince ?? now;
+        const left = Math.max(0, Math.min(ADDICTION_DEATH_MS, ADDICTION_DEATH_MS - (now - outSince)));
+        if (timerEl) timerEl.textContent = `DIE IN ${formatAddictionCountdown(left)}`;
+        if (noteEl) noteEl.textContent = `Out of ${info.drug.name}. Buy more or go to a Rehab Center before the timer ends.`;
+        if (warningTimer) warningTimer.textContent = formatAddictionCountdown(left);
+    }
+}
+
+function dieFromAddiction() {
+    state.health = 0;
+    state.addiction = null;
+    state.addictiveStreak = null;
+    endGame(true, 'addiction');
+}
+
+// Real-time addiction check. Runs every second and after stock changes.
+// A reminder shows every 20 minutes while the player has the drug. When out of
+// stock, a warning shows and the player dies 10 minutes later unless they buy
+// more of the drug or cure the addiction at a Rehab Center.
+function checkAddictionTimers(now = Date.now()) {
+    if (isPlayerDead) {
+        renderAddictionState(now);
+        return;
+    }
+    const info = getAddictionInfo();
+    if (!info) {
+        renderAddictionState(now);
+        return;
+    }
+    const owned = state.inventory[info.drug.id] ?? 0;
+    if (owned > 0) {
+        let changed = false;
+        if (state.addiction.outOfStockSince !== null) {
+            state.addiction.outOfStockSince = null;
+            document.getElementById('addiction-warning-modal')?.classList.add('hidden');
+            changed = true;
+        }
+        if (now - state.addiction.lastReminderAt >= ADDICTION_REMINDER_MS) {
+            state.addiction.lastReminderAt = now;
+            showAddictionReminder(info.drug);
+            changed = true;
+        }
+        if (changed) saveGame();
+    } else if (state.addiction.outOfStockSince === null) {
+        state.addiction.outOfStockSince = now;
+        showAddictionWarning(info.drug);
+        saveGame();
+    } else if (now - state.addiction.outOfStockSince >= ADDICTION_DEATH_MS) {
+        dieFromAddiction();
+        return;
+    } else {
+        const warning = document.getElementById('addiction-warning-modal');
+        if (warning && warning.classList.contains('hidden') && !isAnyModalOpen()) {
+            showAddictionWarning(info.drug);
+        }
+    }
+    renderAddictionState(now);
 }
 
 function getFactionReputation(faction) {
@@ -1133,6 +1374,9 @@ function getSaveSnapshot() {
         favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
         comeDown: state.comeDown,
+        addictiveStreak: state.addictiveStreak ? { ...state.addictiveStreak } : null,
+        addiction: state.addiction ? { ...state.addiction } : null,
+        shotWound: state.shotWound === true,
         dangerSaleUsed: state.dangerSaleUsed === true,
         respect: state.respect,
         scentSpray: state.scentSpray,
@@ -1205,6 +1449,7 @@ function getRunResultLabel(result) {
     if (result === 'survived') return 'Survived 30 days';
     if (result === 'retired') return 'Retired';
     if (result === 'faction') return 'Killed by faction';
+    if (result === 'addiction') return 'Died of addiction';
     return 'Killed by police';
 }
 
@@ -1214,7 +1459,7 @@ function isValidRunRecord(run) {
     if (!Number.isInteger(run.day) || run.day < 1) return false;
     if (run.mode !== undefined && !RUN_MODES[run.mode]) return false;
     if (!Number.isInteger(run.respect) || run.respect < 0) return false;
-    if (!['survived', 'police', 'faction', 'retired'].includes(run.result)) return false;
+    if (!['survived', 'police', 'faction', 'retired', 'addiction'].includes(run.result)) return false;
     if (!LOCATION_NAMES.includes(run.location)) return false;
     if (typeof run.playedAt !== 'number' || !Number.isFinite(run.playedAt) || run.playedAt <= 0) return false;
     return true;
@@ -1625,7 +1870,7 @@ function isValidDailyResult(record) {
     if (!Number.isInteger(record.score)) return false;
     if (!Number.isInteger(record.day) || record.day < 1) return false;
     if (!Number.isInteger(record.respect) || record.respect < 0) return false;
-    if (!['survived', 'police', 'faction'].includes(record.result)) return false;
+    if (!['survived', 'police', 'faction', 'addiction'].includes(record.result)) return false;
     if (!LOCATION_NAMES.includes(record.location)) return false;
     if (typeof record.playedAt !== 'number' || !Number.isFinite(record.playedAt) || record.playedAt <= 0) return false;
     return true;
@@ -2190,8 +2435,37 @@ function parseSavedGame(raw) {
     }
     let comeDown = 0;
     if (data.version >= 3) {
-        if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > COME_DOWN_DAYS) return null;
+        if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > getMaxComeDownDays()) return null;
         comeDown = data.comeDown;
+    }
+    // Older version 3 saves have no addictive use streak or addiction.
+    let addictiveStreak = null;
+    if (data.version >= 3 && data.addictiveStreak !== undefined && data.addictiveStreak !== null) {
+        if (typeof data.addictiveStreak !== 'object' || Array.isArray(data.addictiveStreak)) return null;
+        const streakDrug = findDrug(data.addictiveStreak.drugId);
+        if (!streakDrug || !isHighlyAddictiveDrug(streakDrug)) return null;
+        if (!Number.isInteger(data.addictiveStreak.day) || data.addictiveStreak.day < 1 || data.addictiveStreak.day > maxAllowedDay) return null;
+        if (!Number.isInteger(data.addictiveStreak.streak) || data.addictiveStreak.streak < 1 || data.addictiveStreak.streak > 999) return null;
+        addictiveStreak = { drugId: streakDrug.id, day: data.addictiveStreak.day, streak: data.addictiveStreak.streak };
+    }
+    let addiction = null;
+    if (data.version >= 3 && data.addiction !== undefined && data.addiction !== null) {
+        if (typeof data.addiction !== 'object' || Array.isArray(data.addiction)) return null;
+        const addictionDrug = findDrug(data.addiction.drugId);
+        if (!addictionDrug || !isHighlyAddictiveDrug(addictionDrug)) return null;
+        if (typeof data.addiction.lastReminderAt !== 'number' || !Number.isFinite(data.addiction.lastReminderAt) || data.addiction.lastReminderAt < 0) return null;
+        let outOfStockSince = null;
+        if (data.addiction.outOfStockSince !== undefined && data.addiction.outOfStockSince !== null) {
+            if (typeof data.addiction.outOfStockSince !== 'number' || !Number.isFinite(data.addiction.outOfStockSince) || data.addiction.outOfStockSince < 0) return null;
+            outOfStockSince = data.addiction.outOfStockSince;
+        }
+        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince };
+    }
+    // Older version 3 saves have no shot wound flag. They load without one.
+    let shotWound = false;
+    if (data.version >= 3 && data.shotWound !== undefined && data.shotWound !== null) {
+        if (typeof data.shotWound !== 'boolean') return null;
+        shotWound = data.shotWound;
     }
     // Older saves have no daily danger bonus flag. They load with the bonus ready.
     let dangerSaleUsed = false;
@@ -2371,6 +2645,9 @@ function parseSavedGame(raw) {
         costBasis,
         high,
         comeDown,
+        addictiveStreak,
+        addiction,
+        shotWound,
         dangerSaleUsed,
         guide,
         job,
@@ -2434,6 +2711,9 @@ function resumeSavedGame() {
     state.costBasis = saved.costBasis;
     state.high = saved.high;
     state.comeDown = saved.comeDown;
+    state.addictiveStreak = saved.addictiveStreak;
+    state.addiction = saved.addiction;
+    state.shotWound = saved.shotWound === true;
     state.dangerSaleUsed = saved.dangerSaleUsed;
     state.guide = saved.guide;
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
@@ -2465,6 +2745,7 @@ function resumeSavedGame() {
             ? `Run restored — Day ${state.day} of ${state.maxDays} in ${state.location}. Progress saves automatically.`
             : `Run restored — Free Play, Day ${state.day} in ${state.location}. Progress saves automatically.`);
     updateDeviceTime();
+    checkAddictionTimers();
     return true;
 }
 
@@ -2510,6 +2791,9 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
     state.comeDown = 0;
+    state.addictiveStreak = null;
+    state.addiction = null;
+    state.shotWound = false;
     state.dangerSaleUsed = false;
     state.guide = guidedFirstRun ? createFirstRunGuide() : null;
     state.job = null;
@@ -3272,10 +3556,16 @@ function updateTicker(message = null) {
 
 function getBaseAvatarEmotion() {
     if (isPlayerDead) return 'dead';
+    // A gunshot wound stays visible until the player visits the clinic.
+    if (state.shotWound) {
+        if (state.comeDown > 0) return 'sick';
+        return 'shot';
+    }
     const faction = getFactionForLocation(state.location);
     if (faction && getFactionStatusForLocation(state.location) === FACTION_STATUS.HOSTILE) return 'angry';
     if (isLowHealth()) return 'worried';
     if (getActiveHigh()) return 'stoned';
+    if (state.comeDown > 0) return 'sick';
     return 'neutral';
 }
 
@@ -3323,6 +3613,8 @@ function updatePlayerAvatar() {
     avatar.dataset.baseEmotion = getBaseAvatarEmotion();
     if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
     avatar.alt = `Player avatar: ${emotion}`;
+    const frame = avatar.parentElement;
+    if (frame) frame.classList.toggle('has-shot-wound', state.shotWound === true && emotion === 'sick');
 
     const avatarBg = document.getElementById('player-avatar-bg');
     const backdrop = document.getElementById('app-backdrop-bg');
@@ -3369,6 +3661,7 @@ function updateUI() {
     renderFactionState();
     updatePlayerAvatar();
     renderHighState();
+    renderAddictionState();
     renderTrapHouse();
     renderRespectState();
     renderHeatState();
@@ -3993,6 +4286,8 @@ function getHighNumberRows(drug) {
 function updateTradeHighInfo(drug) {
     const title = document.getElementById('modal-high-title');
     const range = document.getElementById('modal-high-range');
+    const comeDownEl = document.getElementById('modal-high-come-down');
+    const addictionEl = document.getElementById('modal-high-addiction');
     const toleranceEl = document.getElementById('modal-high-tolerance');
     const bonus = document.getElementById('modal-high-bonus');
     const downside = document.getElementById('modal-high-downside');
@@ -4003,6 +4298,8 @@ function updateTradeHighInfo(drug) {
     if (!drug.high) {
         title.textContent = 'NO HIGH';
         if (range) range.textContent = '';
+        if (comeDownEl) { comeDownEl.classList.add('hidden'); comeDownEl.textContent = ''; }
+        if (addictionEl) { addictionEl.classList.add('hidden'); addictionEl.textContent = ''; }
         if (toleranceEl) toleranceEl.classList.add('hidden');
         bonus.textContent = '';
         downside.textContent = '';
@@ -4012,6 +4309,20 @@ function updateTradeHighInfo(drug) {
     }
     title.textContent = `HIGH — ${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} (USE IN TRAP HOUSE)`;
     if (range) range.textContent = getHighDayRangeText(drug.high.days);
+    if (comeDownEl) {
+        const comeDownDays = getComeDownDays(drug);
+        comeDownEl.textContent = `COME-DOWN — ${comeDownDays} ${comeDownDays === 1 ? 'DAY' : 'DAYS'}`;
+        comeDownEl.classList.remove('hidden');
+    }
+    if (addictionEl) {
+        if (isHighlyAddictiveDrug(drug)) {
+            addictionEl.textContent = `HIGHLY ADDICTIVE — ${ADDICTION_STREAK_DAYS} DAYS IN A ROW CAN CAUSE ADDICTION`;
+            addictionEl.classList.remove('hidden');
+        } else {
+            addictionEl.textContent = '';
+            addictionEl.classList.add('hidden');
+        }
+    }
     const active = getActiveHigh();
     if (toleranceEl) {
         if (active && active.drug.id === drug.id) {
@@ -4133,6 +4444,7 @@ function executeTrade() {
     updateUI();
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     saveGame();
+    checkAddictionTimers();
 }
 
 // State postcard images. List only files that exist, because a missing file
@@ -4821,7 +5133,15 @@ function finishPoliceEncounter(tookDamage = false, wasShot = false) {
         endGame(true);
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
+        if (tookDamage) {
+            if (wasShot) {
+                state.shotWound = true;
+                clearAvatarReaction();
+                updatePlayerAvatar();
+            } else if (!isLowHealth()) {
+                triggerAvatarReaction('bruised');
+            }
+        }
         saveGame();
     }
 }
@@ -5167,7 +5487,7 @@ function getClinicAvailability() {
 function openClinicModal() {
     hideAllPopups();
     document.getElementById('clinic-modal').classList.remove('hidden');
-    highlightNav('market');
+    highlightNav('clinic');
     renderClinicState();
 }
 
@@ -5193,6 +5513,9 @@ function renderClinicState() {
     const healBtn = document.getElementById('clinic-heal-btn');
     if (healBtn) healBtn.disabled = !availability.canUse;
 
+    const addiction = getAddictionInfo();
+    setText('clinic-rehab-status', addiction ? `ADDICTED TO ${addiction.drug.name}` : 'NOT ADDICTED');
+
     const cure = getClinicCureAvailability();
     setText('clinic-cure-high', cure.active
         ? `${cure.active.drug.name} — ${cure.active.remaining} ${cure.active.remaining === 1 ? 'day' : 'days'} left`
@@ -5215,8 +5538,10 @@ function useClinic() {
     state.cash -= CLINIC_COST;
     advanceDay();
     state.health = state.maxHealth;
+    state.shotWound = false;
     closeClinicModal();
     clearAvatarReaction();
+    updatePlayerAvatar();
     playGameSound('heal');
     if (isPastLastRunDay()) {
         endGame();
@@ -5234,12 +5559,182 @@ function useClinicCure() {
     state.cash -= cost;
     state.high = null;
     state.comeDown = 0;
+    state.shotWound = false;
     closeClinicModal();
     clearAvatarReaction();
+    updatePlayerAvatar();
     playGameSound('heal');
     updateUI();
     showGameMessage(`Cured your ${active.drug.name} high for ${formatMoney(cost)}. No day passes.`, 'success');
     saveGame();
+}
+
+function getRehabOption(optionId) {
+    return REHAB_OPTIONS.find(option => option.id === optionId) || null;
+}
+
+function getRehabHealthAfter(option, health = state.health, maxHealth = state.maxHealth) {
+    if (health >= maxHealth) return maxHealth;
+    const target = Math.ceil(maxHealth * option.healthFraction);
+    return Math.min(maxHealth, Math.max(health, target));
+}
+
+function getRehabAvailability(option) {
+    const info = getAddictionInfo();
+    if (!info) {
+        return { canUse: false, label: 'NOT ADDICTED' };
+    }
+    if (state.cash < option.cost) {
+        return { canUse: false, label: 'NOT ENOUGH CASH' };
+    }
+    return { canUse: true, label: `CURE ADDICTION — ${formatMoney(option.cost)}` };
+}
+
+function getRehabNote() {
+    if (!getAddictionInfo()) return 'You are not addicted. No rehab needed.';
+    return 'Tap a program button to cure your addiction. Each program charges cash, passes its days, and returns you to the main screen. Health never drops from a rehab program.';
+}
+
+function getRehabDaysText(option) {
+    const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
+    return hasDayLimit() && state.day + option.days > state.maxDays ? `${daysText} • ends the run` : daysText;
+}
+
+function createRehabOptionButton(option) {
+    const availability = getRehabAvailability(option);
+    const badge = option.badge ? getCareerBadge(option.badge) : null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.rehabOption = option.id;
+    btn.className = 'rehab-option btn-3d';
+    btn.disabled = !availability.canUse;
+    btn.addEventListener('click', () => chooseRehabOption(option.id));
+
+    const icon = document.createElement('img');
+    icon.className = 'rehab-icon';
+    icon.src = option.icon;
+    icon.width = 64;
+    icon.height = 64;
+    icon.alt = '';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.draggable = false;
+    icon.dataset.rehabIcon = option.id;
+
+    const body = document.createElement('span');
+    body.className = 'flex-1 min-w-0 flex flex-col gap-2';
+
+    const head = document.createElement('span');
+    head.className = 'flex items-start justify-between gap-2';
+    const titleWrap = document.createElement('span');
+    titleWrap.className = 'min-w-0';
+    const name = document.createElement('span');
+    name.className = 'block font-extrabold text-slate-100 text-xs tracking-wide';
+    name.textContent = option.name;
+    const tag = document.createElement('span');
+    tag.className = 'block text-[9px] font-black uppercase tracking-wide text-amber-300';
+    tag.textContent = option.tag;
+    titleWrap.append(name, tag);
+    const price = document.createElement('span');
+    price.className = 'font-bold text-rose-300 text-sm shrink-0';
+    price.textContent = formatMoney(option.cost);
+    head.append(titleWrap, price);
+
+    const desc = document.createElement('span');
+    desc.className = 'block text-[10px] text-slate-300 leading-snug';
+    desc.dataset.rehabDesc = option.id;
+    desc.textContent = option.desc;
+
+    const rows = document.createElement('span');
+    rows.className = 'block space-y-1.5 border-t border-slate-700/70 pt-2';
+    const addRow = (label, value, dataAttr) => {
+        const row = document.createElement('span');
+        row.className = 'flex justify-between items-center gap-2';
+        const key = document.createElement('span');
+        key.className = 'text-slate-400';
+        key.textContent = label;
+        const val = document.createElement('span');
+        val.className = 'font-bold text-slate-200 text-right';
+        val.textContent = value;
+        val.dataset.rehabField = dataAttr;
+        row.append(key, val);
+        rows.appendChild(row);
+    };
+    addRow('Time:', getRehabDaysText(option), 'days');
+    addRow('Health after:', `${getRehabHealthAfter(option)}/${state.maxHealth}`, 'hp-after');
+    addRow('Cash after:', availability.canUse ? formatMoney(state.cash - option.cost) : '—', 'cash-after');
+    body.append(head, desc, rows);
+
+    if (badge) {
+        const badgeNote = document.createElement('span');
+        badgeNote.className = 'block text-[9px] font-bold text-amber-300 leading-snug';
+        badgeNote.textContent = `Awards the one-time badge: ${badge.name}.`;
+        body.appendChild(badgeNote);
+    }
+
+    const cta = document.createElement('span');
+    cta.className = 'rehab-option-cta text-[10px] font-black tracking-wider uppercase';
+    cta.dataset.rehabStatus = option.id;
+    cta.textContent = availability.label;
+    body.appendChild(cta);
+
+    btn.append(icon, body);
+    return btn;
+}
+
+function renderRehabState() {
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    const info = getAddictionInfo();
+    setText('rehab-addiction', info ? info.drug.name : 'None');
+    setText('rehab-health', `${state.health}/${state.maxHealth}`);
+    setText('rehab-cash', formatMoney(state.cash));
+    setText('rehab-note', getRehabNote());
+    const list = document.getElementById('rehab-options');
+    if (list) list.replaceChildren(...REHAB_OPTIONS.map(createRehabOptionButton));
+}
+
+function openRehabModal() {
+    hideAllPopups();
+    document.getElementById('rehab-modal').classList.remove('hidden');
+    highlightNav('clinic');
+    renderRehabState();
+}
+
+function closeRehabModal() {
+    document.getElementById('rehab-modal').classList.add('hidden');
+    highlightNav('market');
+}
+
+function chooseRehabOption(optionId) {
+    const option = getRehabOption(optionId);
+    if (!option || !getRehabAvailability(option).canUse) return;
+    const info = getAddictionInfo();
+    if (!info) return;
+    state.cash -= option.cost;
+    for (let i = 0; i < option.days; i += 1) advanceDay();
+    state.health = getRehabHealthAfter(option);
+    state.shotWound = false;
+    const cured = cureAddiction();
+    if (!cured) return;
+    const badgeAwarded = option.badge ? unlockCareerBadge(option.badge) : false;
+    const badge = option.badge ? getCareerBadge(option.badge) : null;
+    hideAllPopups();
+    highlightNav('market');
+    clearAvatarReaction();
+    updatePlayerAvatar();
+    playGameSound('heal');
+    if (isPastLastRunDay()) {
+        endGame();
+        return;
+    }
+    generatePrices();
+    updateUI();
+    saveGame();
+    const badgeLine = badgeAwarded && badge ? ` Badge earned: ${badge.name}.` : '';
+    const daysText = `${option.days} ${option.days === 1 ? 'day' : 'days'}`;
+    showGameMessage(`Completed ${option.name}. ${daysText} passed. Your ${info.drug.name} addiction is cured.${badgeLine}`, 'success');
 }
 
 function openGunShopModal() {
@@ -5393,26 +5888,24 @@ function hideAllPopups() {
 }
 
 function highlightNav(tab) {
-    const tabs = ['market', 'travel', 'shark', 'bank', 'guns'];
-    tabs.forEach(t => {
-        const btn = document.getElementById(`nav-${t}`);
-        if (!btn) return;
-        if (t === tab) {
-            btn.classList.add('text-accentCyan');
-            btn.classList.remove('text-slate-300');
-        } else {
-            btn.classList.remove('text-accentCyan');
-            btn.classList.add('text-slate-300');
-        }
+    document.querySelectorAll('#bottom-nav button').forEach(btn => {
+        const active = btn.id === `nav-${tab}`;
+        btn.classList.toggle('text-accentCyan', active);
+        btn.classList.toggle('text-slate-300', !active);
     });
 }
 
+const TAB_OPENERS = {
+    market: openStreetMarketModal,
+    travel: openTravelModal,
+    shark: openLoanSharkModal,
+    bank: openBankModal,
+    clinic: openClinicModal,
+    guns: openGunShopModal
+};
+
 function setActiveTab(tab) {
-    if (tab === 'market') openStreetMarketModal();
-    if (tab === 'travel') openTravelModal();
-    if (tab === 'shark') openLoanSharkModal();
-    if (tab === 'bank') openBankModal();
-    if (tab === 'guns') openGunShopModal();
+    TAB_OPENERS[tab]?.();
 }
 
 function triggerFactionAttack() {
@@ -5439,7 +5932,15 @@ function finishFactionEncounter(tookDamage = false, wasShot = false) {
         endGame(true, 'faction');
     } else {
         updateUI();
-        if (tookDamage && !isLowHealth()) triggerAvatarReaction(wasShot ? 'shot' : 'bruised');
+        if (tookDamage) {
+            if (wasShot) {
+                state.shotWound = true;
+                clearAvatarReaction();
+                updatePlayerAvatar();
+            } else if (!isLowHealth()) {
+                triggerAvatarReaction('bruised');
+            }
+        }
         saveGame();
     }
 }
@@ -5668,25 +6169,53 @@ function closeStashTester() {
     renderTrapHouse();
 }
 
-function useStashDrug(drugId) {
-    const drug = findDrug(drugId);
-    if (!drug || !drug.high) return;
+function consumeStashDrugUnit(drug) {
     const owned = state.inventory[drug.id] ?? 0;
-    if (owned < 1) {
-        showGameMessage(`You have no ${drug.name} to use.`, 'danger');
-        renderTrapHouse();
-        return;
-    }
+    if (owned < 1) return false;
     const basisBefore = state.costBasis[drug.id] ?? 0;
     const costRemoved = Math.round(basisBefore / owned);
     state.inventory[drug.id] = owned - 1;
     state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
     startDrugHigh(drug);
+    return true;
+}
+
+function takeAddictionDose() {
+    const info = getAddictionInfo();
+    if (!info) return;
+    document.getElementById('addiction-reminder-modal')?.classList.add('hidden');
+    if (!consumeStashDrugUnit(info.drug)) {
+        showAddictionWarning(info.drug);
+        return;
+    }
     stashTesterOpen = false;
     clearAvatarReaction();
     updateUI();
-    showGameMessage(`Used 1 ${drug.name}. High active for ${drug.high.days} ${drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
+    showGameMessage(`Took 1 ${info.drug.name}. High active for ${info.drug.high.days} ${info.drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
     saveGame();
+    checkAddictionTimers();
+}
+
+function useStashDrug(drugId) {
+    const drug = findDrug(drugId);
+    if (!drug || !drug.high) return;
+    const wasAddicted = Boolean(state.addiction);
+    if (!consumeStashDrugUnit(drug)) {
+        showGameMessage(`You have no ${drug.name} to use.`, 'danger');
+        renderTrapHouse();
+        return;
+    }
+    const nowAddicted = !wasAddicted && Boolean(state.addiction);
+    stashTesterOpen = false;
+    clearAvatarReaction();
+    updateUI();
+    if (nowAddicted) {
+        showGameMessage(`Used 1 ${drug.name}. You are now ADDICTED to ${drug.name}!`, 'danger');
+    } else {
+        showGameMessage(`Used 1 ${drug.name}. High active for ${drug.high.days} ${drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
+    }
+    saveGame();
+    checkAddictionTimers();
 }
 
 function openCareerModal() {
@@ -5971,6 +6500,8 @@ function renderTrapHouse() {
         if (avatar.getAttribute('src') !== src) avatar.setAttribute('src', src);
         avatar.alt = `Player avatar: ${emotion}`;
         avatar.dataset.emotion = emotion;
+        const frame = avatar.parentElement;
+        if (frame) frame.classList.toggle('has-shot-wound', state.shotWound === true && emotion === 'sick');
     }
     const avatarBg = document.getElementById('trap-avatar-bg');
     const backdrop = document.getElementById('app-backdrop-bg');
@@ -6034,6 +6565,10 @@ function renderTrapHouse() {
                 const downside = document.createElement('p');
                 downside.className = 'text-[10px] text-slate-400 leading-snug';
                 downside.textContent = `Downside: ${drug.high.downside}`;
+                const comeDownDays = getComeDownDays(drug);
+                const comeDown = document.createElement('p');
+                comeDown.className = 'text-[10px] font-bold text-rose-300 mt-0.5 uppercase';
+                comeDown.textContent = `Come-down: ${comeDownDays} ${comeDownDays === 1 ? 'DAY' : 'DAYS'}${isHighlyAddictiveDrug(drug) ? ' • HIGHLY ADDICTIVE' : ''}`;
                 const useBtn = document.createElement('button');
                 useBtn.type = 'button';
                 useBtn.dataset.useDrug = drug.id;
@@ -6041,7 +6576,7 @@ function renderTrapHouse() {
                 useBtn.className = 'btn-3d btn-3d-emerald w-full mt-2 py-2 rounded-lg text-slate-950 font-black text-[10px] tracking-wider uppercase';
                 useBtn.textContent = 'USE 1';
                 useBtn.addEventListener('click', () => useStashDrug(drug.id));
-                row.append(top, days, downside, useBtn);
+                row.append(top, days, downside, comeDown, useBtn);
                 stashList.appendChild(row);
             });
         }
@@ -6211,7 +6746,7 @@ function endGame(died = false, deathCause = 'police') {
     const endedDay = hasDayLimit() ? Math.min(state.day, state.maxDays) : state.day;
     // Free Play ends only by death or by choosing RETIRE in the Trap House.
     const retired = !died && state.mode === RUN_MODES.freeplay.id;
-    const runResult = died ? (deathCause === 'faction' ? 'faction' : 'police') : (retired ? 'retired' : 'survived');
+    const runResult = died ? (deathCause === 'faction' ? 'faction' : deathCause === 'addiction' ? 'addiction' : 'police') : (retired ? 'retired' : 'survived');
 
     if (died) {
         const deadAvatar = document.createElement('img');
@@ -6225,7 +6760,9 @@ function endGame(died = false, deathCause = 'police') {
         const faction = getFactionForLocation(state.location);
         subtitle.textContent = deathCause === 'faction' && faction
             ? `The ${faction.name} got you. Game ended on Day ${endedDay}`
-            : `Officer Hardass got you. Game ended on Day ${endedDay}`;
+            : deathCause === 'addiction'
+                ? `Your addiction killed you. Game ended on Day ${endedDay}`
+                : `Officer Hardass got you. Game ended on Day ${endedDay}`;
     } else if (retired) {
         iconBox.innerHTML = '<svg class="icon w-10 h-10 text-emerald-400" aria-hidden="true"><use href="#i-trophy"></use></svg>';
         iconBox.className = "w-20 h-20 bg-emerald-500/10 border border-emerald-500 rounded-full flex items-center justify-center mb-5";
@@ -7722,4 +8259,5 @@ updateInstallAppButton();
 registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
+setInterval(() => checkAddictionTimers(), 1000);
 
