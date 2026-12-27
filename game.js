@@ -234,6 +234,85 @@ const STREET_JOB_POOL = [
     { id: 'moe-big', type: 'pay', giver: 'MOE', title: "MOE'S BIG CALL", amount: 5000, days: 6, rewardCash: 1400, rewardRespect: 16 },
     { id: 'desert-drop', type: 'deliver', giver: 'THE COWBOY', title: 'DESERT DROP', drugId: 'peyote', quantity: 3, destination: 'DALLAS', days: 5, rewardCash: 3500, rewardRespect: 15 }
 ];
+// Street encounters: some city arrivals show a card with two choices. Each
+// choice has a small cost or reward. Daily runs fix the card from the date,
+// the in-game day, and the city, so every player gets the same card. The pick
+// never uses gameRandom, so the Daily roll stream stays the same.
+const STREET_ENCOUNTER_CHANCE = 0.25;
+const STREET_ENCOUNTER_CARDS = [
+    {
+        id: 'alley-doc',
+        title: 'ALLEY DOC',
+        text: 'A back-room medic waves you into a doorway. He has a needle, thread, and no questions.',
+        choices: [
+            { label: 'PAY $75 FOR A PATCH-UP', effects: { cash: -75, health: 15 } },
+            { label: 'SELL PLASMA FOR $90', effects: { cash: 90, health: -10 } }
+        ]
+    },
+    {
+        id: 'taco-cart',
+        title: 'TACO CART',
+        text: 'A late-night taco cart smells perfect after the drive.',
+        choices: [
+            { label: 'BUY A PLATTER FOR $25', effects: { cash: -25, health: 8 } },
+            { label: 'DO A RUNNER WITH THE TILL', effects: { cash: 20, respect: -2 } }
+        ]
+    },
+    {
+        id: 'corner-kid',
+        title: 'CORNER KID',
+        text: 'A kid on the corner waves a stack of raffle tickets in your face.',
+        choices: [
+            { label: 'BUY A TICKET FOR $40', effects: { cash: -40, respect: 3 } },
+            { label: 'TAKE HIS TICKET CASH', effects: { cash: 30, respect: -2 } }
+        ]
+    },
+    {
+        id: 'horn-player',
+        title: 'HORN PLAYER',
+        text: 'A horn player works the corner for tips.',
+        choices: [
+            { label: 'DROP $30 IN THE CASE', effects: { cash: -30, respect: 2 } },
+            { label: 'GRAB THE TIP JAR', effects: { cash: 40, respect: -3 } }
+        ]
+    },
+    {
+        id: 'sparring-gym',
+        title: 'SPARRING GYM',
+        text: 'A dusty gym on the block needs a sparring partner.',
+        choices: [
+            { label: 'PAY $60 FOR ROUNDS', effects: { cash: -60, health: 10 } },
+            { label: 'SPAR FOR $70 CASH', effects: { cash: 70, health: -8 } }
+        ]
+    },
+    {
+        id: 'motel-maid',
+        title: 'MOTEL MAID',
+        text: 'A motel maid found a roll of cash under a mattress. She wants a finder fee.',
+        choices: [
+            { label: 'PAY HER $100', effects: { cash: -100, respect: 3 } },
+            { label: 'TAKE THE CASH ROLL', effects: { cash: 110, respect: -3 } }
+        ]
+    },
+    {
+        id: 'flat-tire',
+        title: 'FLAT TIRE',
+        text: 'A driver on the shoulder needs help with a flat tire.',
+        choices: [
+            { label: 'PATCH HIS TIRE FOR $30', effects: { cash: -30, respect: 3 } },
+            { label: 'SELL HIM YOUR SPARE FOR $80', effects: { cash: 80, respect: -2 } }
+        ]
+    },
+    {
+        id: 'street-preacher',
+        title: 'STREET PREACHER',
+        text: 'A street preacher passes a bucket for the shelter.',
+        choices: [
+            { label: 'DROP IN $50', effects: { cash: -50, respect: 3 } },
+            { label: 'DIP THE BUCKET', effects: { cash: 45, respect: -3 } }
+        ]
+    }
+];
 // Faction favors give the faction system a story payoff. A Friendly faction
 // gives a hot price tip and one delivery job per run for its exclusive drug.
 // A Hostile faction lets you pay a fine on arrival to walk away.
@@ -301,6 +380,8 @@ let bankWithdrawAmount = 0;
 let sharkPayAmount = 0;
 // The Rehab Center program the player picked, waiting for confirmation.
 let pendingRehabOptionId = null;
+// The street encounter card on screen, waiting for a choice.
+let pendingStreetEncounter = null;
 // Addiction timers pause while the Rehab Center is open or the app is hidden.
 const addictionPauseReasons = new Set();
 let addictionPauseStartedAt = null;
@@ -322,6 +403,7 @@ const MODAL_IDS = [
     'trap-house-modal',
     'transit-modal',
     'buyback-modal',
+    'street-encounter-modal',
     'career-modal',
     'backup-modal',
     'santa-gift-modal',
@@ -4904,6 +4986,127 @@ function isCrossStateTravel(loc) {
     return getLocationStateCode(loc) !== null && getLocationStateCode(loc) !== getLocationStateCode(state.location);
 }
 
+function getStreetEncounterRoll(seedText) {
+    let hash = 2166136261;
+    for (let i = 0; i < seedText.length; i += 1) {
+        hash ^= seedText.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return ((hash >>> 0) || 0x9e3779b9) / 4294967296;
+}
+
+function getStreetEncounterCardForRoll(roll) {
+    if (!Number.isFinite(roll) || roll < 0 || roll >= STREET_ENCOUNTER_CHANCE) return null;
+    const index = Math.min(
+        STREET_ENCOUNTER_CARDS.length - 1,
+        Math.floor((roll / STREET_ENCOUNTER_CHANCE) * STREET_ENCOUNTER_CARDS.length)
+    );
+    return STREET_ENCOUNTER_CARDS[index] || null;
+}
+
+// Daily runs fix the card from the date, in-game day, and city. The hash is
+// separate from gameRandom, so the card never moves the Daily roll stream.
+function getStreetEncounterForArrival(location, day, dateKey = state.dailyDate || getDailyDateKey()) {
+    const roll = getStreetEncounterRoll(`street-encounter-v1:${dateKey}:${day}:${location}`);
+    return getStreetEncounterCardForRoll(roll);
+}
+
+function rollStreetEncounterForArrival(location, day) {
+    if (state.mode === DAILY_MODE_ID && isValidDailyDateKey(state.dailyDate)) {
+        return getStreetEncounterForArrival(location, day, state.dailyDate);
+    }
+    return getStreetEncounterCardForRoll(gameRandom());
+}
+
+function getStreetEncounterEffectText(effects = {}) {
+    const parts = [];
+    if (typeof effects.cash === 'number' && effects.cash !== 0) {
+        parts.push(effects.cash < 0 ? `Cost ${formatMoney(-effects.cash)}` : `Reward ${formatMoney(effects.cash)}`);
+    }
+    if (typeof effects.health === 'number' && effects.health !== 0) {
+        parts.push(`Health ${effects.health > 0 ? '+' : ''}${effects.health}`);
+    }
+    if (typeof effects.respect === 'number' && effects.respect !== 0) {
+        parts.push(`Respect ${effects.respect > 0 ? '+' : ''}${effects.respect}`);
+    }
+    return parts.join(' • ');
+}
+
+function canAffordStreetEncounterChoice(choice) {
+    const cashDelta = choice && choice.effects && typeof choice.effects.cash === 'number' ? choice.effects.cash : 0;
+    return cashDelta >= 0 || state.cash >= -cashDelta;
+}
+
+function clearStreetEncounter() {
+    pendingStreetEncounter = null;
+    document.getElementById('street-encounter-modal')?.classList.add('hidden');
+}
+
+function openStreetEncounterModal(card) {
+    if (!card) return;
+    hideAllPopups();
+    pendingStreetEncounter = { card };
+    const modal = document.getElementById('street-encounter-modal');
+    const cityEl = document.getElementById('street-encounter-city');
+    const titleEl = document.getElementById('street-encounter-title');
+    const textEl = document.getElementById('street-encounter-text');
+    const list = document.getElementById('street-encounter-choices');
+    if (!modal || !list) return;
+    if (cityEl) cityEl.textContent = state.location;
+    if (titleEl) titleEl.textContent = card.title;
+    if (textEl) textEl.textContent = card.text;
+    list.replaceChildren();
+    card.choices.forEach((choice, index) => {
+        const affordable = canAffordStreetEncounterChoice(choice);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.id = `street-encounter-choice-${index}`;
+        button.className = 'btn-3d btn-3d-amber w-full py-3 px-3 rounded-xl text-left text-slate-950 font-black';
+        button.disabled = !affordable;
+        const label = document.createElement('span');
+        label.className = 'block text-[11px] tracking-wide uppercase';
+        label.textContent = choice.label;
+        const effect = document.createElement('span');
+        effect.className = 'block text-[9px] font-bold mt-0.5 text-slate-800';
+        effect.textContent = `${getStreetEncounterEffectText(choice.effects)}${affordable ? '' : ' • NEED MORE CASH'}`;
+        button.append(label, effect);
+        button.onclick = () => chooseStreetEncounter(index);
+        list.appendChild(button);
+    });
+    modal.classList.remove('hidden');
+}
+
+function chooseStreetEncounter(index) {
+    const pending = pendingStreetEncounter;
+    if (!pending || !pending.card) return;
+    const choice = pending.card.choices[index];
+    if (!choice || !canAffordStreetEncounterChoice(choice)) return;
+    const effects = choice.effects || {};
+    if (typeof effects.cash === 'number') state.cash = Math.max(0, state.cash + effects.cash);
+    if (typeof effects.health === 'number') state.health = clamp(state.health + effects.health, 1, state.maxHealth);
+    if (typeof effects.respect === 'number') {
+        if (effects.respect > 0) addRespect(effects.respect);
+        else if (effects.respect < 0) state.respect = Math.max(0, state.respect + effects.respect);
+    }
+    const card = pending.card;
+    clearStreetEncounter();
+    if (effects.health > 0) playGameSound('heal');
+    else if (effects.cash > 0) playGameSound('buy');
+    else playGameSound('pay');
+    updateUI();
+    saveGame();
+    const negative = (effects.cash ?? 0) < 0 || (effects.health ?? 0) < 0 || (effects.respect ?? 0) < 0;
+    showGameMessage(`${card.title}: ${getStreetEncounterEffectText(effects)}.`, negative ? 'info' : 'success');
+}
+
+function maybeShowStreetEncounter() {
+    if (isPastLastRunDay()) return false;
+    const card = rollStreetEncounterForArrival(state.location, state.day);
+    if (!card) return false;
+    openStreetEncounterModal(card);
+    return true;
+}
+
 function travelTo(loc) {
     if (!LOCATION_NAMES.includes(loc) || loc === state.location) return;
 
@@ -4939,27 +5142,21 @@ function performTravel(loc) {
     generatePrices();
     updateUI();
 
-    // Traveling with no drugs has no checks and no negative encounters.
-    if (getTotalDrugUnits() === 0) {
-        saveGame();
-        return;
+    // Traveling with no drugs has no police or faction checks.
+    if (getTotalDrugUnits() > 0) {
+        const factionStatus = getFactionStatusForLocation(state.location);
+        if (factionStatus === FACTION_STATUS.HOSTILE) {
+            triggerFactionAttack();
+            return;
+        }
+        if (factionStatus !== FACTION_STATUS.FRIENDLY && gameRandom() < getPoliceRaidChance(state.location)) {
+            triggerPoliceRaid();
+            return;
+        }
     }
 
-    const factionStatus = getFactionStatusForLocation(state.location);
-    if (factionStatus === FACTION_STATUS.FRIENDLY) {
-        saveGame();
-        return;
-    }
-    if (factionStatus === FACTION_STATUS.HOSTILE) {
-        triggerFactionAttack();
-        return;
-    }
-
-    if (gameRandom() < getPoliceRaidChance(state.location)) {
-        triggerPoliceRaid();
-        return;
-    }
     saveGame();
+    maybeShowStreetEncounter();
 }
 
 function openTransitModal(dest) {
@@ -6006,6 +6203,7 @@ function hideAllPopups() {
     MODAL_IDS.forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
+    clearStreetEncounter();
     resetSantaEventOverlays();
     syncAddictionPauseState();
 }
