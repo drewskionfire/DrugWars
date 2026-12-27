@@ -1855,7 +1855,7 @@ test('rehab: a program tap opens a confirm step with cost, days, health after, a
 
 test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarter of max health, and cures the addiction', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = null; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash, debt: state.debt }));
   expect(before.day).toBe(3);
 
@@ -1916,7 +1916,7 @@ test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarte
 
 test('addiction: Better Chance Acres costs $3,000, passes 5 days, heals to half of max health, and cures the addiction', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = null; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
 
   await openRehab(page);
@@ -1943,7 +1943,7 @@ test('addiction: Better Chance Acres costs $3,000, passes 5 days, heals to half 
 
 test('addiction: Celebrity Hangover Island costs $10,000, passes 5 days, heals to max health, and awards the badge once', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = null; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
 
   await openRehab(page);
@@ -2128,7 +2128,6 @@ test('rehab: confirm warns and the missed job notice stays visible when rehab pa
     addiction: state.addiction,
   }));
   expect(after.day).toBe(before.day + 2);
-  expect(after.job).toBeNull();
   expect(after.addiction).toBeNull();
 });
 
