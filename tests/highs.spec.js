@@ -1855,7 +1855,7 @@ test('rehab: a program tap opens a confirm step with cost, days, health after, a
 
 test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarter of max health, and cures the addiction', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = { title: 'NONE', giver: 'MOE', favor: false, deadlineDay: state.day + 100, type: 'pay', amount: 1, progress: 0, rewardCash: 0, rewardRespect: 0, quantity: 0, drugId: null, destination: null, days: 1, id: 'none', index: 0 }; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash, debt: state.debt }));
   expect(before.day).toBe(3);
 
@@ -1916,7 +1916,7 @@ test('addiction: Half-Assed Ranch costs $2,000, passes 2 days, heals to a quarte
 
 test('addiction: Better Chance Acres costs $3,000, passes 5 days, heals to half of max health, and cures the addiction', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = { title: 'NONE', giver: 'MOE', favor: false, deadlineDay: state.day + 100, type: 'pay', amount: 1, progress: 0, rewardCash: 0, rewardRespect: 0, quantity: 0, drugId: null, destination: null, days: 1, id: 'none', index: 0 }; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
 
   await openRehab(page);
@@ -1943,7 +1943,7 @@ test('addiction: Better Chance Acres costs $3,000, passes 5 days, heals to half 
 
 test('addiction: Celebrity Hangover Island costs $10,000, passes 5 days, heals to max health, and awards the badge once', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; updateUI(); });
+  await page.evaluate(() => { state.cash = 200000; state.high = null; state.comeDown = 0; state.health = 10; state.job = { title: 'NONE', giver: 'MOE', favor: false, deadlineDay: state.day + 100, type: 'pay', amount: 1, progress: 0, rewardCash: 0, rewardRespect: 0, quantity: 0, drugId: null, destination: null, days: 1, id: 'none', index: 0 }; updateUI(); });
   const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
 
   await openRehab(page);
@@ -2098,6 +2098,37 @@ test('rehab: the Health after preview includes health lost to an active high dur
     comeDown: 0,
     addiction: null,
   });
+});
+
+test('rehab: confirm warns and the missed job notice stays visible when rehab passes a job deadline', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => {
+    state.cash = 200000;
+    state.health = 100;
+    state.high = null;
+    state.comeDown = 0;
+    state.job = { title: 'TEST JOB', giver: 'MOE', favor: false, deadlineDay: state.day + 1, type: 'pay', amount: 100, progress: 0, rewardCash: 1000, rewardRespect: 1 };
+    updateUI();
+  });
+
+  await openRehab(page);
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toBeVisible();
+  await expect(page.locator('#rehab-confirm-warning')).toContainText('miss');
+
+  const before = await page.evaluate(() => ({ day: state.day }));
+  await confirmRehab(page);
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+  await expect(page.locator('#game-message-text')).toContainText('Job missed: TEST JOB. MOE found someone else.');
+
+  const after = await page.evaluate(() => ({
+    day: state.day,
+    job: state.job,
+    addiction: state.addiction,
+  }));
+  expect(after.day).toBe(before.day + 2);
+  expect(after.addiction).toBeNull();
 });
 
 test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, and curing clears the out-of-stock timer', async ({ page }) => {
