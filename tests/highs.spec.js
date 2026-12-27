@@ -2058,6 +2058,48 @@ test('rehab: rehab days past day 30 end the run', async ({ page }) => {
   expect(after.badges.rehab_rich_famous).toBeUndefined();
 });
 
+test('rehab: the Health after preview includes health lost to an active high during the program days', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  await page.evaluate(() => {
+    state.cash = 200000;
+    state.health = 100;
+    state.high = { drugId: 'cocaine', remaining: 3, dose: 1, city: state.location };
+    state.comeDown = 0;
+    updateUI();
+  });
+  const before = await page.evaluate(() => ({ day: state.day, cash: state.cash }));
+
+  await openRehab(page);
+  // COCAINE costs 8 health each day. Ranch passes 2 days: 100 - 16 = 84.
+  await expect(page.locator('#rehab-options [data-rehab-option="ranch"] [data-rehab-field="hp-after"]')).toHaveText('84/100');
+  // Acres passes 5 days, but COCAINE only lasts 3 more days: 100 - 24 = 76.
+  await expect(page.locator('#rehab-options [data-rehab-option="acres"] [data-rehab-field="hp-after"]')).toHaveText('76/100');
+  // Island heals to max health after the 3 high days: max(76, 100) = 100.
+  await expect(page.locator('#rehab-options [data-rehab-option="island"] [data-rehab-field="hp-after"]')).toHaveText('100/100');
+
+  await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
+  await expect(page.locator('#rehab-confirm-hp')).toHaveText('84/100');
+  await confirmRehab(page);
+  await expect(page.locator('#rehab-modal')).toBeHidden();
+
+  const after = await page.evaluate(() => ({
+    day: state.day,
+    cash: state.cash,
+    health: state.health,
+    high: state.high,
+    comeDown: state.comeDown,
+    addiction: state.addiction,
+  }));
+  expect(after).toMatchObject({
+    day: before.day + 2,
+    cash: before.cash - 2000,
+    health: 84,
+    high: { drugId: 'cocaine', remaining: 1, dose: 1 },
+    comeDown: 0,
+    addiction: null,
+  });
+});
+
 test('addiction: the warning modal REHAB CENTER button opens the Rehab Center, and curing clears the out-of-stock timer', async ({ page }) => {
   await page.evaluate(() => { state.cash = 200000; updateUI(); });
   await buyDrug(page, 'HEROIN', 3);
@@ -2137,13 +2179,15 @@ test('rehab: the Rehab Center confirm step pauses the reminder timer, and closin
 
 test('rehab: the Rehab Center confirm step pauses the death timer, and closing resumes it', async ({ page }) => {
   await becomeAddictedToHeroin(page);
+  // Open the Rehab Center before stock runs out. If the stock runs out first,
+  // the out-of-stock warning can open and block the Clinic tab.
+  await openRehab(page);
   await page.evaluate(() => {
     state.inventory.heroin = 0;
     state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
     updateUI();
   });
   const before = await page.evaluate(() => ({ health: state.health, day: state.day, cash: state.cash }));
-  await openRehab(page);
   await page.locator('#rehab-options [data-rehab-option="ranch"]').click();
   await expect(page.locator('#rehab-confirm')).toBeVisible();
 
@@ -2169,17 +2213,18 @@ test('rehab: the Rehab Center confirm step pauses the death timer, and closing r
 
 test('addiction: the out-of-stock death timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
   await becomeAddictedToHeroin(page);
+  // Put the app in the background before stock runs out. If stock runs out
+  // first, the out-of-stock warning can open before the app is hidden.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   const base = await page.evaluate(() => {
     state.inventory.heroin = 0;
     state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
     updateUI();
     return { since: state.addiction.outOfStockSince, health: state.health };
-  });
-  // Put the app in the background.
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-    document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.evaluate(() => checkAddictionTimers(Date.now() + 60 * 60 * 1000));
   await expect(page.locator('#addiction-warning-modal')).toBeHidden();
@@ -2209,7 +2254,7 @@ test('addiction: the out-of-stock death timer pauses while the app is hidden and
   expect(resumed.dead).toBe(false);
   await expect(page.locator('#gameover-modal')).toBeHidden();
 
-  await page.evaluate(t => checkAddictionTimers(t), resumed.resumedAt + 30000);
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
