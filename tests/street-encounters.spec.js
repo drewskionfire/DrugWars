@@ -312,3 +312,66 @@ test('classic arrivals roll the street encounter with the run random', async ({ 
   expectClean(player.diagnostics);
   await player.context.close();
 });
+
+test('the street encounter card fits a small phone, scrolls on a short screen, and keeps both choices tappable', async ({ browser }) => {
+  const player = await createPlayer(browser);
+  const { page } = player;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => {
+    initGame('daily');
+    state.cash = 0;
+    document.documentElement.classList.add('large-text');
+    updateUI();
+    saveGame();
+  });
+
+  await travel(page, 'PANAMA CITY');
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  const smallLayout = await page.evaluate(() => {
+    const modal = document.getElementById('street-encounter-modal');
+    const card = modal.querySelector('.card-3d');
+    const problems = [];
+    const xOver = el => el.scrollWidth > el.clientWidth + 1;
+    for (const cardData of STREET_ENCOUNTER_CARDS) {
+      openStreetEncounterModal(cardData);
+      if (xOver(modal)) problems.push(`${cardData.id}: modal overflow`);
+      if (xOver(card)) problems.push(`${cardData.id}: card overflow`);
+      for (const button of document.querySelectorAll('#street-encounter-choices button')) {
+        const rect = button.getBoundingClientRect();
+        if (xOver(button)) problems.push(`${cardData.id}: button overflow`);
+        if (rect.left < 0 || rect.right > innerWidth) problems.push(`${cardData.id}: button off screen`);
+        if (rect.top < 0 || rect.bottom > innerHeight) problems.push(`${cardData.id}: button clipped`);
+        if (rect.height < 44) problems.push(`${cardData.id}: small tap target`);
+      }
+    }
+    openStreetEncounterModal(getStreetEncounterForArrival('PANAMA CITY', 2, '2026-12-20'));
+    return { problems, title: document.getElementById('street-encounter-title').textContent };
+  });
+  expect(smallLayout.problems).toEqual([]);
+  expect(smallLayout.title).toBe('FLAT TIRE');
+
+  // On a very short screen the modal scrolls, so the reward choice stays reachable.
+  await page.setViewportSize({ width: 320, height: 240 });
+  const shortLayout = await page.evaluate(() => {
+    const modal = document.getElementById('street-encounter-modal');
+    const card = modal.querySelector('.card-3d');
+    return {
+      overflowY: getComputedStyle(modal).overflowY,
+      scrollable: modal.scrollHeight > modal.clientHeight,
+      cardTop: Math.round(card.getBoundingClientRect().top),
+    };
+  });
+  expect(shortLayout.overflowY).toBe('auto');
+  expect(shortLayout.scrollable).toBe(true);
+  expect(shortLayout.cardTop).toBeGreaterThanOrEqual(0);
+
+  await page.locator('#street-encounter-choice-1').scrollIntoViewIfNeeded();
+  await expect(page.locator('#street-encounter-choice-1')).toBeInViewport({ ratio: 1 });
+  await page.locator('#street-encounter-choice-1').click();
+  await expect(page.locator('#street-encounter-modal')).toBeHidden();
+  expect(await readCard(page)).toMatchObject({ day: 2, location: 'PANAMA CITY', cash: 80, health: 100, respect: 0 });
+  expect(await page.evaluate(() => pendingStreetEncounter)).toBeNull();
+
+  expectClean(player.diagnostics);
+  await player.context.close();
+});
