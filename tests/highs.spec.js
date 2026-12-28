@@ -1616,8 +1616,12 @@ test('addiction: running out shows the warning, buying clears it, and 10 minutes
   expect(out.deathMs).toBe(10 * 60 * 1000);
 
   // The warning comes back when the player dismisses it and stays on the main screen.
-  await page.locator('#addiction-warning-dismiss-btn').click();
-  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  // Check the dismiss synchronously so the 1-second timer cannot reopen it first.
+  const hiddenAfterDismiss = await page.evaluate(() => {
+    document.getElementById('addiction-warning-dismiss-btn').click();
+    return document.getElementById('addiction-warning-modal').classList.contains('hidden');
+  });
+  expect(hiddenAfterDismiss).toBe(true);
   await expect(page.locator('#addiction-warning-modal')).toBeVisible({ timeout: 4000 });
 
   // BUY MORE opens the market. Buying the drug clears the timer.

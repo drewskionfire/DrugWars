@@ -375,3 +375,65 @@ test('the street encounter card fits a small phone, scrolls on a short screen, a
   expectClean(player.diagnostics);
   await player.context.close();
 });
+
+test('a daily street encounter card saves with the run and reopens after a reload with the same roll state', async ({ browser }) => {
+  const player = await createPlayer(browser);
+  const { page } = player;
+  await page.evaluate(() => initGame('daily'));
+
+  await travel(page, 'PANAMA CITY');
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  const before = await readCard(page);
+  expect(before).toMatchObject({ title: 'FLAT TIRE', city: 'PANAMA CITY', day: 2, location: 'PANAMA CITY', cash: 2000, health: 100, respect: 0 });
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).pendingArrival, SAVE_KEY)).toEqual({
+    type: 'street-encounter', cardId: 'flat-tire',
+  });
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  expect(await readCard(page)).toEqual(before);
+
+  await page.locator('#street-encounter-choice-0').click();
+  await expect(page.locator('#street-encounter-modal')).toBeHidden();
+  expect(await readCard(page)).toMatchObject({ day: 2, location: 'PANAMA CITY', cash: 1970, health: 100, respect: 3, rng: before.rng });
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).pendingArrival, SAVE_KEY)).toBeNull();
+
+  expectClean(player.diagnostics);
+  await player.context.close();
+});
+
+test('a classic street encounter card reopens after a reload without rolling a new card', async ({ browser }) => {
+  const player = await createPlayer(browser, { roll: 0.99 });
+  const { page } = player;
+  await page.evaluate(() => {
+    initGame('classic');
+    state.cash = 500;
+    updateUI();
+    saveGame();
+    Math.random = () => 0;
+  });
+
+  // Roll 0 picks ALLEY DOC for this arrival.
+  await travel(page, 'KEY LARGO');
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  const before = await readCard(page);
+  expect(before).toMatchObject({ title: 'ALLEY DOC', city: 'KEY LARGO', day: 2, cash: 500, health: 100, respect: 0 });
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).pendingArrival, SAVE_KEY)).toEqual({
+    type: 'street-encounter', cardId: 'alley-doc',
+  });
+
+  // The reload restores Math.random to 0.99, but the saved card must stay ALLEY DOC.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  expect(await readCard(page)).toEqual(before);
+
+  await page.locator('#street-encounter-choice-1').click();
+  await expect(page.locator('#street-encounter-modal')).toBeHidden();
+  expect(await readCard(page)).toMatchObject({ day: 2, location: 'KEY LARGO', cash: 590, health: 90, respect: 0 });
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).pendingArrival, SAVE_KEY)).toBeNull();
+
+  expectClean(player.diagnostics);
+  await player.context.close();
+});
