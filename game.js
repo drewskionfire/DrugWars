@@ -1033,7 +1033,7 @@ function dieFromAddiction() {
 // stock, a warning shows and the player dies 10 minutes later unless they buy
 // more of the drug or cure the addiction at a Rehab Center.
 function checkAddictionTimers(now = Date.now()) {
-    const pausedMs = syncAddictionPauseState();
+    const pausedMs = syncAddictionPauseState(now);
     if (isPlayerDead) {
         addictionPauseSavePending = false;
         renderAddictionState(now);
@@ -1084,7 +1084,7 @@ function checkAddictionTimers(now = Date.now()) {
 }
 
 function handleAddictionVisibilityChange() {
-    checkAddictionTimers();
+    checkAddictionTimers(Date.now());
 }
 
 function getFactionReputation(faction) {
@@ -8615,6 +8615,6 @@ updateInstallAppButton();
 registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
-setInterval(() => checkAddictionTimers(), 1000);
+setInterval(() => checkAddictionTimers(Date.now()), 1000);
 document.addEventListener('visibilitychange', handleAddictionVisibilityChange);
 

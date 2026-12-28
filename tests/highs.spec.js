@@ -2322,3 +2322,49 @@ test('addiction: the reminder timer pauses while the app is hidden and resumes w
   await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
   await expect(page.locator('#addiction-reminder-title')).toHaveText('ADDICTION: HEROIN');
 });
+
+test('addiction: a throttled resume shifts the death deadline by the time the check receives', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  const start = await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+    addictionPauseReasons.clear();
+    addictionPauseStartedAt = null;
+    updateUI();
+    return { t0: Date.now(), since: state.addiction.outOfStockSince };
+  });
+
+  // Start the hidden pause with a synthetic time. If syncAddictionPauseState
+  // used its own Date.now instead of the check's time, the pause would start
+  // at the wrong moment.
+  await page.evaluate(t0 => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    checkAddictionTimers(t0);
+  }, start.t0);
+  expect(await page.evaluate(() => isPlayerDead)).toBe(false);
+
+  // Resume with a synthetic time one hour later. The whole hidden hour must
+  // move the death deadline forward, so the 30 seconds still remain.
+  const resumed = await page.evaluate(t0 => {
+    const resumedAt = t0 + 60 * 60 * 1000;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    checkAddictionTimers(resumedAt);
+    return {
+      resumedAt,
+      since: state.addiction.outOfStockSince,
+      dead: isPlayerDead,
+      gameoverHidden: document.getElementById('gameover-modal').classList.contains('hidden'),
+    };
+  }, start.t0);
+  expect(resumed.dead).toBe(false);
+  expect(resumed.gameoverHidden).toBe(true);
+  expect(resumed.since - start.since).toBe(60 * 60 * 1000);
+  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeGreaterThan(20000);
+
+  // A later check using the real deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
