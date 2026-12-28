@@ -198,7 +198,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.13']);
+  expect(cached.keys).toEqual(['drug-wars-v3.26.14']);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
