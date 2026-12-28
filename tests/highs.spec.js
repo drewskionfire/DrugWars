@@ -1681,11 +1681,16 @@ test('addiction: an out-of-stock timer that ran out while away ends the run on r
   await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
   await expect(page.locator('#addiction-warning-modal')).toBeVisible();
 
-  // Move the saved out-of-stock time to 11 minutes ago, then reload.
-  await page.evaluate(key => {
+  // Reload with the saved out-of-stock time moved to 11 minutes ago and no
+  // saved hidden pause, as if the app closed without a hide event. The init
+  // script runs before the game loads on the new page, so a save from the
+  // old page during reload cannot overwrite the test values.
+  await page.addInitScript(key => {
     const saved = JSON.parse(localStorage.getItem(key));
+    if (!saved || !saved.addiction) return;
     saved.addiction.outOfStockSince = Date.now() - 11 * 60 * 1000;
     saved.addiction.lastReminderAt = Date.now() - 11 * 60 * 1000;
+    saved.addiction.lastSeenAt = null;
     localStorage.setItem(key, JSON.stringify(saved));
   }, SAVE_KEY);
   await page.reload();
@@ -2360,12 +2365,13 @@ test('addiction: a throttled resume shifts the death deadline by the time the ch
       since: state.addiction.outOfStockSince,
       dead: isPlayerDead,
       gameoverHidden: document.getElementById('gameover-modal').classList.contains('hidden'),
+      deathMs: ADDICTION_DEATH_MS,
     };
   }, start.t0);
   expect(resumed.dead).toBe(false);
   expect(resumed.gameoverHidden).toBe(true);
   expect(resumed.since - start.since).toBe(60 * 60 * 1000);
-  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeGreaterThan(20000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeGreaterThan(20000);
 
   // A later check using the real deadline still ends the run.
   await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
@@ -2375,27 +2381,31 @@ test('addiction: a throttled resume shifts the death deadline by the time the ch
 
 test('addiction: a hidden pause survives closing or reloading the app', async ({ page }) => {
   await becomeAddictedToHeroin(page);
-  // Out of stock with 30 seconds left.
+  // The app went hidden one hour ago with 30 seconds left on the death timer.
+  // The pause starts in the same step, so the timer check cannot run between
+  // setting the old deadline and hiding the app.
   const start = await page.evaluate(() => {
-    state.inventory.heroin = 0;
-    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
-    updateUI();
-    return { since: state.addiction.outOfStockSince };
-  });
-
-  // Start a hidden pause one hour ago. The pause start is saved as the
-  // last-seen time so it is not lost when the app closes.
-  const hidden = await page.evaluate(() => {
     const hiddenAt = Date.now() - 60 * 60 * 1000;
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = hiddenAt - ADDICTION_DEATH_MS + 30000;
+    updateUI();
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     checkAddictionTimers(hiddenAt);
     const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
-    return { hiddenAt, savedLastSeenAt: saved.addiction.lastSeenAt, savedSince: saved.addiction.outOfStockSince, dead: isPlayerDead };
+    return {
+      since: state.addiction.outOfStockSince,
+      hiddenAt,
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+      savedSince: saved.addiction.outOfStockSince,
+      dead: isPlayerDead,
+    };
   });
-  expect(hidden.savedLastSeenAt).toBe(hidden.hiddenAt);
-  expect(hidden.savedSince).toBe(start.since);
-  expect(hidden.dead).toBe(false);
+  // The pause start is saved as the last-seen time so it is not lost when the
+  // app closes.
+  expect(start.savedLastSeenAt).toBe(start.hiddenAt);
+  expect(start.savedSince).toBe(start.since);
+  expect(start.dead).toBe(false);
 
   // Reload while the app is still hidden. The saved last-seen time moves the
   // deadline forward by the hidden hour, and the timer stays paused.
@@ -2411,6 +2421,7 @@ test('addiction: a hidden pause survives closing or reloading the app', async ({
     hidden: document.hidden,
     dead: isPlayerDead,
     savedLastSeenAt: JSON.parse(localStorage.getItem('drugWarsSave')).addiction.lastSeenAt,
+    deathMs: ADDICTION_DEATH_MS,
     now: Date.now(),
   }));
   expect(reloaded.hidden).toBe(true);
@@ -2418,7 +2429,7 @@ test('addiction: a hidden pause survives closing or reloading the app', async ({
   expect(reloaded.since - start.since).toBeGreaterThanOrEqual(60 * 60 * 1000 - 5000);
   expect(reloaded.since - start.since).toBeLessThanOrEqual(60 * 60 * 1000 + 30000);
   expect(typeof reloaded.savedLastSeenAt).toBe('number');
-  expect(reloaded.since + ADDICTION_DEATH_MS - reloaded.now).toBeGreaterThan(20000);
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeGreaterThan(20000);
 
   // Returning to the app resumes the timer with its 30 seconds still left,
   // and the warning shows before the run can end.
@@ -2434,13 +2445,14 @@ test('addiction: a hidden pause survives closing or reloading the app', async ({
       dead: isPlayerDead,
       warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
       savedLastSeenAt: saved.addiction.lastSeenAt,
+      deathMs: ADDICTION_DEATH_MS,
     };
   });
   expect(resumed.dead).toBe(false);
   expect(resumed.warningVisible).toBe(true);
   expect(resumed.savedLastSeenAt).toBeNull();
-  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeGreaterThan(15000);
-  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeLessThanOrEqual(30000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeGreaterThan(15000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeLessThanOrEqual(30000);
 
   // The shifted deadline still ends the run.
   await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
