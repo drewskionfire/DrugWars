@@ -883,7 +883,7 @@ function trackAddictiveDrugUse(drug) {
 
 function becomeAddicted(drug) {
     if (!drug || state.addiction) return;
-    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null };
+    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null, lastSeenAt: null };
 }
 
 function getAddictionInfo() {
@@ -921,6 +921,13 @@ function getAddictionDisplayNow(now = Date.now()) {
     return Math.min(now, addictionPauseStartedAt);
 }
 
+// Move the addiction deadlines forward by a pause time.
+function shiftAddictionDeadlines(ms) {
+    if (!state.addiction || ms <= 0) return;
+    state.addiction.lastReminderAt += ms;
+    if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += ms;
+}
+
 // Pause the addiction timers while the Rehab Center modal is open or the app
 // is hidden. On resume, move the deadlines forward by the paused time so no
 // timer time is used up while paused.
@@ -933,16 +940,33 @@ function syncAddictionPauseState(now = Date.now()) {
     else addictionPauseReasons.delete('hidden');
     if (addictionPauseReasons.size > 0) {
         if (addictionPauseStartedAt === null) addictionPauseStartedAt = now;
+        // Save the pause start so a close or reload can move the deadlines
+        // forward by the paused time.
+        if (addictionPauseReasons.has('hidden') && state.addiction && state.addiction.lastSeenAt === null) {
+            state.addiction.lastSeenAt = addictionPauseStartedAt;
+            saveGame();
+        }
         return 0;
     }
     if (addictionPauseStartedAt === null) return 0;
     const pausedMs = Math.max(0, now - addictionPauseStartedAt);
     addictionPauseStartedAt = null;
     if (!state.addiction) return 0;
-    state.addiction.lastReminderAt += pausedMs;
-    if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += pausedMs;
+    shiftAddictionDeadlines(pausedMs);
+    state.addiction.lastSeenAt = null;
     addictionPauseSavePending = true;
     return pausedMs;
+}
+
+// After a close or reload during a saved pause, move the deadlines forward by
+// the time since the pause start. If the app is still hidden, the next timer
+// check starts a new hidden pause from now.
+function resumeAddictionHiddenPause(now = Date.now()) {
+    const seenAt = state.addiction?.lastSeenAt;
+    if (typeof seenAt !== 'number') return;
+    shiftAddictionDeadlines(Math.max(0, now - seenAt));
+    state.addiction.lastSeenAt = null;
+    saveGame();
 }
 
 function showAddictionReminder(drug) {
@@ -2599,7 +2623,9 @@ function parseSavedGame(raw) {
             if (typeof data.addiction.outOfStockSince !== 'number' || !Number.isFinite(data.addiction.outOfStockSince) || data.addiction.outOfStockSince < 0) return null;
             outOfStockSince = data.addiction.outOfStockSince;
         }
-        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince };
+        const lastSeenAt = data.addiction.lastSeenAt ?? null;
+        if (lastSeenAt !== null && (typeof lastSeenAt !== 'number' || !Number.isFinite(lastSeenAt) || lastSeenAt < 0)) return null;
+        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince, lastSeenAt };
     }
     // Older version 3 saves have no shot wound flag. They load without one.
     let shotWound = false;
@@ -2877,6 +2903,7 @@ function resumeSavedGame() {
     currentRunSummary = null;
     pendingJobMessage = null;
     recordCareerCity(state.location);
+    resumeAddictionHiddenPause();
 
     updateUI();
     updateTicker(state.mode === DAILY_MODE_ID

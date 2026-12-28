@@ -2368,3 +2368,78 @@ test('addiction: a throttled resume shifts the death deadline by the time the ch
   await expect(page.locator('#gameover-modal')).toBeVisible();
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
+
+test('addiction: a hidden pause survives closing or reloading the app', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  // Out of stock with 30 seconds left.
+  const start = await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+    updateUI();
+    return { since: state.addiction.outOfStockSince };
+  });
+
+  // Start a hidden pause one hour ago. The pause start is saved as the
+  // last-seen time so it is not lost when the app closes.
+  const hidden = await page.evaluate(() => {
+    const hiddenAt = Date.now() - 60 * 60 * 1000;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    checkAddictionTimers(hiddenAt);
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return { hiddenAt, savedLastSeenAt: saved.addiction.lastSeenAt, savedSince: saved.addiction.outOfStockSince, dead: isPlayerDead };
+  });
+  expect(hidden.savedLastSeenAt).toBe(hidden.hiddenAt);
+  expect(hidden.savedSince).toBe(start.since);
+  expect(hidden.dead).toBe(false);
+
+  // Reload while the app is still hidden. The saved last-seen time moves the
+  // deadline forward by the hidden hour, and the timer stays paused.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  });
+  await page.reload();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  const reloaded = await page.evaluate(() => ({
+    since: state.addiction.outOfStockSince,
+    hidden: document.hidden,
+    dead: isPlayerDead,
+    savedLastSeenAt: JSON.parse(localStorage.getItem('drugWarsSave')).addiction.lastSeenAt,
+    now: Date.now(),
+  }));
+  expect(reloaded.hidden).toBe(true);
+  expect(reloaded.dead).toBe(false);
+  expect(reloaded.since - start.since).toBeGreaterThanOrEqual(60 * 60 * 1000 - 5000);
+  expect(reloaded.since - start.since).toBeLessThanOrEqual(60 * 60 * 1000 + 30000);
+  expect(typeof reloaded.savedLastSeenAt).toBe('number');
+  expect(reloaded.since + ADDICTION_DEATH_MS - reloaded.now).toBeGreaterThan(20000);
+
+  // Returning to the app resumes the timer with its 30 seconds still left,
+  // and the warning shows before the run can end.
+  const resumed = await page.evaluate(() => {
+    const resumedAt = Date.now();
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return {
+      resumedAt,
+      since: state.addiction.outOfStockSince,
+      dead: isPlayerDead,
+      warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+    };
+  });
+  expect(resumed.dead).toBe(false);
+  expect(resumed.warningVisible).toBe(true);
+  expect(resumed.savedLastSeenAt).toBeNull();
+  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeGreaterThan(15000);
+  expect(resumed.since + ADDICTION_DEATH_MS - resumed.resumedAt).toBeLessThanOrEqual(30000);
+
+  // The shifted deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
