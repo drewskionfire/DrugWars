@@ -8630,7 +8630,7 @@ window.addEventListener('beforeinstallprompt', event => {
 window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
     updateInstallAppButton();
-    showGameMessage('Drug Wars was added to your home screen.', 'success');
+    showGameMessage('Drug Wars: Miami 1986 was added to your home screen.', 'success');
 });
 
 function registerServiceWorker() {

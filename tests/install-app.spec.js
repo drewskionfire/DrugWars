@@ -25,7 +25,7 @@ test('installable app: manifest, icons, and phone metadata are served', async ({
     manifest: './manifest.webmanifest',
     appleIcon: './assets/icons/apple-touch-icon-180.png',
     appleCapable: 'yes',
-    appleTitle: 'Drug Wars',
+    appleTitle: 'Drug Wars: Miami 1986',
     theme: '#060913',
     ogTitle: 'Drug Wars: Miami 1986',
     ogImage: 'https://drug-wars-3nlt17.freebuff.site/assets/media/og-image.jpg',
@@ -55,7 +55,7 @@ test('installable app: manifest, icons, and phone metadata are served', async ({
   expect(manifest.type).toContain('manifest+json');
   expect(manifest.body).toMatchObject({
     name: 'Drug Wars: Miami 1986',
-    short_name: 'Drug Wars',
+    short_name: 'Drug Wars: Miami 1986',
     display: 'standalone',
     start_url: './',
     scope: './',
@@ -147,7 +147,7 @@ test('install app button: uses the browser install prompt and hides after use', 
   await expect(page.locator('#install-app-btn')).toBeHidden();
 
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-  await expect(page.locator('#game-message-text')).toHaveText('Drug Wars was added to your home screen.');
+  await expect(page.locator('#game-message-text')).toHaveText('Drug Wars: Miami 1986 was added to your home screen.');
 });
 
 test('install app button: iPhone Safari shows Add to Home Screen steps', async ({ page }) => {
@@ -198,7 +198,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.12']);
+  expect(cached.keys).toEqual(['drug-wars-v3.26.13']);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
