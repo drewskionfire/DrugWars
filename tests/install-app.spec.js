@@ -92,6 +92,37 @@ test('installable app: manifest, icons, and phone metadata are served', async ({
   expect(sizes['./assets/icons/icon-512.png']).toEqual([200, 512, 512]);
   expect(sizes['./assets/icons/icon-maskable-512.png']).toEqual([200, 512, 512]);
   expect(sizes.apple).toEqual([200, 180, 180]);
+
+  const iconEdges = await page.evaluate(async ({ iconList, appleSrc }) => {
+    const points = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]];
+    const sample = async src => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return points.map(([x, y]) => {
+        const data = ctx.getImageData(Math.round(x * (canvas.width - 1)), Math.round(y * (canvas.height - 1)), 1, 1).data;
+        return Math.round((data[0] + data[1] + data[2]) / 3);
+      });
+    };
+    const out = {};
+    for (const icon of iconList) out[icon.src] = await sample(icon.src);
+    out.apple = await sample(appleSrc);
+    return out;
+  }, { iconList: icons, appleSrc: meta.appleIcon });
+
+  for (const src of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+    for (const edge of iconEdges[`./assets/icons/${src}`]) {
+      expect(edge, `${src} should use full-bleed art at the edge`).toBeLessThan(160);
+    }
+  }
+  for (const edge of iconEdges.apple) {
+    expect(edge, 'apple-touch-icon-180.png should use full-bleed art at the edge').toBeLessThan(160);
+  }
 });
 
 test('install app button: uses the browser install prompt and hides after use', async ({ page }) => {
@@ -167,7 +198,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.11']);
+  expect(cached.keys).toEqual(['drug-wars-v3.26.12']);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
