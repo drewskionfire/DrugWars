@@ -1063,7 +1063,7 @@ function checkAddictionTimers(now = Date.now()) {
             document.getElementById('addiction-warning-modal')?.classList.add('hidden');
             changed = true;
         }
-        if (now - state.addiction.lastReminderAt >= ADDICTION_REMINDER_MS) {
+        if (now - state.addiction.lastReminderAt >= ADDICTION_REMINDER_MS && !state.pendingArrival) {
             state.addiction.lastReminderAt = now;
             showAddictionReminder(info.drug);
             changed = true;
@@ -1071,14 +1071,14 @@ function checkAddictionTimers(now = Date.now()) {
         if (changed) saveGame();
     } else if (state.addiction.outOfStockSince === null) {
         state.addiction.outOfStockSince = now;
-        showAddictionWarning(info.drug);
+        if (!state.pendingArrival) showAddictionWarning(info.drug);
         saveGame();
     } else if (now - state.addiction.outOfStockSince >= ADDICTION_DEATH_MS) {
         dieFromAddiction();
         return;
     } else {
         const warning = document.getElementById('addiction-warning-modal');
-        if (warning && warning.classList.contains('hidden') && !isAnyModalOpen()) {
+        if (warning && warning.classList.contains('hidden') && !state.pendingArrival && !isAnyModalOpen()) {
             showAddictionWarning(info.drug);
         }
     }

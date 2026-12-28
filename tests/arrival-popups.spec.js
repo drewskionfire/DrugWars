@@ -120,3 +120,65 @@ test('a hostile faction ambush on arrival saves with the run and reopens after a
   await expect(page.locator('#stat-cash')).toHaveText('$3,000');
   expect(await readSavedArrival(page)).toEqual({ day: 2, location: 'FT. LAUDERDALE', pendingArrival: null });
 });
+
+test('a saved street encounter card stays when an addiction reminder is due after reload', async ({ page }) => {
+  await page.evaluate(() => {
+    state.day = 2;
+    state.location = 'PANAMA CITY';
+    state.inventory.heroin = 1;
+    state.addiction = { drugId: 'heroin', lastReminderAt: Date.now() - ADDICTION_REMINDER_MS - 1000, outOfStockSince: null };
+    state.pendingArrival = { type: 'street-encounter', cardId: 'flat-tire' };
+    updateUI();
+    saveGame();
+  });
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#street-encounter-modal')).toBeVisible();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  expect(await readSavedArrival(page)).toEqual({
+    day: 2, location: 'PANAMA CITY', pendingArrival: { type: 'street-encounter', cardId: 'flat-tire' },
+  });
+
+  // The reminder shows after the card is answered, so it is not lost either.
+  await page.locator('#street-encounter-choice-0').click();
+  await expect(page.locator('#street-encounter-modal')).toBeHidden();
+  await page.evaluate(() => checkAddictionTimers());
+  await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
+});
+
+test('a saved police raid stays when the out-of-stock warning is due after reload', async ({ page }) => {
+  await page.evaluate(() => {
+    state.day = 2;
+    state.location = 'FT. LAUDERDALE';
+    state.cash = 5000;
+    state.addiction = { drugId: 'heroin', lastReminderAt: Date.now(), outOfStockSince: null };
+    state.pendingArrival = { type: 'police' };
+    updateUI();
+    saveGame();
+  });
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved.pendingArrival).toEqual({ type: 'police' });
+  expect(typeof saved.addiction.outOfStockSince).toBe('number');
+
+  // A second reload keeps the raid too, while the warning is still waiting.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  expect(await readSavedArrival(page)).toEqual({
+    day: 2, location: 'FT. LAUDERDALE', pendingArrival: { type: 'police' },
+  });
+
+  // The warning shows after the raid is answered.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#police-run-btn').click();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await page.evaluate(() => checkAddictionTimers());
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+});
