@@ -182,3 +182,62 @@ test('a saved police raid stays when the out-of-stock warning is due after reloa
   await page.evaluate(() => checkAddictionTimers());
   await expect(page.locator('#addiction-warning-modal')).toBeVisible();
 });
+
+test('a due addiction reminder or warning waits for an open travel arrival popup and shows after it is answered', async ({ page }) => {
+  await page.evaluate(() => {
+    state.cash = 5000;
+    state.inventory.cocaine = 1;
+    state.costBasis.cocaine = 0;
+    state.inventory.heroin = 1;
+    state.addiction = { drugId: 'heroin', lastReminderAt: Date.now(), outOfStockSince: null };
+    updateUI();
+    saveGame();
+  });
+
+  // A normal travel arrival raid is open when the reminder becomes due.
+  await setTravelRandom(page, 0.5, 0.1);
+  await travelFromMiami(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await page.evaluate(() => {
+    state.addiction.lastReminderAt = Date.now() - ADDICTION_REMINDER_MS - 1000;
+    updateUI();
+    checkAddictionTimers();
+  });
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+  expect(await readSavedArrival(page)).toEqual({
+    day: 2, location: 'FT. LAUDERDALE', pendingArrival: { type: 'police' },
+  });
+
+  // The reminder shows after the raid is answered.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#police-run-btn').click();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await page.evaluate(() => checkAddictionTimers());
+  await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
+  await page.locator('#addiction-reminder-later-btn').click();
+  await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
+
+  // A second normal travel arrival raid is open when the heroin stock runs out.
+  await setTravelRandom(page, 0.5, 0.1);
+  await travelFromMiami(page, 'MIAMI');
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = null;
+    updateUI();
+    checkAddictionTimers();
+  });
+  await expect(page.locator('#police-modal')).toBeVisible();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved.pendingArrival).toEqual({ type: 'police' });
+  expect(typeof saved.addiction.outOfStockSince).toBe('number');
+
+  // The warning shows after the raid is answered.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#police-run-btn').click();
+  await expect(page.locator('#police-modal')).toBeHidden();
+  await page.evaluate(() => checkAddictionTimers());
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+});
