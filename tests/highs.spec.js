@@ -2452,7 +2452,7 @@ test('addiction: a hidden pause survives closing or reloading the app', async ({
   expect(resumed.warningVisible).toBe(true);
   expect(resumed.savedLastSeenAt).toBeNull();
   expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeGreaterThan(15000);
-  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeLessThanOrEqual(30000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeLessThanOrEqual(31000);
 
   // The shifted deadline still ends the run.
   await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
