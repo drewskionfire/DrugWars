@@ -1869,10 +1869,6 @@
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
-                <button id="start-boot-btn" type="button" onclick="startBootIntroWithSound()" class="relative z-20 flex flex-col items-center gap-2 rounded-2xl border border-emerald-300/40 bg-black/60 px-6 py-4 font-mono text-center text-[#d9ffe4] shadow-[0_0_24px_rgba(52,211,153,0.25)] backdrop-blur-sm transition-transform active:scale-95">
-                    <span class="text-sm sm:text-base font-bold uppercase tracking-[0.2em]">Tap to start</span>
-                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Sound on</span>
-                </button>
                 <div id="intro-credits" class="intro-fade relative z-10 hidden w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
                     <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
                     <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>
@@ -9465,6 +9461,14 @@ function initSplashMusic() {
     const splashScreen = document.getElementById('splash-screen');
     if (!splashScreen) return;
     document.addEventListener('visibilitychange', handleSplashVisibilityChange);
+    // The intro starts on its own, so a browser may block the music until the first tap or key.
+    const retryBlockedSplashMusic = () => {
+        if (!bootMusicWanted || bootMusicState !== 'blocked') return;
+        splashMusicPausedInBackground = false;
+        playSplashMusic();
+    };
+    document.addEventListener('pointerdown', retryBlockedSplashMusic, { capture: true, passive: true });
+    document.addEventListener('keydown', retryBlockedSplashMusic, { capture: true, passive: true });
     splashScreen.addEventListener('pointerdown', event => {
         if (event.target.closest('#enter-miami-btn')) return;
         playSplashVideo();
@@ -9951,17 +9955,15 @@ async function typeBootText(element, text, speedMs, session) {
     return session === bootSession;
 }
 
-function startBootIntroWithSound() {
+function beginBootIntro() {
     const session = bootSession;
     if (bootIntroStarted) return;
     const introScreen = document.getElementById('intro-screen');
     if (!introScreen || introScreen.classList.contains('hidden')) return;
     bootIntroStarted = true;
     unlockIntroKeyAudio();
-    // Start the splash music unmuted inside the tap so it plays during the intro and loading screen.
+    // Try to start the splash music at once. If the browser blocks it, the first tap or key starts it.
     startSplashMusic();
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) startButton.classList.add('hidden');
     const credits = document.getElementById('intro-credits');
     if (credits) credits.classList.remove('hidden');
     playBootIntro(session);
@@ -9980,26 +9982,13 @@ async function playBootIntro(session) {
     await bootDelay(350);
     if (session !== bootSession) return;
 
-    if (!await typeBootText(text1, 'Produced by', 50, session)) return;
-    await bootDelay(800);
-    if (session !== bootSession) return;
-
-    line1.classList.add('is-faded');
-    await bootDelay(680);
-    if (session !== bootSession) return;
-
-    text1.textContent = '';
-    line1.classList.remove('is-faded');
-    await bootDelay(180);
-    if (session !== bootSession) return;
-
-    if (!await typeBootText(text1, 'ONFiRe Studios', 50, session)) return;
+    if (!await typeBootText(text1, 'OnFiRe Studios Presents', 50, session)) return;
     await bootDelay(500);
     if (session !== bootSession) return;
 
     cursor1.classList.add('hidden');
     line2.classList.remove('hidden');
-    if (!await typeBootText(text2, 'Powered by NerdyBirdy Integrated Systems 2026', 36, session)) return;
+    if (!await typeBootText(text2, 'A NerdyBirdy Integrated Systems Production', 36, session)) return;
     await bootDelay(900);
     if (session !== bootSession) return;
 
@@ -10080,12 +10069,6 @@ function startBootSequence() {
     introScreen.classList.remove('hidden');
     credits.classList.add('hidden');
     credits.classList.remove('is-faded');
-    const startButton = document.getElementById('start-boot-btn');
-    if (startButton) {
-        startButton.classList.remove('hidden');
-        startButton.disabled = false;
-        startButton.focus({ preventScroll: true });
-    }
     line1.classList.remove('is-faded');
     document.getElementById('intro-text-1').textContent = '';
     document.getElementById('intro-text-2').textContent = '';
@@ -10109,6 +10092,7 @@ function startBootSequence() {
     retryButton.disabled = false;
 
     updateDeviceTime();
+    beginBootIntro();
 }
 
 function enterMiami() {
