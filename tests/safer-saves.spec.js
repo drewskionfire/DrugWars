@@ -109,6 +109,56 @@ test('an unreadable save is not copied into the automatic backup', async ({ page
   expect(result.mainCash).toBe(result.backupCash + 2000);
 });
 
+test('a failed save warns the player, does not spam, and warns again after a good save', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#game-message-card')).toBeHidden();
+
+  // Make the main save write fail, like a full or blocked browser storage.
+  const stored = await page.evaluate(() => {
+    const before = localStorage.getItem('drugWarsSave');
+    window._realSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'drugWarsSave') throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      return window._realSetItem.call(this, key, value);
+    };
+    state.cash += 1000;
+    saveGame();
+    return { before, after: localStorage.getItem('drugWarsSave') };
+  });
+  expect(stored.after).toBe(stored.before);
+  await expect(page.locator('#game-message-card')).toBeVisible();
+  await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'danger');
+  await expect(page.locator('#game-message-text')).toContainText('SAVE FAILED');
+
+  // A second failed save in the same streak does not show the warning again.
+  await page.locator('#game-message-close').click();
+  await expect(page.locator('#game-message-card')).toBeHidden();
+  await page.evaluate(() => { state.cash += 1000; saveGame(); });
+  await expect(page.locator('#game-message-card')).toBeHidden();
+
+  // When storage works again, the save lands and the warning streak resets.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = window._realSetItem;
+    state.cash += 1000;
+    saveGame();
+    dismissGameMessage();
+  });
+  await expect(page.locator('#game-message-card')).toBeHidden();
+
+  // A new failure after a good save warns the player again.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'drugWarsSave') throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      return window._realSetItem.call(this, key, value);
+    };
+    state.cash += 1000;
+    saveGame();
+  });
+  await expect(page.locator('#game-message-card')).toBeVisible();
+  await expect(page.locator('#game-message-text')).toContainText('SAVE FAILED');
+});
+
 test('a restore point keeps an older save format and can restore it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');

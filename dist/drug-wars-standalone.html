@@ -3570,7 +3570,21 @@ function getSaveSnapshot() {
     };
 }
 
+const SAVE_FAILED_MESSAGE = 'SAVE FAILED - browser storage is full or blocked. Progress is not being saved. Free up space or allow site data.';
+// Repeat the warning at most once a minute while saves keep failing, so a
+// heartbeat save does not show the message every few seconds.
+const SAVE_FAILED_WARNING_REPEAT_MS = 60000;
+let saveFailedWarnedAt = null;
+
+function warnSaveFailed() {
+    const now = Date.now();
+    if (saveFailedWarnedAt !== null && now - saveFailedWarnedAt < SAVE_FAILED_WARNING_REPEAT_MS) return;
+    saveFailedWarnedAt = now;
+    showGameMessage(SAVE_FAILED_MESSAGE, 'danger');
+}
+
 function saveGame({ skipBackup = false } = {}) {
+    let saved = false;
     try {
         const newSave = JSON.stringify(getSaveSnapshot());
         const currentSave = localStorage.getItem(SAVE_STORAGE_KEY);
@@ -3594,7 +3608,14 @@ function saveGame({ skipBackup = false } = {}) {
             } catch {}
         }
         localStorage.setItem(SAVE_STORAGE_KEY, newSave);
+        saved = true;
     } catch {}
+    if (saved) {
+        // A good save clears the warning streak, so the next failure warns again.
+        saveFailedWarnedAt = null;
+    } else {
+        warnSaveFailed();
+    }
 }
 
 function clearSavedGame() {
