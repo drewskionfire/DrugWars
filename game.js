@@ -1103,7 +1103,14 @@ function checkAddictionTimers(now = Date.now()) {
         renderAddictionState(now);
         return;
     }
+    const owned = state.inventory[info.drug.id] ?? 0;
     if (isAddictionPaused()) {
+        // Start the out-of-stock clock while paused too. The pause time is added
+        // back on resume, and the warning waits until the pause ends.
+        if (owned <= 0 && state.addiction.outOfStockSince === null) {
+            state.addiction.outOfStockSince = now;
+            saveGame();
+        }
         renderAddictionState(now);
         return;
     }
@@ -1111,7 +1118,6 @@ function checkAddictionTimers(now = Date.now()) {
         addictionPauseSavePending = false;
         saveGame();
     }
-    const owned = state.inventory[info.drug.id] ?? 0;
     if (owned > 0) {
         let changed = false;
         if (state.addiction.outOfStockSince !== null) {
