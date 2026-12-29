@@ -78,9 +78,9 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#stat-coat')).toHaveText('0 / 150');
     await expect(page.locator('#stat-cash')).toHaveText('$4,700');
 
-    // A second weapon in the same visit: 9mm Handgun ($2,200).
+    // A second weapon in the same visit: 9mm Handgun ($2,200). Armor (+10%) and the coat (+5%) add to the odds.
     await page.locator('#weapon-btn-9mm').click();
-    await expectGameMessage(page, 'Purchased 9mm Handgun! Fight odds: 40% → 55%.', 'success');
+    await expectGameMessage(page, 'Purchased 9mm Handgun! Fight odds: 55% → 70%.', 'success');
     await expect(page.locator('#gun-modal')).toBeVisible();
     await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('OWNED');
@@ -158,6 +158,14 @@ test.describe('gun shop stays open during a visit', () => {
     const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
     await expect(shotgunCard).toContainText('Fight odds: 15% → 75%');
 
+    // The armor card shows +10% fight odds and the coat card shows +5% fight odds.
+    await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 15% → 25%');
+    await expect(page.locator('#coat-odds')).toHaveText('Fight odds: 15% → 20%');
+    const armorCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#armor-btn') });
+    await expect(armorCard).toContainText('Fight odds: 15% → 25%');
+    const coatCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#coat-btn') });
+    await expect(coatCard).toContainText('Fight odds: 15% → 20%');
+
     // Disabled BUY buttons say how much cash the player still needs.
     await expect(page.locator('#weapon-btn-38')).toHaveText('BUY');
     await expect(page.locator('#weapon-btn-38')).toBeEnabled();
@@ -201,21 +209,40 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 40% → 75%');
     await expect(page.locator('#weapon-btn-38')).toHaveText('OWNED');
     await expect(page.locator('#stat-cash')).toHaveText('$9,200');
+    await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 40% → 50%');
+    await expect(page.locator('#coat-odds')).toHaveText('Fight odds: 40% → 45%');
 
-    // Armor and coat do not change fight odds, so the cards stay the same.
+    // Armor adds +10% fight odds: every weapon card and the coat card move up.
     await page.locator('#armor-btn').click();
     await expect(page.locator('#stat-cash')).toHaveText('$7,700');
-    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 40% → 55%');
+    await expect(page.locator('#armor-btn')).toHaveText('OWNED');
+    await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 50% → 50%');
+    await expect(page.locator('#coat-odds')).toHaveText('Fight odds: 50% → 55%');
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 50% → 50%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 50% → 65%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 50% → 85%');
 
-    // HEAVY HITTER: the shortfall uses the discounted gun price, and the perk adds +5% odds.
+    // The full coat adds +5% fight odds: after the buy the coat card shows no change.
+    await page.locator('#coat-btn').click();
+    await expect(page.locator('#stat-cash')).toHaveText('$4,700');
+    await expect(page.locator('#coat-btn')).toHaveText('MAXED');
+    await expect(page.locator('#coat-odds')).toHaveText('Fight odds: 55% → 55%');
+    await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 55% → 55%');
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 55% → 55%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 55% → 70%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 55% → 90%');
+
+    // HEAVY HITTER: the shortfall uses the discounted gun price, and the perk adds +5% odds on top of the gear.
     await page.evaluate(() => {
       state.respect = 300;
       state.cash = 1000;
       updateUI();
     });
-    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 45% → 45%');
-    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 45% → 60%');
-    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 45% → 80%');
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 60% → 60%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 60% → 75%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 60% → 95%');
+    await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 60% → 60%');
+    await expect(page.locator('#coat-odds')).toHaveText('Fight odds: 60% → 60%');
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('Need $760 more');
     await expect(page.locator('#weapon-btn-9mm')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,600 more');
