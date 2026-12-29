@@ -6213,7 +6213,7 @@ function buyWeapon(name) {
     const pct = value => `${Math.round(value * 10000) / 100}%`;
     playGameSound('buy');
     showGameMessage(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`, 'success');
-    closeGunShopModal();
+    renderWeaponShopState();
     updateUI();
     saveGame();
 }
@@ -6234,7 +6234,7 @@ function buyArmor() {
     state.health = Math.min(state.maxHealth, state.health + armorHealthBonus);
     playGameSound('buy');
     showGameMessage(`Body Armor equipped! Max health is now ${state.maxHealth}.`, 'success');
-    closeGunShopModal();
+    renderWeaponShopState();
     updateUI();
     saveGame();
 }
@@ -6252,7 +6252,7 @@ function buyCoatUpgrade() {
     state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
     playGameSound('buy');
     showGameMessage(`Trenchcoat reinforced! Carry capacity expanded to ${state.coatMax} slots.`, 'success');
-    closeGunShopModal();
+    renderWeaponShopState();
     updateUI();
     saveGame();
 }
