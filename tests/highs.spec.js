@@ -2456,7 +2456,8 @@ test('addiction: a close with no hide event uses the last-seen save to pause the
   const start = await page.evaluate(() => {
     const closedAt = Date.now() - 60 * 60 * 1000;
     state.inventory.heroin = 0;
-    state.addiction.outOfStockSince = closedAt - ADDICTION_DEATH_MS + 30000;
+    // Keep the old page alive. The init script sets the old deadline on reload.
+    state.addiction.outOfStockSince = null;
     state.addiction.lastSeenAt = null;
     updateUI();
     // The heartbeat save must not replace the automatic backup.
@@ -2465,7 +2466,7 @@ test('addiction: a close with no hide event uses the last-seen save to pause the
     const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
     return {
       closedAt,
-      since: state.addiction.outOfStockSince,
+      since: closedAt - ADDICTION_DEATH_MS + 30000,
       savedLastAliveAt: saved.addiction.lastAliveAt,
       savedLastSeenAt: saved.addiction.lastSeenAt,
       backup: localStorage.getItem('drugWarsSaveBackup'),
@@ -2486,6 +2487,8 @@ test('addiction: a close with no hide event uses the last-seen save to pause the
     saved.addiction.lastSeenAt = null;
     saved.addiction.lastAliveAt = closedAt;
     localStorage.setItem(key, JSON.stringify(saved));
+    // The load-time resume save must not replace the automatic backup.
+    localStorage.setItem('drugWarsSaveBackup', '{"backupMarker":true}');
   }, { key: SAVE_KEY, closedAt: start.closedAt, deathMs: await page.evaluate(() => ADDICTION_DEATH_MS) });
 
   // Reload with the app visible, as after a crash. The last-seen save moves
@@ -2493,6 +2496,7 @@ test('addiction: a close with no hide event uses the last-seen save to pause the
   await page.reload();
   await expect(page.locator('#gameover-modal')).toBeHidden();
   await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('drugWarsSaveBackup'))).toBe('{"backupMarker":true}');
   const reloaded = await page.evaluate(() => ({
     since: state.addiction.outOfStockSince,
     lastSeenAt: state.addiction.lastSeenAt,

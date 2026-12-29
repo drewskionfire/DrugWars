@@ -991,7 +991,7 @@ function resumeAddictionHiddenPause(now = Date.now()) {
     }
     state.addiction.lastSeenAt = null;
     state.addiction.lastAliveAt = now;
-    saveGame();
+    saveGame({ skipBackup: true });
 }
 
 // Save the last-seen time on a short interval. If the app closes or crashes
