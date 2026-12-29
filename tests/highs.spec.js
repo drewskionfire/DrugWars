@@ -2251,6 +2251,76 @@ test('rehab: the Rehab Center confirm step pauses the death timer, and closing r
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
 
+for (const { kind, modalId } of [
+  { kind: 'police', modalId: 'police-modal' },
+  { kind: 'faction', modalId: 'faction-attack-modal' },
+  { kind: 'street', modalId: 'street-encounter-modal' },
+]) {
+  test(`addiction: the death timer pauses while the ${kind} arrival popup is open`, async ({ page }) => {
+    await becomeAddictedToHeroin(page);
+    // Open the arrival popup before stock runs out, so its forced choice is on
+    // screen when the out-of-stock deadline passes.
+    const start = await page.evaluate(({ kind, modalId }) => {
+      if (kind === 'police') triggerPoliceRaid();
+      else if (kind === 'faction') triggerFactionAttack();
+      else openStreetEncounterModal(STREET_ENCOUNTER_CARDS[0]);
+      state.inventory.heroin = 0;
+      state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+      updateUI();
+      return {
+        now: Date.now(),
+        since: state.addiction.outOfStockSince,
+        health: state.health,
+        pauseStartedAt: addictionPauseStartedAt,
+        popupOpen: !document.getElementById(modalId).classList.contains('hidden'),
+        paused: isAddictionPaused(),
+      };
+    }, { kind, modalId });
+    expect(start.popupOpen).toBe(true);
+    expect(start.paused).toBe(true);
+
+    // An hour past the deadline, the popup stays open and the run stays alive.
+    const pastDeadline = start.now + 60 * 60 * 1000;
+    await page.evaluate(t => checkAddictionTimers(t), pastDeadline);
+    await expect(page.locator(`#${modalId}`)).toBeVisible();
+    await expect(page.locator('#gameover-modal')).toBeHidden();
+    await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+    const waiting = await page.evaluate(() => ({ dead: isPlayerDead, since: state.addiction.outOfStockSince, health: state.health }));
+    expect(waiting).toEqual({ dead: false, since: start.since, health: start.health });
+
+    // Close the popup. The deadline moves forward by the pause, so 30 seconds remain.
+    const resumeAt = pastDeadline + 1000;
+    const resumed = await page.evaluate(({ kind, resumeAt }) => {
+      if (kind === 'police') finishPoliceEncounter();
+      else if (kind === 'faction') finishFactionEncounter();
+      else clearStreetEncounter();
+      checkAddictionTimers(resumeAt);
+      return {
+        dead: isPlayerDead,
+        since: state.addiction.outOfStockSince,
+        pendingArrival: state.pendingArrival,
+        paused: isAddictionPaused(),
+        warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
+        deathMs: ADDICTION_DEATH_MS,
+      };
+    }, { kind, resumeAt });
+    expect(resumed.dead).toBe(false);
+    expect(resumed.pendingArrival).toBeNull();
+    expect(resumed.paused).toBe(false);
+    expect(resumed.warningVisible).toBe(true);
+    await expect(page.locator('#gameover-modal')).toBeHidden();
+    expect(resumed.since - start.since).toBe(resumeAt - start.pauseStartedAt);
+    const remaining = resumed.since + resumed.deathMs - resumeAt;
+    expect(remaining).toBeGreaterThan(20000);
+    expect(remaining).toBeLessThan(35000);
+
+    // The shifted deadline still ends the run.
+    await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+    await expect(page.locator('#gameover-modal')).toBeVisible();
+    await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+  });
+}
+
 test('addiction: the out-of-stock death timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
   await becomeAddictedToHeroin(page);
   // Put the app in the background before stock runs out. If stock runs out

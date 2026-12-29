@@ -382,7 +382,9 @@ let sharkPayAmount = 0;
 let pendingRehabOptionId = null;
 // The street encounter card on screen, waiting for a choice.
 let pendingStreetEncounter = null;
-// Addiction timers pause while the Rehab Center is open or the app is hidden.
+// Addiction timers pause while the Rehab Center or an arrival popup is open,
+// or the app is hidden.
+const ARRIVAL_POPUP_MODAL_IDS = ['police-modal', 'faction-attack-modal', 'street-encounter-modal'];
 const addictionPauseReasons = new Set();
 let addictionPauseStartedAt = null;
 let addictionPauseSavePending = false;
@@ -930,14 +932,25 @@ function shiftAddictionDeadlines(ms) {
     if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += ms;
 }
 
-// Pause the addiction timers while the Rehab Center modal is open or the app
-// is hidden. On resume, move the deadlines forward by the paused time so no
-// timer time is used up while paused.
+function isArrivalPopupOpen() {
+    return ARRIVAL_POPUP_MODAL_IDS.some(id => {
+        const modal = document.getElementById(id);
+        return Boolean(modal && !modal.classList.contains('hidden'));
+    });
+}
+
+// Pause the addiction timers while the Rehab Center modal or an arrival popup
+// is open, or the app is hidden. On resume, move the deadlines forward by the
+// paused time so no timer time is used up while paused.
 function syncAddictionPauseState(now = Date.now()) {
     const rehabModal = document.getElementById('rehab-modal');
     const rehabOpen = Boolean(rehabModal && !rehabModal.classList.contains('hidden'));
     if (rehabOpen) addictionPauseReasons.add('rehab');
     else addictionPauseReasons.delete('rehab');
+    // A saved arrival that has not reopened yet also pauses the timers.
+    const arrivalOpen = Boolean(state.pendingArrival) || isArrivalPopupOpen();
+    if (arrivalOpen) addictionPauseReasons.add('arrival');
+    else addictionPauseReasons.delete('arrival');
     if (document.hidden === true) addictionPauseReasons.add('hidden');
     else addictionPauseReasons.delete('hidden');
     if (addictionPauseReasons.size > 0) {
@@ -5122,6 +5135,7 @@ function openStreetEncounterModal(card) {
         list.appendChild(button);
     });
     modal.classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function chooseStreetEncounter(index) {
@@ -5445,6 +5459,7 @@ function triggerPoliceRaid() {
             : `BRIBE COPS (${formatMoney(bribeCost)}) — NOT ENOUGH CASH`;
     }
     document.getElementById('police-modal').classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function finishPoliceEncounter(tookDamage = false, wasShot = false) {
@@ -6347,6 +6362,7 @@ function triggerFactionAttack() {
         payBtn.disabled = state.cash < FACTION_AMBUSH_FINE;
     }
     document.getElementById('faction-attack-modal').classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function finishFactionEncounter(tookDamage = false, wasShot = false) {
