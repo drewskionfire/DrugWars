@@ -84,7 +84,9 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#gun-modal')).toBeVisible();
     await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('OWNED');
-    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('BUY');
+    // $2,500 left, shotgun costs $4,500: the disabled button shows the shortfall.
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,000 more');
+    await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
     await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
     await expect(page.locator('#stat-cash')).toHaveText('$2,500');
 
@@ -129,10 +131,94 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#stat-cash')).toHaveText('$200');
     await expect(page.locator('#weapon-btn-38')).toHaveText('OWNED');
     await expect(page.locator('#weapon-btn-38')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('Need $2,000 more');
     await expect(page.locator('#weapon-btn-9mm')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $4,300 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#armor-btn')).toHaveText('Need $1,300 more');
     await expect(page.locator('#armor-btn')).toBeDisabled();
+    await expect(page.locator('#coat-btn')).toHaveText('Need $2,800 more');
     await expect(page.locator('#coat-btn')).toBeDisabled();
     await expect(page.locator('#scent-spray-btn')).toBeEnabled();
+  });
+
+  test('weapon cards show the fight odds change before the buy and disabled BUY buttons show the cash shortfall', async ({ page }) => {
+    await page.evaluate(() => {
+      state.cash = 1000;
+      updateUI();
+      saveGame();
+    });
+    await page.locator('#nav-guns').click();
+    await expect(page.locator('#gun-modal')).toBeVisible();
+
+    // Each weapon card shows fight odds from the current weapon (unarmed: 15%) to that weapon.
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 15% → 40%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 15% → 55%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 15% → 75%');
+    const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
+    await expect(shotgunCard).toContainText('Fight odds: 15% → 75%');
+
+    // Disabled BUY buttons say how much cash the player still needs.
+    await expect(page.locator('#weapon-btn-38')).toHaveText('BUY');
+    await expect(page.locator('#weapon-btn-38')).toBeEnabled();
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('Need $1,200 more');
+    await expect(page.locator('#weapon-btn-9mm')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $3,500 more');
+    await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#armor-btn')).toHaveText('Need $500 more');
+    await expect(page.locator('#armor-btn')).toBeDisabled();
+    await expect(page.locator('#coat-btn')).toHaveText('Need $2,000 more');
+    await expect(page.locator('#coat-btn')).toBeDisabled();
+    await expect(page.locator('#scent-spray-btn')).toHaveText('BUY 1');
+    await expect(page.locator('#scent-spray-btn')).toBeEnabled();
+
+    // Below the scent spray price, its button also shows the shortfall.
+    await page.evaluate(() => {
+      state.cash = 60;
+      updateUI();
+    });
+    await expect(page.locator('#scent-spray-btn')).toHaveText('Need $40 more');
+    await expect(page.locator('#scent-spray-btn')).toBeDisabled();
+
+    // With enough cash the affordable buttons go back to BUY.
+    await page.evaluate(() => {
+      state.cash = 10000;
+      updateUI();
+    });
+    await expect(page.locator('#weapon-btn-38')).toHaveText('BUY');
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('BUY');
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('BUY');
+    await expect(page.locator('#armor-btn')).toHaveText('BUY');
+    await expect(page.locator('#coat-btn')).toHaveText('BUY');
+    await expect(page.locator('#scent-spray-btn')).toHaveText('BUY 1');
+    await expect(page.locator('#scent-spray-btn')).toBeEnabled();
+
+    // After buying the .38 Special, each card shows the odds from the new weapon.
+    await page.locator('#weapon-btn-38').click();
+    await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 40% → 40%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 40% → 55%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 40% → 75%');
+    await expect(page.locator('#weapon-btn-38')).toHaveText('OWNED');
+    await expect(page.locator('#stat-cash')).toHaveText('$9,200');
+
+    // Armor and coat do not change fight odds, so the cards stay the same.
+    await page.locator('#armor-btn').click();
+    await expect(page.locator('#stat-cash')).toHaveText('$7,700');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 40% → 55%');
+
+    // HEAVY HITTER: the shortfall uses the discounted gun price, and the perk adds +5% odds.
+    await page.evaluate(() => {
+      state.respect = 300;
+      state.cash = 1000;
+      updateUI();
+    });
+    await expect(page.locator('#weapon-odds-38')).toHaveText('Fight odds: 45% → 45%');
+    await expect(page.locator('#weapon-odds-9mm')).toHaveText('Fight odds: 45% → 60%');
+    await expect(page.locator('#weapon-odds-shotgun')).toHaveText('Fight odds: 45% → 80%');
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('Need $760 more');
+    await expect(page.locator('#weapon-btn-9mm')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,600 more');
+    await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
   });
 });
