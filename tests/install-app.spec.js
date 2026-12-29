@@ -1,4 +1,9 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const { test, expect } = require('@playwright/test');
+
+const swSource = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+const cacheName = swSource.match(/const CACHE_NAME = ['"]([^'"]+)['"];/)[1];
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -198,7 +203,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     const reqs = await cache.keys();
     return { keys, urls: reqs.map(req => new URL(req.url).pathname) };
   });
-  expect(cached.keys).toEqual(['drug-wars-v3.26.13']);
+  expect(cached.keys).toEqual([cacheName]);
   expect(cached.urls).toEqual(expect.arrayContaining([
     '/index.html',
     '/game.js',
