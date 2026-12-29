@@ -8,6 +8,9 @@ const START_COAT_CAPACITY = 100;
 const MAX_COAT_CAPACITY = 150;
 const COAT_UPGRADE_COST = 3000;
 const COAT_UPGRADE_AMOUNT = 50;
+// A fully reinforced coat (150 slots) gives +5% police fight odds.
+// Armor gives +10% police fight odds (see ARMOR_FIGHT_ODDS_BONUS).
+const COAT_FIGHT_ODDS_BONUS = 0.05;
 const SCENT_SPRAY_COST = 100;
 // One scent spray unit covers 50 drug units, the same size as one coat upgrade.
 // A full starting coat (100 slots) needs 2 units. A full upgraded coat (150
@@ -19,6 +22,8 @@ const LARGE_LOAD_UNITS = 50;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
+// Armor gives +10% police fight odds. Coal boosts armor, so the bonus grows by 20% with Coal.
+const ARMOR_FIGHT_ODDS_BONUS = 0.10;
 const CLINIC_COST = 1500;
 // The Rehab Center is a button option in the Street Clinic. Each program
 // cures an addiction, charges cash, passes its days, and sets health. Health
@@ -1353,16 +1358,27 @@ function getArmorHealthBonus() {
     return Math.round(ARMOR_HEALTH_BONUS * getCoalEquipmentMultiplier());
 }
 
-function getPoliceFightOddsWithWeapon(weaponName, mods = getHighModifiers()) {
+// Police fight odds for a weapon and gear loadout. Any loadout field that is
+// left out uses the saved state, so a card can preview one gear change.
+function getPoliceFightOddsWithLoadout(loadout = {}, mods = getHighModifiers()) {
+    const weaponName = 'weapon' in loadout ? loadout.weapon : state.weapon;
+    const hasArmor = 'hasArmor' in loadout ? loadout.hasArmor : state.hasArmor;
+    const coatMax = 'coatMax' in loadout ? loadout.coatMax : state.coatMax;
     const weapon = WEAPONS.find(item => item.name === weaponName);
     let base = weapon ? weapon.odds : 0.15;
     if (weapon) base *= getCoalEquipmentMultiplier();
+    const armorBonus = hasArmor ? ARMOR_FIGHT_ODDS_BONUS * getCoalEquipmentMultiplier() : 0;
+    const coatBonus = coatMax >= MAX_COAT_CAPACITY ? COAT_FIGHT_ODDS_BONUS : 0;
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
-    return clamp(base + bonus + mods.fightBonus, 0.05, 0.95);
+    return clamp(base + armorBonus + coatBonus + bonus + mods.fightBonus, 0.05, 0.95);
+}
+
+function getPoliceFightOddsWithWeapon(weaponName, mods = getHighModifiers()) {
+    return getPoliceFightOddsWithLoadout({ weapon: weaponName }, mods);
 }
 
 function getPoliceFightOdds(mods = getHighModifiers()) {
-    return getPoliceFightOddsWithWeapon(state.weapon, mods);
+    return getPoliceFightOddsWithLoadout({}, mods);
 }
 
 function getFactionFightOdds() {
@@ -6234,6 +6250,15 @@ function getWeaponCost(weapon) {
     return hasRespectPerk(4) ? Math.floor(weapon.cost * (1 - RESPECT_PERKS.WEAPON_DISCOUNT)) : weapon.cost;
 }
 
+function renderOddsLine(oddsEl, beforeOdds, afterOdds) {
+    if (!oddsEl) return;
+    const values = document.createElement('span');
+    values.className = 'whitespace-nowrap';
+    values.textContent = `${formatOddsPercent(beforeOdds)} → ${formatOddsPercent(afterOdds)}`;
+    oddsEl.textContent = 'Fight odds: ';
+    oddsEl.append(values);
+}
+
 function renderWeaponShopState() {
     const currentRank = weaponRank(state.weapon);
     const beforeOdds = getPoliceFightOdds();
@@ -6244,15 +6269,7 @@ function renderWeaponShopState() {
         const rank = weaponRank(weapon.name);
         const priceEl = document.getElementById(weapon.priceId);
         if (priceEl) priceEl.textContent = formatMoney(getWeaponCost(weapon));
-        const oddsEl = document.getElementById(weapon.oddsId);
-        if (oddsEl) {
-            const afterOdds = getPoliceFightOddsWithWeapon(weapon.name);
-            const values = document.createElement('span');
-            values.className = 'whitespace-nowrap';
-            values.textContent = `${formatOddsPercent(beforeOdds)} → ${formatOddsPercent(afterOdds)}`;
-            oddsEl.textContent = 'Fight odds: ';
-            oddsEl.append(values);
-        }
+        renderOddsLine(document.getElementById(weapon.oddsId), beforeOdds, getPoliceFightOddsWithWeapon(weapon.name));
 
         if (rank === currentRank) {
             button.textContent = 'OWNED';
@@ -6267,6 +6284,9 @@ function renderWeaponShopState() {
             button.disabled = !canAfford;
         }
     });
+
+    renderOddsLine(document.getElementById('armor-odds'), beforeOdds, getPoliceFightOddsWithLoadout({ hasArmor: true }));
+    renderOddsLine(document.getElementById('coat-odds'), beforeOdds, getPoliceFightOddsWithLoadout({ coatMax: MAX_COAT_CAPACITY }));
 
     const armorBtn = document.getElementById('armor-btn');
     if (armorBtn) {
