@@ -1681,11 +1681,16 @@ test('addiction: an out-of-stock timer that ran out while away ends the run on r
   await page.locator('#stash-tester [data-stash-drug="heroin"] [data-use-drug]').click();
   await expect(page.locator('#addiction-warning-modal')).toBeVisible();
 
-  // Move the saved out-of-stock time to 11 minutes ago, then reload.
-  await page.evaluate(key => {
+  // Reload with the saved out-of-stock time moved to 11 minutes ago and no
+  // saved hidden pause, as if the app closed without a hide event. The init
+  // script runs before the game loads on the new page, so a save from the
+  // old page during reload cannot overwrite the test values.
+  await page.addInitScript(key => {
     const saved = JSON.parse(localStorage.getItem(key));
+    if (!saved || !saved.addiction) return;
     saved.addiction.outOfStockSince = Date.now() - 11 * 60 * 1000;
     saved.addiction.lastReminderAt = Date.now() - 11 * 60 * 1000;
+    saved.addiction.lastSeenAt = null;
     localStorage.setItem(key, JSON.stringify(saved));
   }, SAVE_KEY);
   await page.reload();
@@ -2246,6 +2251,76 @@ test('rehab: the Rehab Center confirm step pauses the death timer, and closing r
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
 
+for (const { kind, modalId } of [
+  { kind: 'police', modalId: 'police-modal' },
+  { kind: 'faction', modalId: 'faction-attack-modal' },
+  { kind: 'street', modalId: 'street-encounter-modal' },
+]) {
+  test(`addiction: the death timer pauses while the ${kind} arrival popup is open`, async ({ page }) => {
+    await becomeAddictedToHeroin(page);
+    // Open the arrival popup before stock runs out, so its forced choice is on
+    // screen when the out-of-stock deadline passes.
+    const start = await page.evaluate(({ kind, modalId }) => {
+      if (kind === 'police') triggerPoliceRaid();
+      else if (kind === 'faction') triggerFactionAttack();
+      else openStreetEncounterModal(STREET_ENCOUNTER_CARDS[0]);
+      state.inventory.heroin = 0;
+      state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+      updateUI();
+      return {
+        now: Date.now(),
+        since: state.addiction.outOfStockSince,
+        health: state.health,
+        pauseStartedAt: addictionPauseStartedAt,
+        popupOpen: !document.getElementById(modalId).classList.contains('hidden'),
+        paused: isAddictionPaused(),
+      };
+    }, { kind, modalId });
+    expect(start.popupOpen).toBe(true);
+    expect(start.paused).toBe(true);
+
+    // An hour past the deadline, the popup stays open and the run stays alive.
+    const pastDeadline = start.now + 60 * 60 * 1000;
+    await page.evaluate(t => checkAddictionTimers(t), pastDeadline);
+    await expect(page.locator(`#${modalId}`)).toBeVisible();
+    await expect(page.locator('#gameover-modal')).toBeHidden();
+    await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+    const waiting = await page.evaluate(() => ({ dead: isPlayerDead, since: state.addiction.outOfStockSince, health: state.health }));
+    expect(waiting).toEqual({ dead: false, since: start.since, health: start.health });
+
+    // Close the popup. The deadline moves forward by the pause, so 30 seconds remain.
+    const resumeAt = pastDeadline + 1000;
+    const resumed = await page.evaluate(({ kind, resumeAt }) => {
+      if (kind === 'police') finishPoliceEncounter();
+      else if (kind === 'faction') finishFactionEncounter();
+      else clearStreetEncounter();
+      checkAddictionTimers(resumeAt);
+      return {
+        dead: isPlayerDead,
+        since: state.addiction.outOfStockSince,
+        pendingArrival: state.pendingArrival,
+        paused: isAddictionPaused(),
+        warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
+        deathMs: ADDICTION_DEATH_MS,
+      };
+    }, { kind, resumeAt });
+    expect(resumed.dead).toBe(false);
+    expect(resumed.pendingArrival).toBeNull();
+    expect(resumed.paused).toBe(false);
+    expect(resumed.warningVisible).toBe(true);
+    await expect(page.locator('#gameover-modal')).toBeHidden();
+    expect(resumed.since - start.since).toBe(resumeAt - start.pauseStartedAt);
+    const remaining = resumed.since + resumed.deathMs - resumeAt;
+    expect(remaining).toBeGreaterThan(20000);
+    expect(remaining).toBeLessThan(35000);
+
+    // The shifted deadline still ends the run.
+    await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+    await expect(page.locator('#gameover-modal')).toBeVisible();
+    await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+  });
+}
+
 test('addiction: the out-of-stock death timer pauses while the app is hidden and resumes with the time left', async ({ page }) => {
   await becomeAddictedToHeroin(page);
   // Put the app in the background before stock runs out. If stock runs out
@@ -2325,4 +2400,205 @@ test('addiction: the reminder timer pauses while the app is hidden and resumes w
   await page.evaluate(t => checkAddictionTimers(t), resumed.resumedAt + 31000);
   await expect(page.locator('#addiction-reminder-modal')).toBeVisible();
   await expect(page.locator('#addiction-reminder-title')).toHaveText('ADDICTION: HEROIN');
+});
+
+test('addiction: a throttled resume shifts the death deadline by the time the check receives', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  const start = await page.evaluate(() => {
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = Date.now() - ADDICTION_DEATH_MS + 30000;
+    addictionPauseReasons.clear();
+    addictionPauseStartedAt = null;
+    updateUI();
+    return { t0: Date.now(), since: state.addiction.outOfStockSince };
+  });
+
+  // Start the hidden pause with a synthetic time. If syncAddictionPauseState
+  // used its own Date.now instead of the check's time, the pause would start
+  // at the wrong moment.
+  await page.evaluate(t0 => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    checkAddictionTimers(t0);
+  }, start.t0);
+  expect(await page.evaluate(() => isPlayerDead)).toBe(false);
+
+  // Resume with a synthetic time one hour later. The whole hidden hour must
+  // move the death deadline forward, so the 30 seconds still remain.
+  const resumed = await page.evaluate(t0 => {
+    const resumedAt = t0 + 60 * 60 * 1000;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    checkAddictionTimers(resumedAt);
+    return {
+      resumedAt,
+      since: state.addiction.outOfStockSince,
+      dead: isPlayerDead,
+      gameoverHidden: document.getElementById('gameover-modal').classList.contains('hidden'),
+      deathMs: ADDICTION_DEATH_MS,
+    };
+  }, start.t0);
+  expect(resumed.dead).toBe(false);
+  expect(resumed.gameoverHidden).toBe(true);
+  expect(resumed.since - start.since).toBe(60 * 60 * 1000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeGreaterThan(20000);
+
+  // A later check using the real deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
+
+test('addiction: a close with no hide event uses the last-seen save to pause the death timer', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  // The last-seen save ran one hour ago with 30 seconds left on the death
+  // timer, then the app closed with no hide event.
+  const start = await page.evaluate(() => {
+    const closedAt = Date.now() - 60 * 60 * 1000;
+    state.inventory.heroin = 0;
+    // Keep the old page alive. The init script sets the old deadline on reload.
+    state.addiction.outOfStockSince = null;
+    state.addiction.lastSeenAt = null;
+    updateUI();
+    // The heartbeat save must not replace the automatic backup.
+    localStorage.setItem('drugWarsSaveBackup', '{"backupMarker":true}');
+    saveAddictionLastSeen(closedAt);
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return {
+      closedAt,
+      since: closedAt - ADDICTION_DEATH_MS + 30000,
+      savedLastAliveAt: saved.addiction.lastAliveAt,
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+      backup: localStorage.getItem('drugWarsSaveBackup'),
+      dead: isPlayerDead,
+    };
+  });
+  expect(start.savedLastAliveAt).toBe(start.closedAt);
+  expect(start.savedLastSeenAt).toBeNull();
+  expect(start.backup).toBe('{"backupMarker":true}');
+  expect(start.dead).toBe(false);
+
+  // Keep the synthetic last-seen save from the old page. The live interval on
+  // the old page could otherwise write a newer time before the reload.
+  await page.addInitScript(({ key, closedAt, deathMs }) => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (!saved || !saved.addiction) return;
+    saved.addiction.outOfStockSince = closedAt - deathMs + 30000;
+    saved.addiction.lastSeenAt = null;
+    saved.addiction.lastAliveAt = closedAt;
+    localStorage.setItem(key, JSON.stringify(saved));
+    // The load-time resume save must not replace the automatic backup.
+    localStorage.setItem('drugWarsSaveBackup', '{"backupMarker":true}');
+  }, { key: SAVE_KEY, closedAt: start.closedAt, deathMs: await page.evaluate(() => ADDICTION_DEATH_MS) });
+
+  // Reload with the app visible, as after a crash. The last-seen save moves
+  // the deadline forward by the closed hour, so the run stays alive.
+  await page.reload();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('drugWarsSaveBackup'))).toBe('{"backupMarker":true}');
+  const reloaded = await page.evaluate(() => ({
+    since: state.addiction.outOfStockSince,
+    lastSeenAt: state.addiction.lastSeenAt,
+    lastAliveAt: state.addiction.lastAliveAt,
+    savedLastSeenAt: JSON.parse(localStorage.getItem('drugWarsSave')).addiction.lastSeenAt,
+    dead: isPlayerDead,
+    now: Date.now(),
+    deathMs: ADDICTION_DEATH_MS,
+  }));
+  expect(reloaded.dead).toBe(false);
+  expect(reloaded.lastSeenAt).toBeNull();
+  expect(reloaded.savedLastSeenAt).toBeNull();
+  expect(reloaded.since - start.since).toBeGreaterThanOrEqual(60 * 60 * 1000 - 5000);
+  expect(reloaded.since - start.since).toBeLessThanOrEqual(60 * 60 * 1000 + 30000);
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeGreaterThan(15000);
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeLessThanOrEqual(31000);
+  expect(reloaded.lastAliveAt).toBeGreaterThanOrEqual(reloaded.now - 5000);
+  expect(reloaded.lastAliveAt).toBeLessThanOrEqual(reloaded.now + 5000);
+
+  // The shifted deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
+
+test('addiction: a hidden pause survives closing or reloading the app', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  // The app went hidden one hour ago with 30 seconds left on the death timer.
+  // The pause starts in the same step, so the timer check cannot run between
+  // setting the old deadline and hiding the app.
+  const start = await page.evaluate(() => {
+    const hiddenAt = Date.now() - 60 * 60 * 1000;
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = hiddenAt - ADDICTION_DEATH_MS + 30000;
+    updateUI();
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    checkAddictionTimers(hiddenAt);
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return {
+      since: state.addiction.outOfStockSince,
+      hiddenAt,
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+      savedSince: saved.addiction.outOfStockSince,
+      dead: isPlayerDead,
+    };
+  });
+  // The pause start is saved as the last-seen time so it is not lost when the
+  // app closes.
+  expect(start.savedLastSeenAt).toBe(start.hiddenAt);
+  expect(start.savedSince).toBe(start.since);
+  expect(start.dead).toBe(false);
+
+  // Reload while the app is still hidden. The saved last-seen time moves the
+  // deadline forward by the hidden hour, and the timer stays paused.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  });
+  await page.reload();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeHidden();
+  const reloaded = await page.evaluate(() => ({
+    since: state.addiction.outOfStockSince,
+    hidden: document.hidden,
+    dead: isPlayerDead,
+    savedLastSeenAt: JSON.parse(localStorage.getItem('drugWarsSave')).addiction.lastSeenAt,
+    deathMs: ADDICTION_DEATH_MS,
+    now: Date.now(),
+  }));
+  expect(reloaded.hidden).toBe(true);
+  expect(reloaded.dead).toBe(false);
+  expect(reloaded.since - start.since).toBeGreaterThanOrEqual(60 * 60 * 1000 - 5000);
+  expect(reloaded.since - start.since).toBeLessThanOrEqual(60 * 60 * 1000 + 30000);
+  expect(typeof reloaded.savedLastSeenAt).toBe('number');
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeGreaterThan(20000);
+
+  // Returning to the app resumes the timer with its 30 seconds still left,
+  // and the warning shows before the run can end.
+  const resumed = await page.evaluate(() => {
+    const resumedAt = Date.now();
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return {
+      resumedAt,
+      since: state.addiction.outOfStockSince,
+      dead: isPlayerDead,
+      warningVisible: !document.getElementById('addiction-warning-modal').classList.contains('hidden'),
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+      deathMs: ADDICTION_DEATH_MS,
+    };
+  });
+  expect(resumed.dead).toBe(false);
+  expect(resumed.warningVisible).toBe(true);
+  expect(resumed.savedLastSeenAt).toBeNull();
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeGreaterThan(15000);
+  expect(resumed.since + resumed.deathMs - resumed.resumedAt).toBeLessThanOrEqual(31000);
+
+  // The shifted deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });

@@ -382,7 +382,9 @@ let sharkPayAmount = 0;
 let pendingRehabOptionId = null;
 // The street encounter card on screen, waiting for a choice.
 let pendingStreetEncounter = null;
-// Addiction timers pause while the Rehab Center is open or the app is hidden.
+// Addiction timers pause while the Rehab Center or an arrival popup is open,
+// or the app is hidden.
+const ARRIVAL_POPUP_MODAL_IDS = ['police-modal', 'faction-attack-modal', 'street-encounter-modal'];
 const addictionPauseReasons = new Set();
 let addictionPauseStartedAt = null;
 let addictionPauseSavePending = false;
@@ -515,6 +517,9 @@ const COME_DOWN_PENALTY = 0.10;
 const ADDICTION_STREAK_DAYS = 3;
 const ADDICTION_REMINDER_MS = 20 * 60 * 1000;
 const ADDICTION_DEATH_MS = 10 * 60 * 1000;
+// Save a last-seen time often, so a crash or abrupt close with no hide event
+// still pauses the addiction timers while the app is closed.
+const ADDICTION_LAST_SEEN_SAVE_MS = 5 * 1000;
 
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
@@ -885,7 +890,7 @@ function trackAddictiveDrugUse(drug) {
 
 function becomeAddicted(drug) {
     if (!drug || state.addiction) return;
-    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null };
+    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null, lastSeenAt: null, lastAliveAt: Date.now() };
 }
 
 function getAddictionInfo() {
@@ -923,28 +928,79 @@ function getAddictionDisplayNow(now = Date.now()) {
     return Math.min(now, addictionPauseStartedAt);
 }
 
-// Pause the addiction timers while the Rehab Center modal is open or the app
-// is hidden. On resume, move the deadlines forward by the paused time so no
-// timer time is used up while paused.
+// Move the addiction deadlines forward by a pause time.
+function shiftAddictionDeadlines(ms) {
+    if (!state.addiction || ms <= 0) return;
+    state.addiction.lastReminderAt += ms;
+    if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += ms;
+}
+
+function isArrivalPopupOpen() {
+    return ARRIVAL_POPUP_MODAL_IDS.some(id => {
+        const modal = document.getElementById(id);
+        return Boolean(modal && !modal.classList.contains('hidden'));
+    });
+}
+
+// Pause the addiction timers while the Rehab Center modal or an arrival popup
+// is open, or the app is hidden. On resume, move the deadlines forward by the
+// paused time so no timer time is used up while paused.
 function syncAddictionPauseState(now = Date.now()) {
     const rehabModal = document.getElementById('rehab-modal');
     const rehabOpen = Boolean(rehabModal && !rehabModal.classList.contains('hidden'));
     if (rehabOpen) addictionPauseReasons.add('rehab');
     else addictionPauseReasons.delete('rehab');
+    // A saved arrival that has not reopened yet also pauses the timers.
+    const arrivalOpen = Boolean(state.pendingArrival) || isArrivalPopupOpen();
+    if (arrivalOpen) addictionPauseReasons.add('arrival');
+    else addictionPauseReasons.delete('arrival');
     if (document.hidden === true) addictionPauseReasons.add('hidden');
     else addictionPauseReasons.delete('hidden');
     if (addictionPauseReasons.size > 0) {
         if (addictionPauseStartedAt === null) addictionPauseStartedAt = now;
+        // Save the pause start so a close or reload can move the deadlines
+        // forward by the paused time.
+        if (addictionPauseReasons.has('hidden') && state.addiction && state.addiction.lastSeenAt === null) {
+            state.addiction.lastSeenAt = addictionPauseStartedAt;
+            state.addiction.lastAliveAt = addictionPauseStartedAt;
+            saveGame();
+        }
         return 0;
     }
     if (addictionPauseStartedAt === null) return 0;
     const pausedMs = Math.max(0, now - addictionPauseStartedAt);
     addictionPauseStartedAt = null;
     if (!state.addiction) return 0;
-    state.addiction.lastReminderAt += pausedMs;
-    if (state.addiction.outOfStockSince !== null) state.addiction.outOfStockSince += pausedMs;
+    shiftAddictionDeadlines(pausedMs);
+    state.addiction.lastSeenAt = null;
+    state.addiction.lastAliveAt = now;
     addictionPauseSavePending = true;
     return pausedMs;
+}
+
+// After a close, crash, or reload, move the deadlines forward by the time
+// since the saved pause start or the last-seen save. If the app is still
+// hidden, the next timer check starts a new hidden pause from now.
+function resumeAddictionHiddenPause(now = Date.now()) {
+    if (!state.addiction) return;
+    const seenAt = typeof state.addiction.lastSeenAt === 'number'
+        ? state.addiction.lastSeenAt
+        : state.addiction.lastAliveAt;
+    if (typeof seenAt === 'number') {
+        shiftAddictionDeadlines(Math.max(0, now - seenAt));
+    }
+    state.addiction.lastSeenAt = null;
+    state.addiction.lastAliveAt = now;
+    saveGame({ skipBackup: true });
+}
+
+// Save the last-seen time on a short interval. If the app closes or crashes
+// with no hide event, the next load moves the deadlines forward by the time
+// since this save, so time while closed cannot kill the player.
+function saveAddictionLastSeen(now = Date.now()) {
+    if (!state.addiction || isPlayerDead) return;
+    state.addiction.lastAliveAt = now;
+    saveGame({ skipBackup: true });
 }
 
 function showAddictionReminder(drug) {
@@ -1035,7 +1091,7 @@ function dieFromAddiction() {
 // stock, a warning shows and the player dies 10 minutes later unless they buy
 // more of the drug or cure the addiction at a Rehab Center.
 function checkAddictionTimers(now = Date.now()) {
-    const pausedMs = syncAddictionPauseState();
+    const pausedMs = syncAddictionPauseState(now);
     if (isPlayerDead) {
         addictionPauseSavePending = false;
         renderAddictionState(now);
@@ -1047,7 +1103,14 @@ function checkAddictionTimers(now = Date.now()) {
         renderAddictionState(now);
         return;
     }
+    const owned = state.inventory[info.drug.id] ?? 0;
     if (isAddictionPaused()) {
+        // Start the out-of-stock clock while paused too. The pause time is added
+        // back on resume, and the warning waits until the pause ends.
+        if (owned <= 0 && state.addiction.outOfStockSince === null) {
+            state.addiction.outOfStockSince = now;
+            saveGame();
+        }
         renderAddictionState(now);
         return;
     }
@@ -1055,7 +1118,6 @@ function checkAddictionTimers(now = Date.now()) {
         addictionPauseSavePending = false;
         saveGame();
     }
-    const owned = state.inventory[info.drug.id] ?? 0;
     if (owned > 0) {
         let changed = false;
         if (state.addiction.outOfStockSince !== null) {
@@ -1086,7 +1148,7 @@ function checkAddictionTimers(now = Date.now()) {
 }
 
 function handleAddictionVisibilityChange() {
-    checkAddictionTimers();
+    checkAddictionTimers(Date.now());
 }
 
 function getFactionReputation(faction) {
@@ -1550,14 +1612,15 @@ function getSaveSnapshot() {
     };
 }
 
-function saveGame() {
+function saveGame({ skipBackup = false } = {}) {
     try {
         const newSave = JSON.stringify(getSaveSnapshot());
         const currentSave = localStorage.getItem(SAVE_STORAGE_KEY);
         // Keep one automatic backup of the last saved run. Only update it when
         // the save really changes, so an unchanged save does not wipe the older
-        // backup. The backup is the previous good save.
-        if (currentSave !== null && currentSave !== newSave) {
+        // backup. The backup is the previous good save. A background heartbeat
+        // save passes skipBackup so it does not replace the backup.
+        if (!skipBackup && currentSave !== null && currentSave !== newSave) {
             try {
                 localStorage.setItem(SAVE_BACKUP_STORAGE_KEY, currentSave);
             } catch {}
@@ -2602,7 +2665,11 @@ function parseSavedGame(raw) {
             if (typeof data.addiction.outOfStockSince !== 'number' || !Number.isFinite(data.addiction.outOfStockSince) || data.addiction.outOfStockSince < 0) return null;
             outOfStockSince = data.addiction.outOfStockSince;
         }
-        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince };
+        const lastSeenAt = data.addiction.lastSeenAt ?? null;
+        if (lastSeenAt !== null && (typeof lastSeenAt !== 'number' || !Number.isFinite(lastSeenAt) || lastSeenAt < 0)) return null;
+        const lastAliveAt = data.addiction.lastAliveAt ?? null;
+        if (lastAliveAt !== null && (typeof lastAliveAt !== 'number' || !Number.isFinite(lastAliveAt) || lastAliveAt < 0)) return null;
+        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince, lastSeenAt, lastAliveAt };
     }
     // Older version 3 saves have no shot wound flag. They load without one.
     let shotWound = false;
@@ -2894,6 +2961,7 @@ function resumeSavedGame() {
     currentRunSummary = null;
     pendingJobMessage = null;
     recordCareerCity(state.location);
+    resumeAddictionHiddenPause();
 
     updateUI();
     updateTicker(state.mode === DAILY_MODE_ID
@@ -5095,6 +5163,7 @@ function openStreetEncounterModal(card) {
         list.appendChild(button);
     });
     modal.classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function chooseStreetEncounter(index) {
@@ -5418,6 +5487,7 @@ function triggerPoliceRaid() {
             : `BRIBE COPS (${formatMoney(bribeCost)}) — NOT ENOUGH CASH`;
     }
     document.getElementById('police-modal').classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function finishPoliceEncounter(tookDamage = false, wasShot = false) {
@@ -6320,6 +6390,7 @@ function triggerFactionAttack() {
         payBtn.disabled = state.cash < FACTION_AMBUSH_FINE;
     }
     document.getElementById('faction-attack-modal').classList.remove('hidden');
+    syncAddictionPauseState();
 }
 
 function finishFactionEncounter(tookDamage = false, wasShot = false) {
@@ -8645,6 +8716,7 @@ updateInstallAppButton();
 registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
-setInterval(() => checkAddictionTimers(), 1000);
+setInterval(() => checkAddictionTimers(Date.now()), 1000);
+setInterval(() => saveAddictionLastSeen(Date.now()), ADDICTION_LAST_SEEN_SAVE_MS);
 document.addEventListener('visibilitychange', handleAddictionVisibilityChange);
 

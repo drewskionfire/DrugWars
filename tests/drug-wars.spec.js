@@ -1520,6 +1520,18 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   expect(s.cash).toBe(2800);
 });
 
+test('street clinic: the clinic banner shows at the top of the clinic modal', async ({ page }) => {
+  await page.locator('#nav-clinic').click();
+  await expect(page.locator('#clinic-modal')).toBeVisible();
+  const banner = page.locator('#clinic-modal > #clinic-banner');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#clinic-modal > :nth-child(2)')).toHaveId('clinic-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#clinic-modal img').first()).toHaveId('clinic-banner');
+});
+
 test('avatar: losing a fight shows the shot face, which stays until a clinic visit', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await triggerRaid(page, 'FT. LAUDERDALE');

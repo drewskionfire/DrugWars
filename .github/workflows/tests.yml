@@ -15,17 +15,29 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
+      - name: Check service worker cache name
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-cache-version.mjs "$BASE_SHA"
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Build standalone HTML
-        run: npm run build
+      - name: Build and check standalone HTML is up to date
+        run: |
+          npm run build
+          if ! git diff --exit-code -- dist/drug-wars-standalone.html; then
+            echo "::error::dist/drug-wars-standalone.html does not match the built output. Run npm run build and commit the file."
+            exit 1
+          fi
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium webkit

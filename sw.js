@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.19';
+const CACHE_NAME = 'drug-wars-v3.26.20';
 
 const CORE_ASSETS = [
     './',
@@ -45,6 +45,7 @@ const CORE_ASSETS = [
     './fonts/oswald-latin.woff2',
     './assets/media/main-app-bg.jpg',
     './assets/media/gun-shop.jpg',
+    './assets/media/clinic.jpg',
     './assets/media/alabama-postcard.jpg',
     './assets/media/florida-postcard.jpg',
     './assets/media/georgia-postcard.jpg',
