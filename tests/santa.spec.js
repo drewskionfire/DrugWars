@@ -249,7 +249,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
     const odds38 = getPoliceFightOdds();
     state.weapon = '9mm Handgun';
     const odds9mm = getPoliceFightOdds();
-    state.weapon = 'Shotgun';
+    state.weapon = '12 Gauge Shotgun';
     const oddsShotgun = getPoliceFightOdds();
     state.weapon = 'No Weapon';
     state.cash = 5000;

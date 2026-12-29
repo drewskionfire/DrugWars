@@ -1412,7 +1412,7 @@ const RUMOR_KINDS = ['cheap', 'high'];
 const WEAPONS = [
     { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38' },
     { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
-    { name: 'Shotgun', label: 'Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun' }
+    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun' }
 ];
 
 function clamp(value, min, max) {
@@ -2433,8 +2433,8 @@ function parseSavedGame(raw) {
     if (typeof data.maxHealth !== 'number' || !Number.isFinite(data.maxHealth) || data.maxHealth < BASE_MAX_HEALTH) return null;
     if (typeof data.health !== 'number' || !Number.isFinite(data.health) || data.health <= 0 || data.health > data.maxHealth) return null;
     if (typeof data.hasArmor !== 'boolean') return null;
-    // Version 3 saves used the old internal name for the 9mm weapon.
-    const savedWeapon = data.weapon === '9mm Pistol' ? '9mm Handgun' : data.weapon;
+    // Older saves used old internal names for the 9mm and shotgun weapons.
+    const savedWeapon = data.weapon === '9mm Pistol' ? '9mm Handgun' : data.weapon === 'Shotgun' ? '12 Gauge Shotgun' : data.weapon;
     if (!['No Weapon', ...WEAPONS.map(weapon => weapon.name)].includes(savedWeapon)) return null;
     if (typeof data.coatMax !== 'number' || !Number.isFinite(data.coatMax) || data.coatMax < START_COAT_CAPACITY || data.coatMax > MAX_COAT_CAPACITY) return null;
     if (!data.inventory || typeof data.inventory !== 'object') return null;
