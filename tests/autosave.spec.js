@@ -228,6 +228,23 @@ test('a version 3 save with the old 9mm Pistol weapon name loads as 9mm Handgun'
   expect(await page.evaluate(() => Math.round(getPoliceFightOdds() * 100))).toBe(55);
 });
 
+test('a save with the old Shotgun weapon name loads as 12 Gauge Shotgun', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(key => {
+    saveGame();
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.weapon = 'Shotgun';
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, SAVE_KEY);
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#stat-weapon')).toHaveText('12 Gauge Shotgun');
+  const restored = await readState(page);
+  expect(restored.weapon).toBe('12 Gauge Shotgun');
+  expect(await page.evaluate(() => Math.round(getPoliceFightOdds() * 100))).toBe(75);
+});
+
 test('a broken save falls back to a new run, and a finished run clears the save', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
