@@ -23,9 +23,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   await expect(page.locator('#intro-screen')).toBeVisible();
   await expect(page.locator('#splash-screen')).toBeHidden();
   await expect(page.locator('#enter-miami-btn')).toBeHidden();
-  const startButton = page.locator('#start-boot-btn');
-  await expect(startButton).toBeVisible();
-  await expect(startButton).toContainText('Tap to start');
+  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
   const skipButton = page.locator('#skip-boot-btn');
   await expect(skipButton).toBeVisible();
   await expect(skipButton).toContainText('Skip intro');
@@ -46,33 +44,16 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
   expect(introStyle.fontFamily.toLowerCase()).toMatch(/mono|courier|consolas|menlo/);
   expect(introStyle.textAlign).toBe('center');
 
-  // The intro waits for a tap so the music can start inside the tap gesture.
-  await expect(page.locator('#intro-credits')).toBeHidden();
-  await expect(page.locator('#intro-text-1')).toHaveText('');
-  await page.waitForTimeout(500);
-  await expect(page.locator('#intro-text-1')).toHaveText('');
-  await startButton.click();
-  await expect(startButton).toBeHidden();
+  // The intro starts by itself, without a tap.
   await expect(page.locator('#intro-credits')).toBeVisible();
   await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
 
-  // The tap starts the music at once and it keeps playing through the intro.
-  await expect.poll(async () => page.evaluate(() => {
-    const music = document.getElementById('splash-music');
-    return !music.paused && !music.muted && music.currentTime > 0;
-  }), { timeout: 3000 }).toBe(true);
-
-  // "Produced by" types out, pauses, and fades.
-  await expect(page.locator('#intro-text-1')).toHaveText('Produced by', { timeout: 4000 });
-  await expect(page.locator('#intro-line-1')).toHaveClass(/is-faded/, { timeout: 2500 });
-
-  // "ONFiRe Studios" then types on the first line.
-  await expect(page.locator('#intro-text-1')).toHaveText('ONFiRe Studios', { timeout: 5000 });
-  await expect(page.locator('#intro-line-1')).not.toHaveClass(/is-faded/);
+  // The first credit types out on the first line.
+  await expect(page.locator('#intro-text-1')).toHaveText('OnFiRe Studios Presents', { timeout: 5000 });
 
   // Second credit appears on the next line down and types out.
   await expect(page.locator('#intro-line-2')).toBeVisible({ timeout: 3000 });
-  await expect(page.locator('#intro-text-2')).toHaveText('Powered by NerdyBirdy Integrated Systems 2026', { timeout: 6000 });
+  await expect(page.locator('#intro-text-2')).toHaveText('A NerdyBirdy Integrated Systems Production', { timeout: 6000 });
   const creditLayout = await page.evaluate(() => {
     const first = document.getElementById('intro-line-1').getBoundingClientRect();
     const second = document.getElementById('intro-line-2').getBoundingClientRect();
@@ -82,7 +63,7 @@ test('intro credits type and fade, splash loads for about 5 seconds, then Enter 
       secondTop: second.top,
     };
   });
-  expect(creditLayout.firstLineText).toBe('ONFiRe Studios');
+  expect(creditLayout.firstLineText).toBe('OnFiRe Studios Presents');
   expect(creditLayout.secondTop).toBeGreaterThanOrEqual(creditLayout.firstBottom - 1);
 
   // The credits fade out, then the splash screen pops up.
@@ -291,9 +272,7 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await expect(skipButton).toBeVisible();
   await expect(skipButton).toContainText('Skip intro');
 
-  // The tap starts the intro, then the control skips from the loading screen straight into the game.
-  await expect(page.locator('#start-boot-btn')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
+  // The intro starts by itself, then the control skips from the loading screen straight into the game.
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect(skipButton).toBeVisible();
   await skipButton.click();
@@ -314,7 +293,6 @@ test('Skip intro control skips boot from intro and loading, and reloads skip boo
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeVisible();
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await expect(page.locator('#start-boot-btn')).toBeVisible();
   await expect(skipButton).toBeVisible();
   await skipButton.click();
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -342,7 +320,6 @@ test('Enter Miami 1986 waits for slow splash music while the video is ready', as
   const musicGate = await holdAsset(page, '**/assets/media/splash-music.mp3');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(musicGate.wasRequested, { timeout: 5000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => document.getElementById('splash-video').readyState), { timeout: 4000 }).toBeGreaterThanOrEqual(3);
@@ -375,7 +352,6 @@ test('Enter Miami 1986 waits for a slow splash video while the music is ready', 
   const videoGate = await holdAsset(page, '**/assets/media/splash-video.mp4');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   await expect.poll(videoGate.wasRequested, { timeout: 5000 }).toBe(true);
   await expect.poll(
@@ -430,7 +406,6 @@ test('Try again retries failed splash video and music without reloading the page
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#intro-screen')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#splash-screen')).toBeVisible({ timeout: 12_000 });
   const retryButton = page.locator('#retry-splash-btn');
   await expect(retryButton).toBeVisible({ timeout: 7000 });
@@ -501,7 +476,7 @@ function getMusicStateForRetry(page) {
   });
 }
 
-test('Tap to start plays the splash music during the intro and keeps it playing on the loading screen', async ({ page }) => {
+test('Intro starts on its own, a tap starts the blocked splash music during the intro, and it keeps playing on the loading screen', async ({ page }) => {
   test.setTimeout(35_000);
   await page.addInitScript(() => {
     let gestureActive = false;
@@ -522,18 +497,18 @@ test('Tap to start plays the splash music during the intro and keeps it playing 
   });
 
   await page.goto('/');
-  await expect(page.locator('#start-boot-btn')).toBeVisible();
-  await expect(page.locator('#intro-credits')).toBeHidden();
+  await expect(page.locator('#start-boot-btn')).toHaveCount(0);
+  await expect(page.locator('#intro-credits')).toBeVisible();
 
-  // With no tap, the intro waits and the music stays off.
-  await page.waitForTimeout(600);
+  // With no tap, the intro types on its own and the browser blocks the music.
+  await expect(page.locator('#intro-text-1')).not.toHaveText('', { timeout: 2000 });
   expect(await page.evaluate(() => {
     const music = document.getElementById('splash-music');
     return { paused: music.paused, state: bootMusicState, introStarted: bootIntroStarted };
-  })).toEqual({ paused: true, state: 'off', introStarted: false });
+  })).toEqual({ paused: true, state: 'blocked', introStarted: true });
 
-  // The tap starts the music unmuted inside the gesture, so it plays during the intro.
-  await page.locator('#start-boot-btn').click();
+  // A tap during the intro starts the music unmuted inside the gesture, so it plays during the intro.
+  await page.locator('#intro-screen').click({ position: { x: 30, y: 300 } });
   await expect.poll(() => page.evaluate(() => {
     const music = document.getElementById('splash-music');
     return !music.paused && !music.muted && music.currentTime > 0 && bootMusicState === 'playing';

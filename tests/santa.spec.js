@@ -85,8 +85,6 @@ test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all
   await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: false });
 
   await page.goto('/');
-  await expect(page.locator('#start-boot-btn')).toBeVisible();
-  await page.locator('#start-boot-btn').click();
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 25_000 });
   await page.locator('#enter-miami-btn').click();
 
@@ -249,7 +247,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
     const odds38 = getPoliceFightOdds();
     state.weapon = '9mm Handgun';
     const odds9mm = getPoliceFightOdds();
-    state.weapon = 'Shotgun';
+    state.weapon = '12 Gauge Shotgun';
     const oddsShotgun = getPoliceFightOdds();
     state.weapon = 'No Weapon';
     state.cash = 5000;

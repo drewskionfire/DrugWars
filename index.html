@@ -549,7 +549,7 @@
                 <div class="flex items-center gap-2">
                     <svg class="icon text-accentCyan w-5 h-5" aria-hidden="true"><use href="#i-landmark"></use></svg>
                     <div>
-                        <h3 class="text-base font-bold text-slate-100">FIRST BANK OF MIAMI</h3>
+                        <h3 class="text-base font-bold text-slate-100">TRI-AMERICAN CITY BANK</h3>
                         <p id="bank-subtitle" class="text-[10px] text-slate-400">Secure your cash • Earn 5% daily interest</p>
                     </div>
                 </div>
@@ -817,7 +817,8 @@
             <div class="flex-1 space-y-3 overflow-y-auto custom-scroll pr-1">
                 <img id="gun-shop-banner" src="./assets/media/gun-shop.jpg" width="1200" height="800" alt="Gun shop with rifles, handguns, and body armor" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
-                    <div>
+                    <img id="weapon-icon-38" src="./assets/weapon-icons/38-special.png" width="48" height="48" alt="" aria-hidden="true" draggable="false" data-weapon-icon="38" class="w-12 h-12 object-contain shrink-0">
+                    <div class="min-w-0">
                         <h4 class="font-bold text-slate-200 text-sm">.38 Special Revolver</h4>
                         <p class="text-xs text-slate-400">Light defense against muggers</p>
                         <p id="weapon-price-38" class="text-xs text-amber-400 font-bold mt-1">$800</p>
@@ -826,7 +827,8 @@
                 </div>
 
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
-                    <div>
+                    <img id="weapon-icon-9mm" src="./assets/weapon-icons/9mm-handgun.png" width="48" height="48" alt="" aria-hidden="true" draggable="false" data-weapon-icon="9mm" class="w-12 h-12 object-contain shrink-0">
+                    <div class="min-w-0">
                         <h4 class="font-bold text-slate-200 text-sm">9mm Handgun</h4>
                         <p class="text-xs text-slate-400">Reliable firepower</p>
                         <p id="weapon-price-9mm" class="text-xs text-amber-400 font-bold mt-1">$2,200</p>
@@ -835,12 +837,13 @@
                 </div>
 
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
-                    <div>
-                        <h4 class="font-bold text-slate-200 text-sm">Shotgun</h4>
+                    <img id="weapon-icon-shotgun" src="./assets/weapon-icons/12-gauge-shotgun.png" width="48" height="48" alt="" aria-hidden="true" draggable="false" data-weapon-icon="shotgun" class="w-12 h-12 object-contain shrink-0">
+                    <div class="min-w-0">
+                        <h4 class="font-bold text-slate-200 text-sm">12 Gauge Shotgun</h4>
                         <p class="text-xs text-slate-400">High defense in combat encounters</p>
                         <p id="weapon-price-shotgun" class="text-xs text-amber-400 font-bold mt-1">$4,500</p>
                     </div>
-                    <button id="weapon-btn-shotgun" onclick="buyWeapon('Shotgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
+                    <button id="weapon-btn-shotgun" onclick="buyWeapon('12 Gauge Shotgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0">BUY</button>
                 </div>
 
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
@@ -1703,7 +1706,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Gun Shop &amp; Gear</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, and Shotgun ($4,500) 75%. With no weapon, your chance is 15%. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, and 12 Gauge Shotgun ($4,500) 75%. With no weapon, your chance is 15%. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -1866,10 +1869,6 @@
             <!-- Terminal Intro -->
             <div id="intro-screen" class="absolute inset-0 flex items-center justify-center px-5 bg-[#020604]">
                 <div class="intro-scanlines pointer-events-none absolute inset-0" aria-hidden="true"></div>
-                <button id="start-boot-btn" type="button" onclick="startBootIntroWithSound()" class="relative z-20 flex flex-col items-center gap-2 rounded-2xl border border-emerald-300/40 bg-black/60 px-6 py-4 font-mono text-center text-[#d9ffe4] shadow-[0_0_24px_rgba(52,211,153,0.25)] backdrop-blur-sm transition-transform active:scale-95">
-                    <span class="text-sm sm:text-base font-bold uppercase tracking-[0.2em]">Tap to start</span>
-                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">Sound on</span>
-                </button>
                 <div id="intro-credits" class="intro-fade relative z-10 hidden w-full text-center font-mono text-xs sm:text-sm md:text-base text-[#d9ffe4] intro-terminal-glow">
                     <p id="intro-line-1" class="intro-line intro-fade"><span id="intro-text-1"></span><span id="intro-cursor-1" class="intro-cursor" aria-hidden="true">▌</span></p>
                     <p id="intro-line-2" class="intro-line hidden"><span id="intro-text-2"></span><span id="intro-cursor-2" class="intro-cursor" aria-hidden="true">▌</span></p>

@@ -1494,6 +1494,17 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   await expect(banner).toBeVisible();
   await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.locator('#gun-modal .overflow-y-auto > :first-child')).toHaveId('gun-shop-banner');
+  const revolverIcon = page.locator('#weapon-icon-38');
+  await expect(revolverIcon).toBeVisible();
+  await expect.poll(() => revolverIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const handgunIcon = page.locator('#weapon-icon-9mm');
+  await expect(handgunIcon).toBeVisible();
+  await expect.poll(() => handgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const shotgunIcon = page.locator('#weapon-icon-shotgun');
+  await expect(shotgunIcon).toBeVisible();
+  await expect.poll(() => shotgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
+  await expect(shotgunCard).toContainText('12 Gauge Shotgun');
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');
