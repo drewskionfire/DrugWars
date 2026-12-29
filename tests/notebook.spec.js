@@ -360,11 +360,26 @@ test('price watch: set a target, update it, save and reload, remove it, and olde
   await expect(weedCard.locator('[data-watch-chip]')).toHaveCount(0);
   await closeCompare(page);
 
-  // A broken price watch is rejected and a fresh run starts.
+  // A broken price watch is rejected and the automatic backup loads instead.
   await page.evaluate(key => {
     const raw = JSON.parse(localStorage.getItem(key));
     raw.priceWatch = [{ drugId: 'weed', city: 'MIAMI', target: -5 }];
     localStorage.setItem(key, JSON.stringify(raw));
+  }, SAVE_KEY);
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  expect(await page.evaluate(() => state.priceWatch)).toEqual([
+    { drugId: 'weed', city: 'FT. LAUDERDALE', target: 700, metDay: null },
+    { drugId: 'weed', city: 'MIAMI', target: 1, metDay: 1 }
+  ]);
+
+  // With no automatic backup, a broken price watch starts a fresh run.
+  await page.evaluate(key => {
+    const raw = JSON.parse(localStorage.getItem(key));
+    raw.priceWatch = [{ drugId: 'weed', city: 'MIAMI', target: -5 }];
+    localStorage.setItem(key, JSON.stringify(raw));
+    localStorage.removeItem('drugWarsSaveBackup');
   }, SAVE_KEY);
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
