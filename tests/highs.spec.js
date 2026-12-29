@@ -2449,6 +2449,75 @@ test('addiction: a throttled resume shifts the death deadline by the time the ch
   await expect(page.locator('#gameover-title')).toHaveText('WASTED');
 });
 
+test('addiction: a close with no hide event uses the last-seen save to pause the death timer', async ({ page }) => {
+  await becomeAddictedToHeroin(page);
+  // The last-seen save ran one hour ago with 30 seconds left on the death
+  // timer, then the app closed with no hide event.
+  const start = await page.evaluate(() => {
+    const closedAt = Date.now() - 60 * 60 * 1000;
+    state.inventory.heroin = 0;
+    state.addiction.outOfStockSince = closedAt - ADDICTION_DEATH_MS + 30000;
+    state.addiction.lastSeenAt = null;
+    updateUI();
+    // The heartbeat save must not replace the automatic backup.
+    localStorage.setItem('drugWarsSaveBackup', '{"backupMarker":true}');
+    saveAddictionLastSeen(closedAt);
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    return {
+      closedAt,
+      since: state.addiction.outOfStockSince,
+      savedLastAliveAt: saved.addiction.lastAliveAt,
+      savedLastSeenAt: saved.addiction.lastSeenAt,
+      backup: localStorage.getItem('drugWarsSaveBackup'),
+      dead: isPlayerDead,
+    };
+  });
+  expect(start.savedLastAliveAt).toBe(start.closedAt);
+  expect(start.savedLastSeenAt).toBeNull();
+  expect(start.backup).toBe('{"backupMarker":true}');
+  expect(start.dead).toBe(false);
+
+  // Keep the synthetic last-seen save from the old page. The live interval on
+  // the old page could otherwise write a newer time before the reload.
+  await page.addInitScript(({ key, closedAt, deathMs }) => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (!saved || !saved.addiction) return;
+    saved.addiction.outOfStockSince = closedAt - deathMs + 30000;
+    saved.addiction.lastSeenAt = null;
+    saved.addiction.lastAliveAt = closedAt;
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, { key: SAVE_KEY, closedAt: start.closedAt, deathMs: await page.evaluate(() => ADDICTION_DEATH_MS) });
+
+  // Reload with the app visible, as after a crash. The last-seen save moves
+  // the deadline forward by the closed hour, so the run stays alive.
+  await page.reload();
+  await expect(page.locator('#gameover-modal')).toBeHidden();
+  await expect(page.locator('#addiction-warning-modal')).toBeVisible();
+  const reloaded = await page.evaluate(() => ({
+    since: state.addiction.outOfStockSince,
+    lastSeenAt: state.addiction.lastSeenAt,
+    lastAliveAt: state.addiction.lastAliveAt,
+    savedLastSeenAt: JSON.parse(localStorage.getItem('drugWarsSave')).addiction.lastSeenAt,
+    dead: isPlayerDead,
+    now: Date.now(),
+    deathMs: ADDICTION_DEATH_MS,
+  }));
+  expect(reloaded.dead).toBe(false);
+  expect(reloaded.lastSeenAt).toBeNull();
+  expect(reloaded.savedLastSeenAt).toBeNull();
+  expect(reloaded.since - start.since).toBeGreaterThanOrEqual(60 * 60 * 1000 - 5000);
+  expect(reloaded.since - start.since).toBeLessThanOrEqual(60 * 60 * 1000 + 30000);
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeGreaterThan(15000);
+  expect(reloaded.since + reloaded.deathMs - reloaded.now).toBeLessThanOrEqual(31000);
+  expect(reloaded.lastAliveAt).toBeGreaterThanOrEqual(reloaded.now - 5000);
+  expect(reloaded.lastAliveAt).toBeLessThanOrEqual(reloaded.now + 5000);
+
+  // The shifted deadline still ends the run.
+  await page.evaluate(() => checkAddictionTimers(state.addiction.outOfStockSince + ADDICTION_DEATH_MS + 1));
+  await expect(page.locator('#gameover-modal')).toBeVisible();
+  await expect(page.locator('#gameover-title')).toHaveText('WASTED');
+});
+
 test('addiction: a hidden pause survives closing or reloading the app', async ({ page }) => {
   await becomeAddictedToHeroin(page);
   // The app went hidden one hour ago with 30 seconds left on the death timer.

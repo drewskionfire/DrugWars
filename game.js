@@ -517,6 +517,9 @@ const COME_DOWN_PENALTY = 0.10;
 const ADDICTION_STREAK_DAYS = 3;
 const ADDICTION_REMINDER_MS = 20 * 60 * 1000;
 const ADDICTION_DEATH_MS = 10 * 60 * 1000;
+// Save a last-seen time often, so a crash or abrupt close with no hide event
+// still pauses the addiction timers while the app is closed.
+const ADDICTION_LAST_SEEN_SAVE_MS = 5 * 1000;
 
 // High-risk cities carry danger: true. They raise the police raid chance on arrival,
 // make police encounters tougher, and pay a 15% bonus on sales.
@@ -887,7 +890,7 @@ function trackAddictiveDrugUse(drug) {
 
 function becomeAddicted(drug) {
     if (!drug || state.addiction) return;
-    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null, lastSeenAt: null };
+    state.addiction = { drugId: drug.id, lastReminderAt: Date.now(), outOfStockSince: null, lastSeenAt: null, lastAliveAt: Date.now() };
 }
 
 function getAddictionInfo() {
@@ -959,6 +962,7 @@ function syncAddictionPauseState(now = Date.now()) {
         // forward by the paused time.
         if (addictionPauseReasons.has('hidden') && state.addiction && state.addiction.lastSeenAt === null) {
             state.addiction.lastSeenAt = addictionPauseStartedAt;
+            state.addiction.lastAliveAt = addictionPauseStartedAt;
             saveGame();
         }
         return 0;
@@ -969,19 +973,34 @@ function syncAddictionPauseState(now = Date.now()) {
     if (!state.addiction) return 0;
     shiftAddictionDeadlines(pausedMs);
     state.addiction.lastSeenAt = null;
+    state.addiction.lastAliveAt = now;
     addictionPauseSavePending = true;
     return pausedMs;
 }
 
-// After a close or reload during a saved pause, move the deadlines forward by
-// the time since the pause start. If the app is still hidden, the next timer
-// check starts a new hidden pause from now.
+// After a close, crash, or reload, move the deadlines forward by the time
+// since the saved pause start or the last-seen save. If the app is still
+// hidden, the next timer check starts a new hidden pause from now.
 function resumeAddictionHiddenPause(now = Date.now()) {
-    const seenAt = state.addiction?.lastSeenAt;
-    if (typeof seenAt !== 'number') return;
-    shiftAddictionDeadlines(Math.max(0, now - seenAt));
+    if (!state.addiction) return;
+    const seenAt = typeof state.addiction.lastSeenAt === 'number'
+        ? state.addiction.lastSeenAt
+        : state.addiction.lastAliveAt;
+    if (typeof seenAt === 'number') {
+        shiftAddictionDeadlines(Math.max(0, now - seenAt));
+    }
     state.addiction.lastSeenAt = null;
+    state.addiction.lastAliveAt = now;
     saveGame();
+}
+
+// Save the last-seen time on a short interval. If the app closes or crashes
+// with no hide event, the next load moves the deadlines forward by the time
+// since this save, so time while closed cannot kill the player.
+function saveAddictionLastSeen(now = Date.now()) {
+    if (!state.addiction || isPlayerDead) return;
+    state.addiction.lastAliveAt = now;
+    saveGame({ skipBackup: true });
 }
 
 function showAddictionReminder(drug) {
@@ -1587,14 +1606,15 @@ function getSaveSnapshot() {
     };
 }
 
-function saveGame() {
+function saveGame({ skipBackup = false } = {}) {
     try {
         const newSave = JSON.stringify(getSaveSnapshot());
         const currentSave = localStorage.getItem(SAVE_STORAGE_KEY);
         // Keep one automatic backup of the last saved run. Only update it when
         // the save really changes, so an unchanged save does not wipe the older
-        // backup. The backup is the previous good save.
-        if (currentSave !== null && currentSave !== newSave) {
+        // backup. The backup is the previous good save. A background heartbeat
+        // save passes skipBackup so it does not replace the backup.
+        if (!skipBackup && currentSave !== null && currentSave !== newSave) {
             try {
                 localStorage.setItem(SAVE_BACKUP_STORAGE_KEY, currentSave);
             } catch {}
@@ -2641,7 +2661,9 @@ function parseSavedGame(raw) {
         }
         const lastSeenAt = data.addiction.lastSeenAt ?? null;
         if (lastSeenAt !== null && (typeof lastSeenAt !== 'number' || !Number.isFinite(lastSeenAt) || lastSeenAt < 0)) return null;
-        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince, lastSeenAt };
+        const lastAliveAt = data.addiction.lastAliveAt ?? null;
+        if (lastAliveAt !== null && (typeof lastAliveAt !== 'number' || !Number.isFinite(lastAliveAt) || lastAliveAt < 0)) return null;
+        addiction = { drugId: addictionDrug.id, lastReminderAt: data.addiction.lastReminderAt, outOfStockSince, lastSeenAt, lastAliveAt };
     }
     // Older version 3 saves have no shot wound flag. They load without one.
     let shotWound = false;
@@ -8701,5 +8723,6 @@ registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
 setInterval(() => checkAddictionTimers(Date.now()), 1000);
+setInterval(() => saveAddictionLastSeen(Date.now()), ADDICTION_LAST_SEEN_SAVE_MS);
 document.addEventListener('visibilitychange', handleAddictionVisibilityChange);
 
