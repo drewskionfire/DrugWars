@@ -986,6 +986,8 @@ test('factions: hostile status locks the exclusive drug, ambushes on arrival, an
   await page.locator('#nav-guns').click();
   await page.locator('#weapon-btn-38').click();
   await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
+  await expect(page.locator('#gun-modal')).toBeVisible();
+  await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();
 
   // -20 reputation is still Neutral. Carry a drug so defying to Hostile (-40) triggers an ambush.
@@ -1436,6 +1438,8 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#weapon-btn-38').click();
   await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
+  await expect(page.locator('#gun-modal')).toBeVisible();
+  await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();
 
   // Buy one WEED at the deterministic $550 price so inventory loss is observable.
