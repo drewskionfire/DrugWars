@@ -261,11 +261,24 @@ test('police heat saves and reloads, older saves load with no heat, and broken h
   expect(await readHeat(page)).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
   await expect(page.locator('#stat-heat-level')).toHaveText('0 / 5');
 
-  // A broken heat value rejects the save and starts a fresh run.
+  // A broken heat value rejects the save and loads the automatic backup.
   await page.evaluate(key => {
     const raw = JSON.parse(localStorage.getItem(key));
     raw.heat = { FL: 9, GA: 0, TX: 0, AL: 0 };
     localStorage.setItem(key, JSON.stringify(raw));
+  }, SAVE_KEY);
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  expect(await readHeat(page)).toEqual({ FL: 1, GA: 0, TX: 0, AL: 0 });
+
+  // With no automatic backup, a broken heat value starts a fresh run.
+  await page.evaluate(key => {
+    const raw = JSON.parse(localStorage.getItem(key));
+    raw.heat = { FL: 9, GA: 0, TX: 0, AL: 0 };
+    localStorage.setItem(key, JSON.stringify(raw));
+    localStorage.removeItem('drugWarsSaveBackup');
   }, SAVE_KEY);
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();

@@ -1648,11 +1648,14 @@ function saveGame({ skipBackup = false } = {}) {
         // Keep one automatic backup of the last saved run. Only update it when
         // the save really changes, so an unchanged save does not wipe the older
         // backup. The backup is the previous good save. A background heartbeat
-        // save passes skipBackup so it does not replace the backup.
+        // save passes skipBackup so it does not replace the backup. Never copy
+        // an unreadable save into the backup, or the last good backup is lost.
         if (!skipBackup && currentSave !== null && currentSave !== newSave) {
-            try {
-                localStorage.setItem(SAVE_BACKUP_STORAGE_KEY, currentSave);
-            } catch {}
+            if (parseSavedGame(currentSave)) {
+                try {
+                    localStorage.setItem(SAVE_BACKUP_STORAGE_KEY, currentSave);
+                } catch {}
+            }
             // Before a save format change, keep the old raw save as a restore point.
             try {
                 const parsedSave = JSON.parse(currentSave);
@@ -2930,7 +2933,24 @@ function resumeSavedGame() {
             }
         } catch {}
     }
-    const saved = parseSavedGame(raw);
+    let saved = parseSavedGame(raw);
+    if (raw !== null && !saved) {
+        // The main save is unreadable. Load the automatic backup and put it back
+        // in the main slot, so a corrupt save does not lose the run.
+        let backupRaw = null;
+        try {
+            backupRaw = localStorage.getItem(SAVE_BACKUP_STORAGE_KEY);
+        } catch {
+            backupRaw = null;
+        }
+        const backupSaved = parseSavedGame(backupRaw);
+        if (backupSaved) {
+            saved = backupSaved;
+            try {
+                localStorage.setItem(SAVE_STORAGE_KEY, backupRaw);
+            } catch {}
+        }
+    }
     if (!saved) return false;
     if (saved.mode === DAILY_MODE_ID && hasCompletedDailyChallenge(saved.dailyDate)) return false;
 
