@@ -1353,12 +1353,16 @@ function getArmorHealthBonus() {
     return Math.round(ARMOR_HEALTH_BONUS * getCoalEquipmentMultiplier());
 }
 
-function getPoliceFightOdds(mods = getHighModifiers()) {
-    const weapon = WEAPONS.find(item => item.name === state.weapon);
+function getPoliceFightOddsWithWeapon(weaponName, mods = getHighModifiers()) {
+    const weapon = WEAPONS.find(item => item.name === weaponName);
     let base = weapon ? weapon.odds : 0.15;
     if (weapon) base *= getCoalEquipmentMultiplier();
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
     return clamp(base + bonus + mods.fightBonus, 0.05, 0.95);
+}
+
+function getPoliceFightOdds(mods = getHighModifiers()) {
+    return getPoliceFightOddsWithWeapon(state.weapon, mods);
 }
 
 function getFactionFightOdds() {
@@ -1472,9 +1476,9 @@ const RUMOR_TRUE_RATE = 0.7;
 const RUMOR_KINDS = ['cheap', 'high'];
 
 const WEAPONS = [
-    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38' },
-    { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm' },
-    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun' }
+    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38', oddsId: 'weapon-odds-38' },
+    { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm', oddsId: 'weapon-odds-9mm' },
+    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', oddsId: 'weapon-odds-shotgun' }
 ];
 
 function clamp(value, min, max) {
@@ -1485,6 +1489,15 @@ function formatMoney(amount) {
     const value = Math.round(amount);
     const sign = value < 0 ? '-' : '';
     return `${sign}$${Math.abs(value).toLocaleString('en-US')}`;
+}
+
+function formatOddsPercent(value) {
+    return `${Math.round(value * 10000) / 100}%`;
+}
+
+// Text for a disabled BUY button: the exact cash the player is missing.
+function formatShortfallLabel(cost) {
+    return `Need ${formatMoney(cost - state.cash)} more`;
 }
 
 function normalizeQuantity(value, max) {
@@ -6223,6 +6236,7 @@ function getWeaponCost(weapon) {
 
 function renderWeaponShopState() {
     const currentRank = weaponRank(state.weapon);
+    const beforeOdds = getPoliceFightOdds();
 
     WEAPONS.forEach(weapon => {
         const button = document.getElementById(weapon.buttonId);
@@ -6230,6 +6244,15 @@ function renderWeaponShopState() {
         const rank = weaponRank(weapon.name);
         const priceEl = document.getElementById(weapon.priceId);
         if (priceEl) priceEl.textContent = formatMoney(getWeaponCost(weapon));
+        const oddsEl = document.getElementById(weapon.oddsId);
+        if (oddsEl) {
+            const afterOdds = getPoliceFightOddsWithWeapon(weapon.name);
+            const values = document.createElement('span');
+            values.className = 'whitespace-nowrap';
+            values.textContent = `${formatOddsPercent(beforeOdds)} → ${formatOddsPercent(afterOdds)}`;
+            oddsEl.textContent = 'Fight odds: ';
+            oddsEl.append(values);
+        }
 
         if (rank === currentRank) {
             button.textContent = 'OWNED';
@@ -6238,27 +6261,33 @@ function renderWeaponShopState() {
             button.textContent = 'LOWER TIER';
             button.disabled = true;
         } else {
-            button.textContent = 'BUY';
-            button.disabled = state.cash < getWeaponCost(weapon);
+            const cost = getWeaponCost(weapon);
+            const canAfford = state.cash >= cost;
+            button.textContent = canAfford ? 'BUY' : formatShortfallLabel(cost);
+            button.disabled = !canAfford;
         }
     });
 
     const armorBtn = document.getElementById('armor-btn');
     if (armorBtn) {
-        armorBtn.textContent = state.hasArmor ? 'OWNED' : 'BUY';
-        armorBtn.disabled = state.hasArmor || state.cash < ARMOR_COST;
+        const canAffordArmor = state.cash >= ARMOR_COST;
+        armorBtn.textContent = state.hasArmor ? 'OWNED' : (canAffordArmor ? 'BUY' : formatShortfallLabel(ARMOR_COST));
+        armorBtn.disabled = state.hasArmor || !canAffordArmor;
     }
 
     const coatBtn = document.getElementById('coat-btn');
     if (coatBtn) {
         const coatMaxed = state.coatMax >= MAX_COAT_CAPACITY;
-        coatBtn.textContent = coatMaxed ? 'MAXED' : 'BUY';
-        coatBtn.disabled = coatMaxed || state.cash < COAT_UPGRADE_COST;
+        const canAffordCoat = state.cash >= COAT_UPGRADE_COST;
+        coatBtn.textContent = coatMaxed ? 'MAXED' : (canAffordCoat ? 'BUY' : formatShortfallLabel(COAT_UPGRADE_COST));
+        coatBtn.disabled = coatMaxed || !canAffordCoat;
     }
 
     const scentBtn = document.getElementById('scent-spray-btn');
     if (scentBtn) {
-        scentBtn.disabled = state.cash < SCENT_SPRAY_COST;
+        const canAffordScent = state.cash >= SCENT_SPRAY_COST;
+        scentBtn.textContent = canAffordScent ? 'BUY 1' : formatShortfallLabel(SCENT_SPRAY_COST);
+        scentBtn.disabled = !canAffordScent;
     }
 }
 
@@ -6280,9 +6309,8 @@ function buyWeapon(name) {
     state.cash -= cost;
     state.weapon = weapon.name;
     const afterOdds = getPoliceFightOdds();
-    const pct = value => `${Math.round(value * 10000) / 100}%`;
     playGameSound('buy');
-    showGameMessage(`Purchased ${weapon.label}! Fight odds: ${pct(beforeOdds)} → ${pct(afterOdds)}.`, 'success');
+    showGameMessage(`Purchased ${weapon.label}! Fight odds: ${formatOddsPercent(beforeOdds)} → ${formatOddsPercent(afterOdds)}.`, 'success');
     renderWeaponShopState();
     updateUI();
     saveGame();
