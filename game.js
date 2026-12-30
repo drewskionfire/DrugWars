@@ -426,6 +426,7 @@ const MODAL_IDS = [
     'gameover-modal',
     'restart-confirm-modal',
     'retire-confirm-modal',
+    'quit-confirm-modal',
     'addiction-reminder-modal',
     'addiction-warning-modal'
 ];
@@ -7531,6 +7532,27 @@ function retireFreePlay() {
     endGame(false);
 }
 
+function openQuitConfirm() {
+    const modal = document.getElementById('quit-confirm-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    // Focus Cancel so an accidental tap or Enter keeps the game open.
+    document.getElementById('quit-cancel-btn')?.focus({ preventScroll: true });
+}
+
+function closeQuitConfirm() {
+    document.getElementById('quit-confirm-modal')?.classList.add('hidden');
+}
+
+function confirmQuitApp() {
+    saveGame();
+    closeQuitConfirm();
+    quitConfirmed = true;
+    // An installed app can close its own window. A browser tab goes back instead.
+    window.close();
+    history.back();
+}
+
 function restartRun() {
     initGame(state.mode === RUN_MODES.freeplay.id ? DEFAULT_RUN_MODE : state.mode);
 }
@@ -8816,6 +8838,36 @@ function isAppStandalone() {
     return Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
 }
 
+let quitConfirmed = false;
+let backGuardInstalled = false;
+
+function shouldGuardBackButton() {
+    return isAppStandalone() || /Android/i.test(navigator.userAgent || '');
+}
+
+// The Android back button closes an installed app when no history is left.
+// Keep one spare history entry, so Back opens the quit dialog instead.
+function initBackButtonGuard() {
+    if (backGuardInstalled || !shouldGuardBackButton()) return;
+    backGuardInstalled = true;
+    const armGuard = () => {
+        if (!history.state || !history.state.drugWarsBackGuard) {
+            history.pushState({ drugWarsBackGuard: true }, '');
+        }
+    };
+    armGuard();
+    window.addEventListener('popstate', () => {
+        if (quitConfirmed) {
+            // The spare entry is gone. Leave the game start entry too.
+            history.back();
+            return;
+        }
+        // Put the spare entry back, then ask before the app closes.
+        armGuard();
+        openQuitConfirm();
+    });
+}
+
 function isIosDevice() {
     const ua = navigator.userAgent || '';
     return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
@@ -8879,6 +8931,7 @@ initSplashMusic();
 initChristmasTheme();
 initIntroKeyAudio();
 updateInstallAppButton();
+initBackButtonGuard();
 registerServiceWorker();
 startBootSequence();
 setInterval(updateDeviceTime, 30000);
