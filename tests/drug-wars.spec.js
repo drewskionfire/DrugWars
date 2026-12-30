@@ -1544,6 +1544,17 @@ test('street clinic: the clinic banner shows at the top of the clinic modal', as
   await expect(page.locator('#clinic-modal img').first()).toHaveId('clinic-banner');
 });
 
+test('bank: the bank banner shows at the top of the bank modal', async ({ page }) => {
+  await openBank(page);
+  const banner = page.locator('#bank-modal > #bank-banner');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#bank-modal > :nth-child(2)')).toHaveId('bank-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#bank-modal img').first()).toHaveId('bank-banner');
+});
+
 test('avatar: losing a fight shows the shot face, which stays until a clinic visit', async ({ page }) => {
   await restartWithRandom(page, 0.5);
   await triggerRaid(page, 'FT. LAUDERDALE');
