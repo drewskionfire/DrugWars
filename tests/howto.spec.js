@@ -115,7 +115,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry.');
   await expect(modal).toContainText('Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose).');
   await expect(modal).toContainText('Using a different drug replaces the current high.');
-  await expect(modal).toContainText("When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight odds and escape chance drop 10%.");
+  await expect(modal).toContainText("When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight damage and escape chance drop 10%.");
   await expect(modal).toContainText('Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row.');
   await expect(modal).toContainText('While addicted, a reminder comes every 20 minutes to take more.');
   await expect(modal).toContainText('If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends.');
@@ -154,8 +154,11 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('One unit covers 50 drug units.');
   await expect(modal).toContainText('A full 100-slot coat needs 2 units; a full 150-slot coat needs 3 units.');
   await expect(modal).toContainText('Using scent spray on a shipment spends the units needed and makes the shipment succeed.');
-  await expect(modal).toContainText('A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, Uzi ($3,200) 65%, MAC 10 ($3,900) 70%, and 12 Gauge Shotgun ($4,500) 75%.');
-  await expect(modal).toContainText('With no weapon, your chance is 15%.');
+  await expect(modal).toContainText('Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, Uzi ($3,200) 65 damage, MAC 10 ($3,900) 70 damage, and 12 Gauge Shotgun ($4,500) 75 damage.');
+  await expect(modal).toContainText('With no weapon, you have 15 damage.');
+  await expect(modal).toContainText('In a police fight, you win when a roll from 1 to 100 is at or below your damage.');
+  await expect(modal).toContainText('Armor adds 10 damage, a full coat adds 5 damage, and the SMALL TIME perk adds 5 damage.');
+  await expect(modal).toContainText('Some highs add or subtract damage, and a come-down subtracts 10 damage.');
   await expect(modal).toContainText('You can buy only a higher tier than the one you own.');
   await expect(modal).toContainText('Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once.');
   await expect(modal).toContainText('Your coat starts with 100 carry slots.');

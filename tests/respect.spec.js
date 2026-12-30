@@ -297,7 +297,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await expect(page.locator('#weapon-price-mac10')).toHaveText('$3,120');
   await expect(page.locator('#weapon-price-shotgun')).toHaveText('$3,600');
   await page.locator('#weapon-btn-38').click();
-  await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 20% → 45%.', 'success');
+  await expectGameMessage(page, 'Purchased .38 Special Revolver! Damage: 40.', 'success');
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();

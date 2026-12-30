@@ -985,7 +985,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
 test('factions: hostile status locks the exclusive drug, ambushes on arrival, and fights are 2x tougher', async ({ page }) => {
   await page.locator('#nav-guns').click();
   await page.locator('#weapon-btn-38').click();
-  await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
+  await expectGameMessage(page, 'Purchased .38 Special Revolver! Damage: 40.', 'success');
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();
@@ -1437,7 +1437,7 @@ test('raid fight: armed win succeeds; loss takes health, cash, and half of each 
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#weapon-btn-38').click();
-  await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 15% → 40%.', 'success');
+  await expectGameMessage(page, 'Purchased .38 Special Revolver! Damage: 40.', 'success');
   await expect(page.locator('#gun-modal')).toBeVisible();
   await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();
@@ -1525,7 +1525,7 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   await expect(mac10Card).toContainText('MAC 10');
   await expect(mac10Card).toContainText('$3,900');
   await page.locator('#weapon-btn-9mm').click();
-  await expectGameMessage(page, 'Purchased 9mm Handgun! Fight odds: 40% → 55%.', 'success');
+  await expectGameMessage(page, 'Purchased 9mm Handgun! Damage: 55.', 'success');
   await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
   const s = await readState(page);
   expect(s.weapon).toBe('9mm Handgun');
