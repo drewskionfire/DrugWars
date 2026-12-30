@@ -632,6 +632,8 @@ const FACTIONS = [
         state: 'AL',
         name: 'NATIONALIST PATRIOT FRONT',
         description: 'A militant patriot group that runs Alabama\'s drug trade and controls the supply of MOONSHINE. Cheap local labs make speed 15% cheaper, and friends on the police force make raids 10% less likely.',
+        headerImage: './assets/media/patriot-front-header.jpg',
+        headerImageAlt: 'Nationalist Patriot Front member in camo holding a machine gun in front of an American flag',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
         exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
@@ -6658,6 +6660,16 @@ function renderFactionState() {
     if (stateLabel) stateLabel.textContent = `${stateName} STATE FACTION`;
     const description = document.getElementById('faction-description');
     if (description) description.textContent = faction.description || '';
+    const headerImage = document.getElementById('faction-header-image');
+    if (headerImage) {
+        if (faction.headerImage) {
+            if (headerImage.getAttribute('src') !== faction.headerImage) headerImage.src = faction.headerImage;
+            headerImage.alt = faction.headerImageAlt || '';
+            headerImage.classList.remove('hidden');
+        } else {
+            headerImage.classList.add('hidden');
+        }
+    }
     const repText = document.getElementById('faction-rep-text');
     if (repText) repText.textContent = `${reputation} / ${FACTION_MAX_REPUTATION}`;
 
