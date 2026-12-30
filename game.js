@@ -8,9 +8,13 @@ const START_COAT_CAPACITY = 100;
 const MAX_COAT_CAPACITY = 150;
 const COAT_UPGRADE_COST = 3000;
 const COAT_UPGRADE_AMOUNT = 50;
-// A fully reinforced coat (150 slots) gives +5% police fight odds.
-// Armor gives +10% police fight odds (see ARMOR_FIGHT_ODDS_BONUS).
-const COAT_FIGHT_ODDS_BONUS = 0.05;
+// A gun's Damage stat is the base damage in a police fight. Armor adds 10
+// damage, a fully reinforced coat (150 slots) adds 5 damage, and highs and
+// respect perks add or subtract points (see getPoliceFightDamageWithLoadout).
+const UNARMED_FIGHT_DAMAGE = 15;
+const MIN_FIGHT_DAMAGE = 5;
+const MAX_FIGHT_DAMAGE = 95;
+const COAT_FIGHT_DAMAGE_BONUS = 5;
 const SCENT_SPRAY_COST = 100;
 // One scent spray unit covers 50 drug units, the same size as one coat upgrade.
 // A full starting coat (100 slots) needs 2 units. A full upgraded coat (150
@@ -22,8 +26,8 @@ const LARGE_LOAD_UNITS = 50;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
-// Armor gives +10% police fight odds. Coal boosts armor, so the bonus grows by 20% with Coal.
-const ARMOR_FIGHT_ODDS_BONUS = 0.10;
+// Armor gives +10 fight damage. Coal boosts armor, so the bonus grows by 20% with Coal.
+const ARMOR_FIGHT_DAMAGE_BONUS = 10;
 const CLINIC_COST = 1500;
 // The Rehab Center is a button option in the Street Clinic. Each program
 // cures an addiction, charges cash, passes its days, and sets health. Health
@@ -1358,23 +1362,30 @@ function getArmorHealthBonus() {
     return Math.round(ARMOR_HEALTH_BONUS * getCoalEquipmentMultiplier());
 }
 
-// Police fight odds for a weapon and gear loadout. Any loadout field that is
-// left out uses the saved state, so a card can preview one gear change.
-function getPoliceFightOddsWithLoadout(loadout = {}, mods = getHighModifiers()) {
+// Police fight damage for a weapon and gear loadout. A gun's Damage stat is
+// the base. A police fight is won when a roll from 1 to 100 is at or below
+// this damage. Any loadout field that is left out uses the saved state, so a
+// card can preview one gear change.
+function getPoliceFightDamageWithLoadout(loadout = {}, mods = getHighModifiers()) {
     const weaponName = 'weapon' in loadout ? loadout.weapon : state.weapon;
     const hasArmor = 'hasArmor' in loadout ? loadout.hasArmor : state.hasArmor;
     const coatMax = 'coatMax' in loadout ? loadout.coatMax : state.coatMax;
     const weapon = WEAPONS.find(item => item.name === weaponName);
-    let base = weapon ? weapon.odds : 0.15;
-    if (weapon) base *= getCoalEquipmentMultiplier();
-    const armorBonus = hasArmor ? ARMOR_FIGHT_ODDS_BONUS * getCoalEquipmentMultiplier() : 0;
-    const coatBonus = coatMax >= MAX_COAT_CAPACITY ? COAT_FIGHT_ODDS_BONUS : 0;
-    const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS : 0;
-    return clamp(base + armorBonus + coatBonus + bonus + mods.fightBonus, 0.05, 0.95);
+    let damage = weapon ? weapon.damage : UNARMED_FIGHT_DAMAGE;
+    if (weapon) damage *= getCoalEquipmentMultiplier();
+    const armorBonus = hasArmor ? ARMOR_FIGHT_DAMAGE_BONUS * getCoalEquipmentMultiplier() : 0;
+    const coatBonus = coatMax >= MAX_COAT_CAPACITY ? COAT_FIGHT_DAMAGE_BONUS : 0;
+    const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS * 100 : 0;
+    return clamp(damage + armorBonus + coatBonus + bonus + mods.fightBonus * 100, MIN_FIGHT_DAMAGE, MAX_FIGHT_DAMAGE);
 }
 
-function getPoliceFightOddsWithWeapon(weaponName, mods = getHighModifiers()) {
-    return getPoliceFightOddsWithLoadout({ weapon: weaponName }, mods);
+function getPoliceFightDamage(mods = getHighModifiers()) {
+    return getPoliceFightDamageWithLoadout({}, mods);
+}
+
+// Chance to win a police fight, from the fight damage.
+function getPoliceFightOddsWithLoadout(loadout = {}, mods = getHighModifiers()) {
+    return getPoliceFightDamageWithLoadout(loadout, mods) / 100;
 }
 
 function getPoliceFightOdds(mods = getHighModifiers()) {
@@ -1492,12 +1503,12 @@ const RUMOR_TRUE_RATE = 0.7;
 const RUMOR_KINDS = ['cheap', 'high'];
 
 const WEAPONS = [
-    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, odds: 0.40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38', oddsId: 'weapon-odds-38' },
-    { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm', oddsId: 'weapon-odds-9mm' },
-    { name: 'Uzi', label: 'Uzi', cost: 3200, odds: 0.65, buttonId: 'weapon-btn-uzi', priceId: 'weapon-price-uzi', oddsId: 'weapon-odds-uzi' },
-    { name: 'MAC 10', label: 'MAC 10', cost: 3900, odds: 0.70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', oddsId: 'weapon-odds-mac10' },
-    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', oddsId: 'weapon-odds-shotgun' },
-    { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, odds: 0.80, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', oddsId: 'weapon-odds-sxp' }
+    { name: '.38 Special', label: '.38 Special Revolver', cost: 800, damage: 40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38', damageId: 'weapon-damage-38' },
+    { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, damage: 55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm', damageId: 'weapon-damage-9mm' },
+    { name: 'Uzi', label: 'Uzi', cost: 3200, damage: 65, buttonId: 'weapon-btn-uzi', priceId: 'weapon-price-uzi', damageId: 'weapon-damage-uzi' },
+    { name: 'MAC 10', label: 'MAC 10', cost: 3900, damage: 70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', damageId: 'weapon-damage-mac10' },
+    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, damage: 75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', damageId: 'weapon-damage-shotgun' },
+    { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, damage: 80, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', damageId: 'weapon-damage-sxp' }
 ];
 
 function clamp(value, min, max) {
@@ -5606,7 +5617,7 @@ function policeAction(choice, notice = '') {
         }
         finishPoliceEncounter();
     } else if (choice === 'fight') {
-        if (gameRandom() < getPoliceFightOdds()) {
+        if (gameRandom() * 100 < getPoliceFightDamage()) {
             playGameSound('win');
             showGameMessage(`With your ${state.weapon}, you outgunned the patrol and escaped into the city!`, 'success');
             addRespect(POLICE_FIGHT_RESPECT);
@@ -6313,7 +6324,8 @@ function renderWeaponShopState() {
         const rank = weaponRank(weapon.name);
         const priceEl = document.getElementById(weapon.priceId);
         if (priceEl) priceEl.textContent = formatMoney(getWeaponCost(weapon));
-        renderOddsLine(document.getElementById(weapon.oddsId), beforeOdds, getPoliceFightOddsWithWeapon(weapon.name));
+        const damageEl = document.getElementById(weapon.damageId);
+        if (damageEl) damageEl.textContent = `Damage: ${weapon.damage}`;
 
         if (rank === currentRank) {
             button.textContent = 'OWNED';
@@ -6369,12 +6381,10 @@ function buyWeapon(name) {
         return;
     }
 
-    const beforeOdds = getPoliceFightOdds();
     state.cash -= cost;
     state.weapon = weapon.name;
-    const afterOdds = getPoliceFightOdds();
     playGameSound('buy');
-    showGameMessage(`Purchased ${weapon.label}! Fight odds: ${formatOddsPercent(beforeOdds)} → ${formatOddsPercent(afterOdds)}.`, 'success');
+    showGameMessage(`Purchased ${weapon.label}! Damage: ${weapon.damage}.`, 'success');
     renderWeaponShopState();
     updateUI();
     saveGame();

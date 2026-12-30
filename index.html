@@ -826,7 +826,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">.38 Special Revolver</h4>
                         <p class="text-xs text-slate-400">Light defense against muggers</p>
                         <p id="weapon-price-38" class="text-xs text-amber-400 font-bold mt-1">$800</p>
-                        <p id="weapon-odds-38" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 40%</p>
+                        <p id="weapon-damage-38" class="text-xs text-cyan-300 font-bold mt-1">Damage: 40</p>
                     </div>
                     <button id="weapon-btn-38" onclick="buyWeapon('.38 Special')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -837,7 +837,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">9mm Handgun</h4>
                         <p class="text-xs text-slate-400">Reliable firepower</p>
                         <p id="weapon-price-9mm" class="text-xs text-amber-400 font-bold mt-1">$2,200</p>
-                        <p id="weapon-odds-9mm" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 55%</p>
+                        <p id="weapon-damage-9mm" class="text-xs text-cyan-300 font-bold mt-1">Damage: 55</p>
                     </div>
                     <button id="weapon-btn-9mm" onclick="buyWeapon('9mm Handgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -848,7 +848,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">Uzi</h4>
                         <p class="text-xs text-slate-400">Fast-firing submachine gun</p>
                         <p id="weapon-price-uzi" class="text-xs text-amber-400 font-bold mt-1">$3,200</p>
-                        <p id="weapon-odds-uzi" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 65%</p>
+                        <p id="weapon-damage-uzi" class="text-xs text-cyan-300 font-bold mt-1">Damage: 65</p>
                     </div>
                     <button id="weapon-btn-uzi" onclick="buyWeapon('Uzi')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -859,7 +859,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">MAC 10</h4>
                         <p class="text-xs text-slate-400">Compact submachine gun</p>
                         <p id="weapon-price-mac10" class="text-xs text-amber-400 font-bold mt-1">$3,900</p>
-                        <p id="weapon-odds-mac10" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 70%</p>
+                        <p id="weapon-damage-mac10" class="text-xs text-cyan-300 font-bold mt-1">Damage: 70</p>
                     </div>
                     <button id="weapon-btn-mac10" onclick="buyWeapon('MAC 10')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -870,7 +870,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">12 Gauge Shotgun</h4>
                         <p class="text-xs text-slate-400">High defense in combat encounters</p>
                         <p id="weapon-price-shotgun" class="text-xs text-amber-400 font-bold mt-1">$4,500</p>
-                        <p id="weapon-odds-shotgun" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 75%</p>
+                        <p id="weapon-damage-shotgun" class="text-xs text-cyan-300 font-bold mt-1">Damage: 75</p>
                     </div>
                     <button id="weapon-btn-shotgun" onclick="buyWeapon('12 Gauge Shotgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -881,7 +881,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">SXP 20 Gauge Tactical Shotgun</h4>
                         <p class="text-xs text-slate-400">Top-tier pump shotgun</p>
                         <p id="weapon-price-sxp" class="text-xs text-amber-400 font-bold mt-1">$5,500</p>
-                        <p id="weapon-odds-sxp" class="text-xs text-cyan-300 font-bold mt-1">Fight odds: 15% → 80%</p>
+                        <p id="weapon-damage-sxp" class="text-xs text-cyan-300 font-bold mt-1">Damage: 80</p>
                     </div>
                     <button id="weapon-btn-sxp" onclick="buyWeapon('SXP 20 Gauge Tactical Shotgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
@@ -1743,12 +1743,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">Drug Highs</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight odds and escape chance drop 10%. Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row. While addicted, a reminder comes every 20 minutes to take more. If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends. Only a Rehab Center can cure an addiction; open the Street Clinic and tap REHAB CENTER to choose a program. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">Buying a drug does not get you high. Open the Trap House and tap TEST YOUR STASH to use 1 unit of a drug you carry. Each high gives a bonus and a downside and lasts its listed days. Each day spent, by travel or a checkup, uses 1 high day. Your avatar stays stoned while the high lasts. Using the same drug again while its high is active is weaker: 50% effect at dose 2 and 25% effect at dose 3 (the max dose). Using a different drug replaces the current high. When a high ends, you have a come-down for that drug's listed come-down days (1 day for every drug): fight damage and escape chance drop 10%. Highly addictive drugs (marked HIGHLY ADDICTIVE on the trade sheet and in TEST YOUR STASH) can make you Addicted if you use them 3 or more days in a row. While addicted, a reminder comes every 20 minutes to take more. If you run out of the drug, a warning gives you 10 minutes to buy more or reach a Rehab Center; if you do not, your health drops to 0 and the run ends. Only a Rehab Center can cure an addiction; open the Street Clinic and tap REHAB CENTER to choose a program. Drug downsides never lower health below 1. The trade screen shows each drug's high. Sale-price highs pay in other cities, not in the city where the high started. Buy-price highs cut buy prices in every city, so local sales also pay the local buy price while they last. The danger bonus does not apply to a local sale that pays the local buy price. A high that raises the raid chance does not raise it in a state where the local faction protects you from police. Other highs can still lower the raid chance there. You can cure an active high at the Street Clinic for cash only; no day passes, and the fee depends on the drug and your level.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Gun Shop &amp; Gear</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, Uzi ($3,200) 65%, MAC 10 ($3,900) 70%, 12 Gauge Shotgun ($4,500) 75%, and SXP 20 Gauge Tactical Shotgun ($5,500) 80%. With no weapon, your chance is 15%. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, Uzi ($3,200) 65 damage, MAC 10 ($3,900) 70 damage, 12 Gauge Shotgun ($4,500) 75 damage, and SXP 20 Gauge Tactical Shotgun ($5,500) 80 damage. With no weapon, you have 15 damage. In a police fight, you win when a roll from 1 to 100 is at or below your damage. Armor adds 10 damage, a full coat adds 5 damage, and the SMALL TIME perk adds 5 damage. Some highs add or subtract damage, and a come-down subtracts 10 damage. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
