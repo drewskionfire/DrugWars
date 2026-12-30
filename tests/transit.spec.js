@@ -111,7 +111,7 @@ test('travel with drugs in a Friendly state skips police raids and faction ambus
 test('defying a faction with no drugs turns it Hostile without an ambush', async ({ page }) => {
   await page.evaluate(() => {
     const faction = getFactionForLocation('MIAMI');
-    state.reputation[faction.state] = -20;
+    state.reputation[faction.state] = -19;
     updateUI();
   });
   await page.locator('#faction-panel-btn').click();
@@ -129,7 +129,7 @@ test('defying a faction with no drugs turns it Hostile without an ambush', async
     status: getFactionStatusForLocation('MIAMI'),
     health: state.health,
   }));
-  expect(s).toEqual({ reputation: -40, status: 'Hostile', health: 100 });
+  expect(s).toEqual({ reputation: -39, status: 'Hostile', health: 100 });
 });
 
 test('transit modal opens on cross-state travel with drugs', async ({ page }) => {
