@@ -1513,6 +1513,10 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const shotgunIcon = page.locator('#weapon-icon-shotgun');
   await expect(shotgunIcon).toBeVisible();
   await expect.poll(() => shotgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const sxpIcon = page.locator('#weapon-icon-sxp');
+  await expect(sxpIcon).toBeVisible();
+  await expect.poll(() => sxpIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await sxpIcon.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 512, height: 512 });
   const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
   await expect(shotgunCard).toContainText('12 Gauge Shotgun');
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
@@ -1524,6 +1528,9 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const mac10Card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-mac10') });
   await expect(mac10Card).toContainText('MAC 10');
   await expect(mac10Card).toContainText('$3,900');
+  const sxpCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-sxp') });
+  await expect(sxpCard).toContainText('SXP 20 Gauge Tactical Shotgun');
+  await expect(sxpCard).toContainText('$5,500');
   await page.locator('#weapon-btn-9mm').click();
   await expectGameMessage(page, 'Purchased 9mm Handgun! Damage: 55.', 'success');
   await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
