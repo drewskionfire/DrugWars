@@ -4496,6 +4496,21 @@ function selectRunMode(modeId) {
     renderRunModePicker();
 }
 
+// Only the active modal receives taps. The other overlays stay inert.
+function setModalInertState(activeModal) {
+    if (!activeModal?.parentElement) return;
+    for (const el of activeModal.parentElement.children) {
+        el.inert = el !== activeModal;
+    }
+}
+
+function clearModalInertState(modal) {
+    if (!modal?.parentElement) return;
+    for (const el of modal.parentElement.children) {
+        el.inert = false;
+    }
+}
+
 function openHowToPlay(forHelp = false) {
     const modal = document.getElementById('howto-modal');
     if (!modal) return;
@@ -4524,9 +4539,7 @@ function openHowToPlay(forHelp = false) {
             return item;
         }));
     }
-    for (const el of modal.parentElement.children) {
-        if (el !== modal) el.inert = true;
-    }
+    setModalInertState(modal);
     modal.classList.remove('hidden');
     document.getElementById('howto-start-btn')?.focus({ preventScroll: true });
 }
@@ -4536,9 +4549,7 @@ function dismissHowToPlay() {
     if (!modal) return;
     howToPlayForHelp = false;
     modal.classList.add('hidden');
-    for (const el of modal.parentElement.children) {
-        if (el !== modal) el.inert = false;
-    }
+    clearModalInertState(modal);
     try {
         localStorage.setItem(HOW_TO_SEEN_STORAGE_KEY, '1');
     } catch {}
@@ -9497,13 +9508,23 @@ function retireFreePlay() {
 function openQuitConfirm() {
     const modal = document.getElementById('quit-confirm-modal');
     if (!modal) return;
+    // The How To Play screen marks other overlays inert. Take over so taps work.
+    setModalInertState(modal);
     modal.classList.remove('hidden');
     // Focus Cancel so an accidental tap or Enter keeps the game open.
     document.getElementById('quit-cancel-btn')?.focus({ preventScroll: true });
 }
 
 function closeQuitConfirm() {
-    document.getElementById('quit-confirm-modal')?.classList.add('hidden');
+    const modal = document.getElementById('quit-confirm-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    const howto = document.getElementById('howto-modal');
+    if (howto && !howto.classList.contains('hidden')) {
+        setModalInertState(howto);
+    } else {
+        clearModalInertState(modal);
+    }
 }
 
 function confirmQuitApp() {
