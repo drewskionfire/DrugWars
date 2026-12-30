@@ -610,6 +610,8 @@ const FACTIONS = [
         state: 'FL',
         name: 'FLORIDA CARTEL',
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
+        headerImage: './assets/media/florida-cartel-header.jpg',
+        headerImageAlt: 'Florida Cartel members in camouflage holding rifles in a field of dry grass before a forest',
         exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {

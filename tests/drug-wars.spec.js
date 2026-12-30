@@ -551,7 +551,13 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await expect(page.locator('#faction-modal-title')).toHaveText('FLORIDA CARTEL');
   await expect(page.locator('#faction-modal-state')).toHaveText('FLORIDA STATE FACTION');
   await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
-  await expect(page.locator('#faction-header-image')).toBeHidden();
+  await expect(page.locator('#faction-header-image')).toBeVisible();
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('src', './assets/media/florida-cartel-header.jpg');
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('alt', 'Florida Cartel members in camouflage holding rifles in a field of dry grass before a forest');
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('faction-header-image');
+    return img.complete && img.naturalWidth > 0;
+  })).toBe(true);
   await expect(page.locator('#faction-rep-text')).toHaveText('0');
   await expect(page.locator('#faction-exclusive-name')).toContainText('PURE FLAKE');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$32,000 high retail');
