@@ -3958,6 +3958,8 @@ function updateUI() {
     document.getElementById('stat-coat').textContent = `${usedSlots} / ${state.coatMax}`;
     document.getElementById('stat-health').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('stat-weapon').textContent = state.weapon;
+    const statDamage = document.getElementById('stat-damage');
+    if (statDamage) statDamage.textContent = `Damage: ${getPoliceFightDamage()}`;
     document.getElementById('market-modal-subtitle').textContent = `${state.location} • Coat: ${usedSlots} / ${state.coatMax} • Cash: ${formatMoney(state.cash)}`;
     document.getElementById('compare-modal-subtitle').textContent = `All ${LOCATION_NAMES.length} cities in ${Object.keys(STATE_NAMES).length} states • Day ${state.day} prices`;
 
@@ -5559,6 +5561,8 @@ function triggerPoliceRaid() {
         heatEl.textContent = `${STATE_NAMES[stateCode] || stateCode} ${heat} / ${HEAT_MAX}${heat > 0 ? ` (+${percent}% raid)` : ''}`;
     }
     const runBtn = document.getElementById('police-run-btn');
+    const fightBtn = document.getElementById('police-fight-btn');
+    if (fightBtn) fightBtn.textContent = `FIGHT BACK (${Math.round(getPoliceFightOdds() * 100)}% Success)`;
     const bribeBtn = document.getElementById('police-bribe-btn');
     const bribeCost = getPoliceBribeCost(state.location);
     if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getPoliceEscapeChance(state.location) * 100)}% Success)`;
@@ -6485,6 +6489,8 @@ function triggerFactionAttack() {
     document.getElementById('faction-attack-cash').textContent = formatMoney(state.cash);
     const runBtn = document.getElementById('faction-run-btn');
     if (runBtn) runBtn.textContent = `TRY TO RUN (${Math.round(getFactionEscapeChance(state.location) * 100)}% Success)`;
+    const fightBtn = document.getElementById('faction-fight-btn');
+    if (fightBtn) fightBtn.textContent = `FIGHT BACK (${Math.round(getFactionFightOdds() * 100)}% Success, 2X TOUGHER)`;
     const payBtn = document.getElementById('faction-pay-btn');
     if (payBtn) {
         payBtn.textContent = `PAY FINE (${formatMoney(FACTION_AMBUSH_FINE)})`;
