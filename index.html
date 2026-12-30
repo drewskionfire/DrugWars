@@ -438,6 +438,8 @@
                 </button>
             </div>
 
+            <img id="market-banner" src="./assets/media/market.jpg" width="1200" height="800" alt="Banknotes, powder, and syringes on a dark surface" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg shrink-0 mb-2">
+
             <div id="market-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-1">
                 <!-- Drug cards dynamically injected here -->
             </div>
@@ -557,6 +559,8 @@
                     <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
                 </button>
             </div>
+
+            <img id="bank-banner" src="./assets/media/bank.jpg" width="1200" height="800" alt="Bank vault with tellers and stacks of cash" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
 
             <div class="grid grid-cols-2 gap-3 card-3d p-3 rounded-xl">
                 <div class="text-center">
@@ -836,6 +840,28 @@
                         <p id="weapon-damage-9mm" class="text-xs text-cyan-300 font-bold mt-1">Damage: 55</p>
                     </div>
                     <button id="weapon-btn-9mm" onclick="buyWeapon('9mm Handgun')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
+                </div>
+
+                <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
+                    <img id="weapon-icon-uzi" src="./assets/weapon-icons/uzi.png" width="48" height="48" alt="" aria-hidden="true" draggable="false" data-weapon-icon="uzi" class="w-12 h-12 object-contain shrink-0">
+                    <div class="min-w-0">
+                        <h4 class="font-bold text-slate-200 text-sm">Uzi</h4>
+                        <p class="text-xs text-slate-400">Fast-firing submachine gun</p>
+                        <p id="weapon-price-uzi" class="text-xs text-amber-400 font-bold mt-1">$3,200</p>
+                        <p id="weapon-damage-uzi" class="text-xs text-cyan-300 font-bold mt-1">Damage: 65</p>
+                    </div>
+                    <button id="weapon-btn-uzi" onclick="buyWeapon('Uzi')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
+                </div>
+
+                <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
+                    <img id="weapon-icon-mac10" src="./assets/weapon-icons/mac-10.png" width="48" height="48" alt="" aria-hidden="true" draggable="false" data-weapon-icon="mac10" class="w-12 h-12 object-contain shrink-0">
+                    <div class="min-w-0">
+                        <h4 class="font-bold text-slate-200 text-sm">MAC 10</h4>
+                        <p class="text-xs text-slate-400">Compact submachine gun</p>
+                        <p id="weapon-price-mac10" class="text-xs text-amber-400 font-bold mt-1">$3,900</p>
+                        <p id="weapon-damage-mac10" class="text-xs text-cyan-300 font-bold mt-1">Damage: 70</p>
+                    </div>
+                    <button id="weapon-btn-mac10" onclick="buyWeapon('MAC 10')" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY</button>
                 </div>
 
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
@@ -1711,7 +1737,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Gun Shop &amp; Gear</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, and 12 Gauge Shotgun ($4,500) 75 damage. With no weapon, you have 15 damage. In a police fight, you win when a roll from 1 to 100 is at or below your damage. Armor adds 10 damage, a full coat adds 5 damage, and the SMALL TIME perk adds 5 damage. Some highs add or subtract damage, and a come-down subtracts 10 damage. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The Gun Shop sells weapons, armor, coat upgrades, and scent spray. Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, Uzi ($3,200) 65 damage, MAC 10 ($3,900) 70 damage, and 12 Gauge Shotgun ($4,500) 75 damage. With no weapon, you have 15 damage. In a police fight, you win when a roll from 1 to 100 is at or below your damage. Armor adds 10 damage, a full coat adds 5 damage, and the SMALL TIME perk adds 5 damage. Some highs add or subtract damage, and a come-down subtracts 10 damage. You can buy only a higher tier than the one you own. Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once. Your coat starts with 100 carry slots. A Reinforced Trenchcoat ($3,000) adds 50 carry slots once, up to 150 slots.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

@@ -1504,6 +1504,12 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const handgunIcon = page.locator('#weapon-icon-9mm');
   await expect(handgunIcon).toBeVisible();
   await expect.poll(() => handgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const uziIcon = page.locator('#weapon-icon-uzi');
+  await expect(uziIcon).toBeVisible();
+  await expect.poll(() => uziIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const mac10Icon = page.locator('#weapon-icon-mac10');
+  await expect(mac10Icon).toBeVisible();
+  await expect.poll(() => mac10Icon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   const shotgunIcon = page.locator('#weapon-icon-shotgun');
   await expect(shotgunIcon).toBeVisible();
   await expect.poll(() => shotgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -1512,6 +1518,12 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');
+  const uziCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-uzi') });
+  await expect(uziCard).toContainText('Uzi');
+  await expect(uziCard).toContainText('$3,200');
+  const mac10Card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-mac10') });
+  await expect(mac10Card).toContainText('MAC 10');
+  await expect(mac10Card).toContainText('$3,900');
   await page.locator('#weapon-btn-9mm').click();
   await expectGameMessage(page, 'Purchased 9mm Handgun! Damage: 55.', 'success');
   await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
@@ -1530,6 +1542,30 @@ test('street clinic: the clinic banner shows at the top of the clinic modal', as
   await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
   await expect(page.locator('#clinic-modal img').first()).toHaveId('clinic-banner');
+});
+
+test('bank: the bank banner shows at the top of the bank modal', async ({ page }) => {
+  await openBank(page);
+  const banner = page.locator('#bank-modal > #bank-banner');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#bank-modal > :nth-child(2)')).toHaveId('bank-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#bank-modal img').first()).toHaveId('bank-banner');
+});
+
+test('street market: the market banner shows at the top of the street market modal', async ({ page }) => {
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  const banner = page.locator('#street-market-modal > #market-banner');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#street-market-modal > :nth-child(2)')).toHaveId('market-banner');
+  await expect(banner).toBeVisible();
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#street-market-modal img').first()).toHaveId('market-banner');
+  await expect(page.locator('#market-list > div')).toHaveCount(12);
 });
 
 test('avatar: losing a fight shows the shot face, which stays until a clinic visit', async ({ page }) => {

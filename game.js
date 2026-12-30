@@ -1505,6 +1505,8 @@ const RUMOR_KINDS = ['cheap', 'high'];
 const WEAPONS = [
     { name: '.38 Special', label: '.38 Special Revolver', cost: 800, damage: 40, buttonId: 'weapon-btn-38', priceId: 'weapon-price-38', damageId: 'weapon-damage-38' },
     { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, damage: 55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm', damageId: 'weapon-damage-9mm' },
+    { name: 'Uzi', label: 'Uzi', cost: 3200, damage: 65, buttonId: 'weapon-btn-uzi', priceId: 'weapon-price-uzi', damageId: 'weapon-damage-uzi' },
+    { name: 'MAC 10', label: 'MAC 10', cost: 3900, damage: 70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', damageId: 'weapon-damage-mac10' },
     { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, damage: 75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', damageId: 'weapon-damage-shotgun' }
 ];
 
