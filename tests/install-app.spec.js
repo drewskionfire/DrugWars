@@ -217,6 +217,7 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     '/assets/rehab-icons/island.jpg',
     '/assets/media/clinic.jpg',
     '/assets/media/bank.jpg',
+    '/assets/media/market.jpg',
   ]));
 
   await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
