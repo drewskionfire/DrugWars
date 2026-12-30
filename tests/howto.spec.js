@@ -154,7 +154,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('One unit covers 50 drug units.');
   await expect(modal).toContainText('A full 100-slot coat needs 2 units; a full 150-slot coat needs 3 units.');
   await expect(modal).toContainText('Using scent spray on a shipment spends the units needed and makes the shipment succeed.');
-  await expect(modal).toContainText('Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, Uzi ($3,200) 65 damage, MAC 10 ($3,900) 70 damage, 12 Gauge Shotgun ($4,500) 75 damage, and SXP 20 Gauge Tactical Shotgun ($5,500) 90 damage.');
+  await expect(modal).toContainText('Each gun has a Damage stat: .38 Special ($800) 40 damage, 9mm Handgun ($2,200) 55 damage, Uzi ($3,200) 65 damage, MAC 10 ($3,900) 70 damage, 12 Gauge Shotgun ($4,500) 75 damage, SXP 20 Gauge Tactical Shotgun ($5,500) 90 damage, and Colt M16 Rifle ($6,500) 95 damage.');
   await expect(modal).toContainText('With no weapon, you have 15 damage.');
   await expect(modal).toContainText('In a police fight, you win when a roll from 1 to 100 is at or below your damage.');
   await expect(modal).toContainText('Armor adds 10 damage, a full coat adds 5 damage, and the SMALL TIME perk adds 5 damage.');

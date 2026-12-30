@@ -1508,7 +1508,8 @@ const WEAPONS = [
     { name: 'Uzi', label: 'Uzi', cost: 3200, damage: 65, buttonId: 'weapon-btn-uzi', priceId: 'weapon-price-uzi', damageId: 'weapon-damage-uzi' },
     { name: 'MAC 10', label: 'MAC 10', cost: 3900, damage: 70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', damageId: 'weapon-damage-mac10' },
     { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, damage: 75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', damageId: 'weapon-damage-shotgun' },
-    { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, damage: 90, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', damageId: 'weapon-damage-sxp' }
+    { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, damage: 90, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', damageId: 'weapon-damage-sxp' },
+    { name: 'Colt M16 Rifle', label: 'Colt M16 Rifle', cost: 6500, damage: 95, buttonId: 'weapon-btn-m16', priceId: 'weapon-price-m16', damageId: 'weapon-damage-m16' }
 ];
 
 function clamp(value, min, max) {

@@ -255,10 +255,12 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
     const oddsShotgun = getPoliceFightOdds();
     state.weapon = 'SXP 20 Gauge Tactical Shotgun';
     const oddsSxp = getPoliceFightOdds();
+    state.weapon = 'Colt M16 Rifle';
+    const oddsM16 = getPoliceFightOdds();
     state.weapon = 'No Weapon';
     state.cash = 5000;
     buyArmor();
-    return { noWeapon, odds38, odds9mm, oddsUzi, oddsMac10, oddsShotgun, oddsSxp, armorBonus: getArmorHealthBonus(), maxHealth: state.maxHealth };
+    return { noWeapon, odds38, odds9mm, oddsUzi, oddsMac10, oddsShotgun, oddsSxp, oddsM16, armorBonus: getArmorHealthBonus(), maxHealth: state.maxHealth };
   });
   expect(bonus.noWeapon).toBeCloseTo(0.15, 5);
   expect(bonus.odds38).toBeCloseTo(0.48, 5);
@@ -268,6 +270,8 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
   expect(bonus.oddsShotgun).toBeCloseTo(0.9, 5);
   // The SXP damage reaches 108 with Coal, which is clamped to the 95 damage cap.
   expect(bonus.oddsSxp).toBeCloseTo(0.95, 5);
+  // The M16 already sits at 95 damage, the cap.
+  expect(bonus.oddsM16).toBeCloseTo(0.95, 5);
   expect(bonus.armorBonus).toBe(60);
   expect(bonus.maxHealth).toBe(160);
 
