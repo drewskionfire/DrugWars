@@ -263,9 +263,12 @@
                     <span class="text-slate-400 font-medium">HP:</span>
                     <span id="stat-health" class="font-bold text-rose-400 whitespace-nowrap">100/100</span>
                 </div>
-                <div class="flex items-center gap-1 justify-end">
-                    <svg class="icon w-3.5 h-3.5 text-accentCyan" aria-hidden="true"><use href="#i-shield"></use></svg>
-                    <span id="stat-weapon" class="font-bold text-slate-300 truncate">No Weapon</span>
+                <div class="flex items-center gap-1 justify-end min-w-0">
+                    <svg class="icon w-3.5 h-3.5 text-accentCyan shrink-0" aria-hidden="true"><use href="#i-shield"></use></svg>
+                    <div class="min-w-0 text-right leading-tight">
+                        <span id="stat-weapon" class="block font-bold text-slate-300 truncate">No Weapon</span>
+                        <span id="stat-damage" class="block text-[9px] font-bold text-amber-300 whitespace-nowrap">Damage: 15</span>
+                    </div>
                 </div>
             </div>
 
@@ -961,8 +964,8 @@
                 <button id="police-run-btn" onclick="policeAction('run')" class="btn-3d btn-3d-amber w-full py-3.5 text-slate-950 font-black rounded-2xl text-xs tracking-wider uppercase">
                     TRY TO RUN (60% Success)
                 </button>
-                <button onclick="policeAction('fight')" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider uppercase">
-                    FIGHT BACK
+                <button id="police-fight-btn" onclick="policeAction('fight')" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider uppercase">
+                    FIGHT BACK (15% Success)
                 </button>
                 <button id="police-bribe-btn" onclick="policeAction('bribe')" class="btn-3d btn-3d-slate w-full py-3.5 text-slate-200 font-black rounded-2xl text-xs tracking-wider uppercase">
                     BRIBE COPS ($1,500)
@@ -1067,7 +1070,7 @@
                     PAY FINE ($2,000)
                 </button>
                 <button id="faction-fight-btn" onclick="factionAction('fight')" class="btn-3d btn-3d-rose w-full py-3.5 text-white font-black rounded-2xl text-xs tracking-wider uppercase">
-                    FIGHT BACK (2X TOUGHER)
+                    FIGHT BACK (7% Success, 2X TOUGHER)
                 </button>
             </div>
         </div>
