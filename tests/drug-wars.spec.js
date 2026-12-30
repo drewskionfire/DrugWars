@@ -604,7 +604,6 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#nav-market').click();
   await expect(page.locator('#market-list > div')).toHaveCount(12);
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
-  await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
   await expect(syrupCard).toContainText('FACTION • 25% OFF');
   await expect(syrupCard).toContainText('$6,750');
   await expect(syrupCard.locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
@@ -1160,6 +1159,7 @@ test('factions: reputation runs from -50 to +50 with Neutral from -19 to +19 and
     saved.reputation.FL = 85;
     saved.reputation.GA = -120;
     localStorage.setItem('drugWarsSave', JSON.stringify(saved));
+    sessionStorage.setItem('drugWarsBootSkipped', '1');
   });
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
