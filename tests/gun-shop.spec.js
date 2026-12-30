@@ -84,13 +84,17 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#gun-modal')).toBeVisible();
     await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('OWNED');
-    // $2,500 left, Uzi costs $3,200, MAC 10 costs $3,900, and the shotgun costs $4,500: the disabled buttons show the shortfall.
+    // $2,500 left, Uzi costs $3,200, MAC 10 costs $3,900, the shotgun costs $4,500, the SXP costs $5,500, and the M16 costs $6,500: the disabled buttons show the shortfall.
     await expect(page.locator('#weapon-btn-uzi')).toHaveText('Need $700 more');
     await expect(page.locator('#weapon-btn-uzi')).toBeDisabled();
     await expect(page.locator('#weapon-btn-mac10')).toHaveText('Need $1,400 more');
     await expect(page.locator('#weapon-btn-mac10')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,000 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $3,000 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $4,000 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
     await expect(page.locator('#stat-cash')).toHaveText('$2,500');
 
@@ -143,6 +147,10 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-uzi')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $4,300 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $5,300 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $6,300 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#armor-btn')).toHaveText('Need $1,300 more');
     await expect(page.locator('#armor-btn')).toBeDisabled();
     await expect(page.locator('#coat-btn')).toHaveText('Need $2,800 more');
@@ -165,8 +173,14 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-damage-uzi')).toHaveText('Damage: 65');
     await expect(page.locator('#weapon-damage-mac10')).toHaveText('Damage: 70');
     await expect(page.locator('#weapon-damage-shotgun')).toHaveText('Damage: 75');
+    await expect(page.locator('#weapon-damage-sxp')).toHaveText('Damage: 90');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
     const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
     await expect(shotgunCard).toContainText('Damage: 75');
+    const sxpCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-sxp') });
+    await expect(sxpCard).toContainText('Damage: 90');
+    const m16Card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-m16') });
+    await expect(m16Card).toContainText('Damage: 100');
 
     // The armor card shows +10% fight odds and the coat card shows +5% fight odds.
     await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 15% → 25%');
@@ -187,6 +201,10 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-mac10')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $3,500 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $4,500 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $5,500 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#armor-btn')).toHaveText('Need $500 more');
     await expect(page.locator('#armor-btn')).toBeDisabled();
     await expect(page.locator('#coat-btn')).toHaveText('Need $2,000 more');
@@ -212,6 +230,8 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-uzi')).toHaveText('BUY');
     await expect(page.locator('#weapon-btn-mac10')).toHaveText('BUY');
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('BUY');
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('BUY');
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('BUY');
     await expect(page.locator('#armor-btn')).toHaveText('BUY');
     await expect(page.locator('#coat-btn')).toHaveText('BUY');
     await expect(page.locator('#scent-spray-btn')).toHaveText('BUY 1');
@@ -225,6 +245,8 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-damage-uzi')).toHaveText('Damage: 65');
     await expect(page.locator('#weapon-damage-mac10')).toHaveText('Damage: 70');
     await expect(page.locator('#weapon-damage-shotgun')).toHaveText('Damage: 75');
+    await expect(page.locator('#weapon-damage-sxp')).toHaveText('Damage: 90');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
     await expect(page.locator('#weapon-btn-38')).toHaveText('OWNED');
     await expect(page.locator('#stat-cash')).toHaveText('$9,200');
     await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 40% → 50%');
@@ -260,6 +282,10 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-mac10')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,600 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $3,400 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $4,200 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
   });
 
   test('gun damage sets the police fight outcome', async ({ page }) => {
@@ -310,11 +336,15 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-uzi')).toHaveText('OWNED');
     await expect(page.locator('#weapon-btn-uzi')).toBeDisabled();
-    // $1,800 left, MAC 10 costs $3,900 and the shotgun costs $4,500: the disabled buttons show the shortfall.
+    // $1,800 left, MAC 10 costs $3,900, the shotgun costs $4,500, the SXP costs $5,500, and the M16 costs $6,500: the disabled buttons show the shortfall.
     await expect(page.locator('#weapon-btn-mac10')).toHaveText('Need $2,100 more');
     await expect(page.locator('#weapon-btn-mac10')).toBeDisabled();
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $2,700 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $3,700 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $4,700 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#stat-weapon')).toHaveText('Uzi');
     await expect(page.locator('#stat-cash')).toHaveText('$1,800');
     const saved = await page.evaluate(() => ({ cash: state.cash, weapon: state.weapon }));
@@ -338,12 +368,72 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-uzi')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-mac10')).toHaveText('OWNED');
     await expect(page.locator('#weapon-btn-mac10')).toBeDisabled();
-    // $1,100 left, shotgun costs $4,500: the disabled button shows the shortfall.
+    // $1,100 left, shotgun costs $4,500, the SXP costs $5,500, and the M16 costs $6,500: the disabled buttons show the shortfall.
     await expect(page.locator('#weapon-btn-shotgun')).toHaveText('Need $3,400 more');
     await expect(page.locator('#weapon-btn-shotgun')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('Need $4,400 more');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $5,400 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#stat-weapon')).toHaveText('MAC 10');
     await expect(page.locator('#stat-cash')).toHaveText('$1,100');
     const saved = await page.evaluate(() => ({ cash: state.cash, weapon: state.weapon }));
     expect(saved).toEqual({ cash: 1100, weapon: 'MAC 10' });
+  });
+
+  test('buying the SXP 20 Gauge Tactical Shotgun makes it the owned weapon and keeps the M16 as the next tier', async ({ page }) => {
+    await page.evaluate(() => {
+      state.cash = 6000;
+      updateUI();
+      saveGame();
+    });
+    await page.locator('#nav-guns').click();
+    await expect(page.locator('#gun-modal')).toBeVisible();
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('BUY');
+    await page.locator('#weapon-btn-sxp').click();
+    await expectGameMessage(page, 'Purchased SXP 20 Gauge Tactical Shotgun! Damage: 90.', 'success');
+    await expect(page.locator('#gun-modal')).toBeVisible();
+    await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-uzi')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-mac10')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('OWNED');
+    await expect(page.locator('#weapon-btn-sxp')).toBeDisabled();
+    // $500 left, the M16 costs $6,500: the disabled button shows the shortfall.
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('Need $6,000 more');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
+    await expect(page.locator('#stat-weapon')).toHaveText('SXP 20 Gauge Tactical Shotgun');
+    await expect(page.locator('#stat-cash')).toHaveText('$500');
+    await expect(page.locator('#weapon-damage-sxp')).toHaveText('Damage: 90');
+    const saved = await page.evaluate(() => ({ cash: state.cash, weapon: state.weapon }));
+    expect(saved).toEqual({ cash: 500, weapon: 'SXP 20 Gauge Tactical Shotgun' });
+  });
+
+  test('buying the Colt M16 Rifle makes it the owned weapon and marks every other gun as a lower tier', async ({ page }) => {
+    await page.evaluate(() => {
+      state.cash = 7000;
+      updateUI();
+      saveGame();
+    });
+    await page.locator('#nav-guns').click();
+    await expect(page.locator('#gun-modal')).toBeVisible();
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('BUY');
+    await page.locator('#weapon-btn-m16').click();
+    await expectGameMessage(page, 'Purchased Colt M16 Rifle! Damage: 100.', 'success');
+    await expect(page.locator('#gun-modal')).toBeVisible();
+    await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-9mm')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-uzi')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-mac10')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-shotgun')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-sxp')).toHaveText('LOWER TIER');
+    await expect(page.locator('#weapon-btn-m16')).toHaveText('OWNED');
+    await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
+    await expect(page.locator('#stat-weapon')).toHaveText('Colt M16 Rifle');
+    await expect(page.locator('#stat-cash')).toHaveText('$500');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
+    const saved = await page.evaluate(() => ({ cash: state.cash, weapon: state.weapon }));
+    expect(saved).toEqual({ cash: 500, weapon: 'Colt M16 Rifle' });
   });
 });
