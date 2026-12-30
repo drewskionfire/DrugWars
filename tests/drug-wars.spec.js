@@ -1566,6 +1566,20 @@ test('street clinic: the clinic banner shows at the top of the clinic modal', as
   await expect(page.locator('#clinic-modal img').first()).toHaveId('clinic-banner');
 });
 
+test('loan shark: the Moe header image shows at the top of the shark modal', async ({ page }) => {
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  const banner = page.locator('#shark-modal > #shark-header-image');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#shark-modal > :nth-child(2)')).toHaveId('shark-header-image');
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveAttribute('src', './assets/media/moe-loan-shark-header.jpg');
+  await expect(banner).toHaveAttribute('alt', 'Moe, an older man in a blue cardigan and glasses, rests his chin on his hand at a green newsstand window');
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#shark-modal img').first()).toHaveId('shark-header-image');
+});
+
 test('bank: the bank banner shows at the top of the bank modal', async ({ page }) => {
   await openBank(page);
   const banner = page.locator('#bank-modal > #bank-banner');
