@@ -52,6 +52,8 @@ const CORE_ASSETS = [
     './assets/media/clinic.jpg',
     './assets/media/bank.jpg',
     './assets/media/market.jpg',
+    './assets/media/patriot-front-header.jpg',
+    './assets/media/moe-loan-shark-header.jpg',
     './assets/media/alabama-postcard.jpg',
     './assets/media/florida-postcard.jpg',
     './assets/media/georgia-postcard.jpg',

@@ -551,6 +551,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await expect(page.locator('#faction-modal-title')).toHaveText('FLORIDA CARTEL');
   await expect(page.locator('#faction-modal-state')).toHaveText('FLORIDA STATE FACTION');
   await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
+  await expect(page.locator('#faction-header-image')).toBeHidden();
   await expect(page.locator('#faction-rep-text')).toHaveText('0 / 100');
   await expect(page.locator('#faction-exclusive-name')).toContainText('PURE FLAKE');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$32,000 high retail');
@@ -785,6 +786,13 @@ test('factions: Nationalist Patriot Front cuts speed prices and police raids in 
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal-title')).toHaveText('NATIONALIST PATRIOT FRONT');
   await expect(page.locator('#faction-modal-state')).toHaveText('ALABAMA STATE FACTION');
+  await expect(page.locator('#faction-header-image')).toBeVisible();
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('src', './assets/media/patriot-front-header.jpg');
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('alt', 'Nationalist Patriot Front member in camo holding a machine gun in front of an American flag');
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('faction-header-image');
+    return img.complete && img.naturalWidth > 0;
+  })).toBe(true);
   await expect(page.locator('#faction-description')).toContainText('A militant patriot group that runs Alabama');
   await expect(page.locator('#faction-exclusive-name')).toContainText('MOONSHINE');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$12,000 high retail');
@@ -1556,6 +1564,20 @@ test('street clinic: the clinic banner shows at the top of the clinic modal', as
   await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
   await expect(page.locator('#clinic-modal img').first()).toHaveId('clinic-banner');
+});
+
+test('loan shark: the Moe header image shows at the top of the shark modal', async ({ page }) => {
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  const banner = page.locator('#shark-modal > #shark-header-image');
+  await expect(banner).toHaveCount(1);
+  await expect(page.locator('#shark-modal > :nth-child(2)')).toHaveId('shark-header-image');
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveAttribute('src', './assets/media/moe-loan-shark-header.jpg');
+  await expect(banner).toHaveAttribute('alt', 'Moe, an older man in a blue cardigan and glasses, rests his chin on his hand at a green newsstand window');
+  await expect.poll(() => banner.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await banner.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }))).toEqual({ width: 1200, height: 800 });
+  await expect(page.locator('#shark-modal img').first()).toHaveId('shark-header-image');
 });
 
 test('bank: the bank banner shows at the top of the bank modal', async ({ page }) => {
