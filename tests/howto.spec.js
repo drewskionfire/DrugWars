@@ -154,7 +154,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('One unit covers 50 drug units.');
   await expect(modal).toContainText('A full 100-slot coat needs 2 units; a full 150-slot coat needs 3 units.');
   await expect(modal).toContainText('Using scent spray on a shipment spends the units needed and makes the shipment succeed.');
-  await expect(modal).toContainText('A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, and 12 Gauge Shotgun ($4,500) 75%.');
+  await expect(modal).toContainText('A weapon raises your chance to win a police fight: .38 Special ($800) 40%, 9mm Handgun ($2,200) 55%, Uzi ($3,200) 65%, and 12 Gauge Shotgun ($4,500) 75%.');
   await expect(modal).toContainText('With no weapon, your chance is 15%.');
   await expect(modal).toContainText('You can buy only a higher tier than the one you own.');
   await expect(modal).toContainText('Kevlar Body Armor ($1,500) adds 50 max HP and 50 health once.');

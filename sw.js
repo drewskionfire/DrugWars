@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.23';
+const CACHE_NAME = 'drug-wars-v3.26.24';
 
 const CORE_ASSETS = [
     './',
@@ -40,6 +40,7 @@ const CORE_ASSETS = [
     './assets/rehab-icons/island.jpg',
     './assets/weapon-icons/38-special.png',
     './assets/weapon-icons/9mm-handgun.png',
+    './assets/weapon-icons/uzi.png',
     './assets/weapon-icons/12-gauge-shotgun.png',
     './fonts/inter-latin.woff2',
     './fonts/oswald-latin.woff2',
