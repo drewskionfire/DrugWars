@@ -596,13 +596,17 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
     tx: getFactionReputation(getFactionForLocation('DALLAS')),
     al: getFactionReputation(getFactionForLocation('HUNTSVILLE')),
   }))).toEqual({ ga: 20, fl: 0, tx: 0, al: 0 });
+  // +20 reaches Friendly in Georgia, so its exclusive drug drops to 25% off.
+  await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
+  await expect(page.locator('#faction-rep-text')).toHaveText('+20');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
   await expect(page.locator('#market-list > div')).toHaveCount(12);
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
   await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
-  await expect(syrupCard).toContainText('$9,000');
+  await expect(syrupCard).toContainText('FACTION • 25% OFF');
+  await expect(syrupCard).toContainText('$6,750');
   await expect(syrupCard.locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
   await expect(page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' })).toHaveCount(0);
   await syrupCard.getByRole('button', { name: 'BUY', exact: true }).click();
