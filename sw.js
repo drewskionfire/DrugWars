@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.30';
+const CACHE_NAME = 'drug-wars-v3.26.31';
 
 const CORE_ASSETS = [
     './',

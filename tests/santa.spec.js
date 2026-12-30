@@ -266,7 +266,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
   expect(bonus.oddsUzi).toBeCloseTo(0.78, 5);
   expect(bonus.oddsMac10).toBeCloseTo(0.84, 5);
   expect(bonus.oddsShotgun).toBeCloseTo(0.9, 5);
-  // The SXP damage reaches 96 with Coal, which is clamped to the 95 damage cap.
+  // The SXP damage reaches 108 with Coal, which is clamped to the 95 damage cap.
   expect(bonus.oddsSxp).toBeCloseTo(0.95, 5);
   expect(bonus.armorBonus).toBe(60);
   expect(bonus.maxHealth).toBe(160);
