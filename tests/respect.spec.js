@@ -284,7 +284,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   expect(s.cash).toBe(725);
   expect(s.respect).toBe(150);
 
-  // HEAVY HITTER: guns cost 20% less: $640, $1,760, $2,560, and $3,600.
+  // HEAVY HITTER: guns cost 20% less: $640, $1,760, $2,560, $3,120, and $3,600.
   await page.evaluate(() => { state.respect = 300; state.cash = 1000; updateUI(); });
   await expect(page.locator('#stat-rank')).toHaveText('HEAVY HITTER');
   await expect(page.locator('#stat-respect')).toHaveText('300 / 600');
@@ -294,6 +294,7 @@ test('HUSTLER, CONNECT, HEAVY HITTER, and KINGPIN perks apply in play', async ({
   await expect(page.locator('#weapon-price-38')).toHaveText('$640');
   await expect(page.locator('#weapon-price-9mm')).toHaveText('$1,760');
   await expect(page.locator('#weapon-price-uzi')).toHaveText('$2,560');
+  await expect(page.locator('#weapon-price-mac10')).toHaveText('$3,120');
   await expect(page.locator('#weapon-price-shotgun')).toHaveText('$3,600');
   await page.locator('#weapon-btn-38').click();
   await expectGameMessage(page, 'Purchased .38 Special Revolver! Fight odds: 20% → 45%.', 'success');
