@@ -1504,6 +1504,9 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const handgunIcon = page.locator('#weapon-icon-9mm');
   await expect(handgunIcon).toBeVisible();
   await expect.poll(() => handgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const uziIcon = page.locator('#weapon-icon-uzi');
+  await expect(uziIcon).toBeVisible();
+  await expect.poll(() => uziIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   const shotgunIcon = page.locator('#weapon-icon-shotgun');
   await expect(shotgunIcon).toBeVisible();
   await expect.poll(() => shotgunIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -1512,6 +1515,9 @@ test('gun shop: the 9mm weapon uses the name 9mm Handgun in the shop, popup, and
   const card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-9mm') });
   await expect(card).toContainText('9mm Handgun');
   await expect(card).not.toContainText('9mm Pistol');
+  const uziCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-uzi') });
+  await expect(uziCard).toContainText('Uzi');
+  await expect(uziCard).toContainText('$3,200');
   await page.locator('#weapon-btn-9mm').click();
   await expectGameMessage(page, 'Purchased 9mm Handgun! Fight odds: 40% → 55%.', 'success');
   await expect(page.locator('#stat-weapon')).toHaveText('9mm Handgun');
