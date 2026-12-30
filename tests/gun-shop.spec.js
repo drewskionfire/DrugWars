@@ -174,13 +174,13 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-damage-mac10')).toHaveText('Damage: 70');
     await expect(page.locator('#weapon-damage-shotgun')).toHaveText('Damage: 75');
     await expect(page.locator('#weapon-damage-sxp')).toHaveText('Damage: 90');
-    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 95');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
     const shotgunCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-shotgun') });
     await expect(shotgunCard).toContainText('Damage: 75');
     const sxpCard = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-sxp') });
     await expect(sxpCard).toContainText('Damage: 90');
     const m16Card = page.locator('#gun-modal .card-3d').filter({ has: page.locator('#weapon-btn-m16') });
-    await expect(m16Card).toContainText('Damage: 95');
+    await expect(m16Card).toContainText('Damage: 100');
 
     // The armor card shows +10% fight odds and the coat card shows +5% fight odds.
     await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 15% → 25%');
@@ -246,7 +246,7 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-damage-mac10')).toHaveText('Damage: 70');
     await expect(page.locator('#weapon-damage-shotgun')).toHaveText('Damage: 75');
     await expect(page.locator('#weapon-damage-sxp')).toHaveText('Damage: 90');
-    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 95');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
     await expect(page.locator('#weapon-btn-38')).toHaveText('OWNED');
     await expect(page.locator('#stat-cash')).toHaveText('$9,200');
     await expect(page.locator('#armor-odds')).toHaveText('Fight odds: 40% → 50%');
@@ -420,7 +420,7 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#gun-modal')).toBeVisible();
     await expect(page.locator('#weapon-btn-m16')).toHaveText('BUY');
     await page.locator('#weapon-btn-m16').click();
-    await expectGameMessage(page, 'Purchased Colt M16 Rifle! Damage: 95.', 'success');
+    await expectGameMessage(page, 'Purchased Colt M16 Rifle! Damage: 100.', 'success');
     await expect(page.locator('#gun-modal')).toBeVisible();
     await expect(page.locator('#weapon-btn-38')).toHaveText('LOWER TIER');
     await expect(page.locator('#weapon-btn-9mm')).toHaveText('LOWER TIER');
@@ -432,7 +432,7 @@ test.describe('gun shop stays open during a visit', () => {
     await expect(page.locator('#weapon-btn-m16')).toBeDisabled();
     await expect(page.locator('#stat-weapon')).toHaveText('Colt M16 Rifle');
     await expect(page.locator('#stat-cash')).toHaveText('$500');
-    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 95');
+    await expect(page.locator('#weapon-damage-m16')).toHaveText('Damage: 100');
     const saved = await page.evaluate(() => ({ cash: state.cash, weapon: state.weapon }));
     expect(saved).toEqual({ cash: 500, weapon: 'Colt M16 Rifle' });
   });

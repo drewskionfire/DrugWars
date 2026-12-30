@@ -270,8 +270,8 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
   expect(bonus.oddsShotgun).toBeCloseTo(0.9, 5);
   // The SXP damage reaches 108 with Coal, which is clamped to the 95 damage cap.
   expect(bonus.oddsSxp).toBeCloseTo(0.95, 5);
-  // The M16 already sits at 95 damage, the cap.
-  expect(bonus.oddsM16).toBeCloseTo(0.95, 5);
+  // The M16 reaches 100 damage with its own cap, so it wins every police fight.
+  expect(bonus.oddsM16).toBeCloseTo(1, 5);
   expect(bonus.armorBonus).toBe(60);
   expect(bonus.maxHealth).toBe(160);
 

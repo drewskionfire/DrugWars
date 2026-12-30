@@ -13,6 +13,9 @@ const COAT_UPGRADE_AMOUNT = 50;
 // respect perks add or subtract points (see getPoliceFightDamageWithLoadout).
 const UNARMED_FIGHT_DAMAGE = 15;
 const MIN_FIGHT_DAMAGE = 5;
+// Every gun is capped at 95 damage, except the Colt M16 Rifle, which has its
+// own cap of 100. At 100 damage the M16 wins every police fight unless a
+// come-down lowers the damage.
 const MAX_FIGHT_DAMAGE = 95;
 const COAT_FIGHT_DAMAGE_BONUS = 5;
 const SCENT_SPRAY_COST = 100;
@@ -1376,7 +1379,8 @@ function getPoliceFightDamageWithLoadout(loadout = {}, mods = getHighModifiers()
     const armorBonus = hasArmor ? ARMOR_FIGHT_DAMAGE_BONUS * getCoalEquipmentMultiplier() : 0;
     const coatBonus = coatMax >= MAX_COAT_CAPACITY ? COAT_FIGHT_DAMAGE_BONUS : 0;
     const bonus = hasRespectPerk(1) ? RESPECT_PERKS.FIGHT_ODDS * 100 : 0;
-    return clamp(damage + armorBonus + coatBonus + bonus + mods.fightBonus * 100, MIN_FIGHT_DAMAGE, MAX_FIGHT_DAMAGE);
+    const fightCap = weapon && weapon.fightDamageCap ? weapon.fightDamageCap : MAX_FIGHT_DAMAGE;
+    return clamp(damage + armorBonus + coatBonus + bonus + mods.fightBonus * 100, MIN_FIGHT_DAMAGE, fightCap);
 }
 
 function getPoliceFightDamage(mods = getHighModifiers()) {
@@ -1509,7 +1513,7 @@ const WEAPONS = [
     { name: 'MAC 10', label: 'MAC 10', cost: 3900, damage: 70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', damageId: 'weapon-damage-mac10' },
     { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, damage: 75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', damageId: 'weapon-damage-shotgun' },
     { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, damage: 90, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', damageId: 'weapon-damage-sxp' },
-    { name: 'Colt M16 Rifle', label: 'Colt M16 Rifle', cost: 6500, damage: 95, buttonId: 'weapon-btn-m16', priceId: 'weapon-price-m16', damageId: 'weapon-damage-m16' }
+    { name: 'Colt M16 Rifle', label: 'Colt M16 Rifle', cost: 6500, damage: 100, fightDamageCap: 100, buttonId: 'weapon-btn-m16', priceId: 'weapon-price-m16', damageId: 'weapon-damage-m16' }
 ];
 
 function clamp(value, min, max) {
