@@ -1908,6 +1908,26 @@
             </div>
         </div>
 
+        <!-- Quit Confirmation Modal -->
+        <div id="quit-confirm-modal" class="hidden absolute inset-0 bg-[#060913]/90 backdrop-blur-sm z-[85] flex flex-col justify-center items-center p-4" role="dialog" aria-modal="true" aria-labelledby="quit-confirm-title" aria-describedby="quit-confirm-desc">
+            <div class="w-full card-3d rounded-2xl p-4 space-y-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="#i-x"></use></svg>
+                    </div>
+                    <div>
+                        <h2 id="quit-confirm-title" class="text-base font-extrabold text-slate-100 tracking-wide uppercase">QUIT GAME?</h2>
+                        <p class="text-[10px] text-slate-400">Close the game.</p>
+                    </div>
+                </div>
+                <p id="quit-confirm-desc" class="text-[11px] text-slate-300 leading-snug">Your progress is saved on this device. Quit now?</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="quit-cancel-btn" type="button" onclick="closeQuitConfirm()" class="btn-3d btn-3d-slate w-full py-3 text-slate-200 font-extrabold rounded-xl text-xs tracking-wider uppercase">CANCEL</button>
+                    <button id="quit-confirm-btn" type="button" onclick="confirmQuitApp()" class="btn-3d btn-3d-rose w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">QUIT</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Destination Travel Postcard Overlay -->
         <div id="travel-postcard-modal" class="hidden absolute inset-0 z-[55] bg-[#060913] flex flex-col items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Destination travel postcard">
             <div id="travel-postcard-frame" class="relative w-full max-w-sm rounded-2xl overflow-hidden border-2 border-slate-950 shadow-2xl">
