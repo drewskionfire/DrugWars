@@ -994,12 +994,29 @@
 
             <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
                 <img id="faction-header-image" width="1200" height="800" alt="" draggable="false" class="hidden w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
-                <div class="card-3d rounded-xl p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                        <p class="text-[10px] text-slate-400 font-bold uppercase">Standing</p>
-                        <p class="text-[10px] text-slate-400 mt-0.5">Reputation: <span id="faction-rep-text" class="text-slate-200 font-bold">0 / 100</span></p>
+                <div class="card-3d rounded-xl p-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-[10px] text-slate-400 font-bold uppercase">Standing</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Reputation: <span id="faction-rep-text" class="text-slate-200 font-bold">0</span></p>
+                        </div>
+                        <span id="faction-modal-status" class="text-xs font-extrabold px-2.5 py-1 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">Neutral</span>
                     </div>
-                    <span id="faction-modal-status" class="text-xs font-extrabold px-2.5 py-1 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/40">Neutral</span>
+                    <div id="faction-rep-scale" class="mt-3" role="img" aria-label="Faction reputation 0 on a scale from -50 Hostile to +50 Friendly">
+                        <div class="relative h-2 rounded-full bg-slate-900">
+                            <div class="absolute inset-0 rounded-full overflow-hidden flex" aria-hidden="true">
+                                <div class="w-[30%] bg-rose-500/70 border-r border-slate-950/60"></div>
+                                <div class="w-[40%] bg-amber-500/70 border-r border-slate-950/60"></div>
+                                <div class="w-[30%] bg-emerald-500/70"></div>
+                            </div>
+                            <div id="faction-rep-marker" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-4 rounded-full border-2 border-slate-950 shadow bg-amber-300" style="left: 50%"></div>
+                        </div>
+                        <div class="flex justify-between text-[9px] font-bold text-slate-500 mt-1 leading-tight" aria-hidden="true">
+                            <span class="text-rose-400/80">-50 HOSTILE</span>
+                            <span>0</span>
+                            <span class="text-emerald-400/80">+50 FRIENDLY</span>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="card-3d rounded-xl p-3.5">
@@ -1026,7 +1043,7 @@
 
                 <div class="card-3d rounded-xl p-3.5">
                     <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Faction Favor</p>
-                    <p id="faction-favor-text" class="text-xs text-slate-300 leading-snug">Reach Friendly status (+30 rep) to earn a hot price tip and a one-time favor job.</p>
+                    <p id="faction-favor-text" class="text-xs text-slate-300 leading-snug">Reach Friendly status (+20 rep) to earn a hot price tip and a one-time favor job.</p>
                 </div>
 
                 <div class="space-y-2 pt-1">
@@ -1770,7 +1787,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, and the NATIONALIST PATRIOT FRONT runs Alabama. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Reputation is tracked for each faction. At +30 rep they become Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. At -30 rep they become Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, and the NATIONALIST PATRIOT FRONT runs Alabama. Each state has one faction and one exclusive drug. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Each faction has a reputation from -50 to +50, shown as a colored bar in the faction panel and Trap House. From -19 to +19 the faction is Neutral. At -20 or lower it is Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. At +20 or higher it is Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. Their exclusive drug is 25% off. Sell goods in other states for full price. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">

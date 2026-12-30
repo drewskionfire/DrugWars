@@ -185,11 +185,11 @@ test('winning a police fight adds 5 respect, and losing a fight adds none', asyn
 test('winning a faction fight adds 10 respect', async ({ page }) => {
   await page.goto('/');
 
-  // Defying from -20 pushes the Florida Cartel to Hostile (-40) and starts an ambush.
+  // Defying from -19 pushes the Florida Cartel to Hostile (-39) and starts an ambush.
   // Carry a drug so the Hostile ambush applies.
   await page.evaluate(() => {
     const faction = getFactionForLocation('MIAMI');
-    state.reputation[faction.state] = -20;
+    state.reputation[faction.state] = -19;
     state.inventory.weed = 1;
     state.costBasis.weed = 0;
     updateUI();

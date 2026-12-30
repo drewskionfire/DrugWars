@@ -281,9 +281,9 @@ test('coat deals and live sell prices apply the current faction status instead o
   await expect(deal).toContainText('PROFIT +$24/UNIT');
   await closeCompare(page);
 
-  // Drop to neutral and travel away. The old friendly bonus must not remain.
+  // Drop to neutral (0) and travel away. The old friendly bonus must not remain.
   await page.evaluate(() => {
-    adjustFactionReputation('MIAMI', -20);
+    adjustFactionReputation('MIAMI', -40);
     updateUI();
   });
   expect(await page.evaluate(() => ({

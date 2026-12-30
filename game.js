@@ -104,10 +104,10 @@ const FACTION_STATUS = {
     NEUTRAL: 'Neutral',
     FRIENDLY: 'Friendly'
 };
-const FACTION_HOSTILE_THRESHOLD = -30;
-const FACTION_FRIENDLY_THRESHOLD = 30;
-const FACTION_MIN_REPUTATION = -100;
-const FACTION_MAX_REPUTATION = 100;
+const FACTION_HOSTILE_THRESHOLD = -20;
+const FACTION_FRIENDLY_THRESHOLD = 20;
+const FACTION_MIN_REPUTATION = -50;
+const FACTION_MAX_REPUTATION = 50;
 const FACTION_TRIBUTE_COST = 1000;
 const FACTION_TRIBUTE_GAIN = 20;
 const FACTION_DEFY_PENALTY = 20;
@@ -1179,6 +1179,17 @@ function getFactionStatusValue(reputation) {
 function getFactionStatusForLocation(loc) {
     const faction = getFactionForLocation(loc);
     return faction ? getFactionStatusValue(getFactionReputation(faction)) : FACTION_STATUS.NEUTRAL;
+}
+
+function formatFactionReputation(reputation) {
+    return reputation > 0 ? `+${reputation}` : `${reputation}`;
+}
+
+// Position on the -50 to +50 scale: -50 is 0% and +50 is 100%.
+function getFactionReputationScalePercent(reputation) {
+    const span = FACTION_MAX_REPUTATION - FACTION_MIN_REPUTATION;
+    const clamped = clamp(reputation, FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
+    return ((clamped - FACTION_MIN_REPUTATION) / span) * 100;
 }
 
 function getFactionTraitRules(faction) {
@@ -2693,8 +2704,9 @@ function parseSavedGame(raw) {
             reputation[faction.state] = 0;
             continue;
         }
-        if (typeof rep !== 'number' || !Number.isFinite(rep) || rep < FACTION_MIN_REPUTATION || rep > FACTION_MAX_REPUTATION) return null;
-        reputation[faction.state] = Math.round(rep);
+        if (typeof rep !== 'number' || !Number.isFinite(rep)) return null;
+        // Saves from the older -100 to +100 scale clamp into the new range.
+        reputation[faction.state] = clamp(Math.round(rep), FACTION_MIN_REPUTATION, FACTION_MAX_REPUTATION);
     }
     const respect = isLegacySave ? 0 : data.respect;
     if (!Number.isInteger(respect) || respect < 0) return null;
@@ -6616,7 +6628,7 @@ function getFactionPriceTip(faction) {
 
 function getFactionFavorText(faction, status) {
     if (status !== FACTION_STATUS.FRIENDLY) {
-        return 'Reach Friendly status (+30 rep) to earn a hot price tip and a one-time favor job.';
+        return `Reach Friendly status (+${FACTION_FRIENDLY_THRESHOLD} rep) to earn a hot price tip and a one-time favor job.`;
     }
     const tip = getFactionPriceTip(faction);
     const favor = FACTION_FAVOR_POOL[faction.state];
@@ -6644,6 +6656,11 @@ function renderFactionState() {
         [FACTION_STATUS.HOSTILE]: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
         [FACTION_STATUS.NEUTRAL]: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
         [FACTION_STATUS.FRIENDLY]: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    };
+    const markerColors = {
+        [FACTION_STATUS.HOSTILE]: 'bg-rose-400',
+        [FACTION_STATUS.NEUTRAL]: 'bg-amber-300',
+        [FACTION_STATUS.FRIENDLY]: 'bg-emerald-400'
     };
 
     const panelName = document.getElementById('faction-panel-name');
@@ -6689,7 +6706,16 @@ function renderFactionState() {
         }
     }
     const repText = document.getElementById('faction-rep-text');
-    if (repText) repText.textContent = `${reputation} / ${FACTION_MAX_REPUTATION}`;
+    if (repText) repText.textContent = formatFactionReputation(reputation);
+    const repScale = document.getElementById('faction-rep-scale');
+    if (repScale) {
+        repScale.setAttribute('aria-label', `Faction reputation ${formatFactionReputation(reputation)} on a scale from ${FACTION_MIN_REPUTATION} Hostile to +${FACTION_MAX_REPUTATION} Friendly`);
+    }
+    const repMarker = document.getElementById('faction-rep-marker');
+    if (repMarker) {
+        repMarker.style.left = `${getFactionReputationScalePercent(reputation)}%`;
+        repMarker.className = `absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-4 rounded-full border-2 border-slate-950 shadow ${markerColors[status]}`;
+    }
 
     const effects = document.getElementById('faction-effects');
     if (effects) {
@@ -7262,6 +7288,11 @@ function renderTrapHouse() {
             [FACTION_STATUS.NEUTRAL]: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
             [FACTION_STATUS.FRIENDLY]: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
         };
+        const markerColors = {
+            [FACTION_STATUS.HOSTILE]: 'bg-rose-400',
+            [FACTION_STATUS.NEUTRAL]: 'bg-amber-300',
+            [FACTION_STATUS.FRIENDLY]: 'bg-emerald-400'
+        };
         FACTIONS.forEach(faction => {
             const reputation = getFactionReputation(faction);
             const status = getFactionStatusValue(reputation);
@@ -7277,8 +7308,18 @@ function renderTrapHouse() {
             factionName.textContent = faction.name;
             const rep = document.createElement('p');
             rep.className = 'text-[10px] text-slate-400';
-            rep.textContent = `Reputation: ${reputation} / ${FACTION_MAX_REPUTATION}`;
-            info.append(stateName, factionName, rep);
+            rep.textContent = `Reputation: ${formatFactionReputation(reputation)}`;
+            // Small -50 to +50 bar with Hostile, Neutral, and Friendly zones.
+            const scale = document.createElement('div');
+            scale.className = 'relative mt-1.5 h-1.5 w-24 max-w-full rounded-full';
+            scale.style.background = 'linear-gradient(to right, rgba(244,63,94,0.75) 0 30%, rgba(245,158,11,0.75) 30% 70%, rgba(16,185,129,0.75) 70% 100%)';
+            scale.setAttribute('role', 'img');
+            scale.setAttribute('aria-label', `Reputation ${formatFactionReputation(reputation)} on a scale from ${FACTION_MIN_REPUTATION} Hostile to +${FACTION_MAX_REPUTATION} Friendly`);
+            const marker = document.createElement('span');
+            marker.className = `absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-2.5 rounded-full border border-slate-950 shadow ${markerColors[status]}`;
+            marker.style.left = `${getFactionReputationScalePercent(reputation)}%`;
+            scale.appendChild(marker);
+            info.append(stateName, factionName, rep, scale);
             const statusBadge = document.createElement('span');
             statusBadge.className = `text-[9px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${statusColors[status]}`;
             statusBadge.textContent = status.toUpperCase();

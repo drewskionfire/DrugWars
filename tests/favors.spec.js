@@ -81,7 +81,7 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
 
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal')).toBeVisible();
-  await expect(page.locator('#faction-favor-text')).toHaveText('Reach Friendly status (+30 rep) to earn a hot price tip and a one-time favor job.');
+  await expect(page.locator('#faction-favor-text')).toHaveText('Reach Friendly status (+20 rep) to earn a hot price tip and a one-time favor job.');
   await page.locator('#faction-tribute-btn').click();
   await page.locator('#faction-tribute-btn').click();
   await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');

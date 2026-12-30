@@ -552,7 +552,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
   await expect(page.locator('#faction-modal-state')).toHaveText('FLORIDA STATE FACTION');
   await expect(page.locator('#faction-modal-status')).toHaveText('Neutral');
   await expect(page.locator('#faction-header-image')).toBeHidden();
-  await expect(page.locator('#faction-rep-text')).toHaveText('0 / 100');
+  await expect(page.locator('#faction-rep-text')).toHaveText('0');
   await expect(page.locator('#faction-exclusive-name')).toContainText('PURE FLAKE');
   await expect(page.locator('#faction-exclusive-price')).toHaveText('$32,000 high retail');
   await expect(page.locator('#faction-effects')).toContainText('Only regular police and non-faction encounters.');
@@ -596,13 +596,16 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
     tx: getFactionReputation(getFactionForLocation('DALLAS')),
     al: getFactionReputation(getFactionForLocation('HUNTSVILLE')),
   }))).toEqual({ ga: 20, fl: 0, tx: 0, al: 0 });
+  // +20 reaches Friendly in Georgia, so its exclusive drug drops to 25% off.
+  await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
+  await expect(page.locator('#faction-rep-text')).toHaveText('+20');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 
   await page.locator('#nav-market').click();
   await expect(page.locator('#market-list > div')).toHaveCount(12);
   const syrupCard = page.locator('#market-list > div').filter({ hasText: 'SYRUP' });
-  await expect(syrupCard).toContainText('FACTION EXCLUSIVE');
-  await expect(syrupCard).toContainText('$9,000');
+  await expect(syrupCard).toContainText('FACTION • 25% OFF');
+  await expect(syrupCard).toContainText('$6,750');
   await expect(syrupCard.locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
   await expect(page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' })).toHaveCount(0);
   await syrupCard.getByRole('button', { name: 'BUY', exact: true }).click();
@@ -879,7 +882,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-health')).toHaveText('20/150');
   await expect(page.locator('#trap-coat')).toHaveText('3 / 100');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x3');
-  await expect(page.locator('#trap-factions')).toContainText('Reputation: 0 / 100');
+  await expect(page.locator('#trap-factions')).toContainText('Reputation: 0');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
 });
@@ -888,7 +891,10 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await restartWithRandom(page, 0.5);
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal')).toBeVisible();
+  // +20 is the Friendly threshold, so one tribute is enough.
   await page.locator('#faction-tribute-btn').click();
+  await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
+  expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(20);
   await page.locator('#faction-tribute-btn').click();
   let s = await readState(page);
   expect(s.cash).toBe(0);
@@ -998,10 +1004,10 @@ test('factions: hostile status locks the exclusive drug, ambushes on arrival, an
   await page.locator('#gun-modal button[aria-label="Close Gun Shop"]').click();
   await expect(page.locator('#gun-modal')).toBeHidden();
 
-  // -20 reputation is still Neutral. Carry a drug so defying to Hostile (-40) triggers an ambush.
+  // -19 reputation is still Neutral. Carry a drug so defying to Hostile (-39) triggers an ambush.
   await page.evaluate(() => {
     const faction = getFactionForLocation('MIAMI');
-    state.reputation[faction.state] = -20;
+    state.reputation[faction.state] = -19;
     state.inventory.cocaine = 1;
     state.costBasis.cocaine = 0;
     updateUI();
@@ -1026,7 +1032,7 @@ test('factions: hostile status locks the exclusive drug, ambushes on arrival, an
   let s = await readState(page);
   expect(s).toMatchObject({ day: 1, location: 'MIAMI', health: 36, cash: 240, weapon: '.38 Special' });
   const rep = await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')));
-  expect(rep).toBe(-40);
+  expect(rep).toBe(-39);
   await expect(page.locator('#faction-panel-status')).toHaveText('HOSTILE');
 
   // Hostile market locks the exclusive drug.
@@ -1075,8 +1081,89 @@ test('factions: police losses lower reputation, and tribute raises it', async ({
   rep = await page.evaluate(() => getFactionReputation(getFactionForLocation('FT. LAUDERDALE')));
   expect(rep).toBe(10);
   await expect(page.locator('#faction-panel-status')).toHaveText('NEUTRAL');
-  await expect(page.locator('#faction-rep-text')).toHaveText('10 / 100');
+  await expect(page.locator('#faction-rep-text')).toHaveText('+10');
   await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+});
+
+test('factions: reputation runs from -50 to +50 with Neutral from -19 to +19 and a visual scale', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  const statuses = await page.evaluate(() => [50, 20, 19, 0, -19, -20, -50].map(rep => [rep, getFactionStatusValue(rep)]));
+  expect(statuses).toEqual([
+    [50, 'Friendly'],
+    [20, 'Friendly'],
+    [19, 'Neutral'],
+    [0, 'Neutral'],
+    [-19, 'Neutral'],
+    [-20, 'Hostile'],
+    [-50, 'Hostile'],
+  ]);
+
+  // Gains and losses stay inside the -50 to +50 scale, and the scale runs from 0% to 100%.
+  expect(await page.evaluate(() => {
+    state.reputation.FL = 50;
+    adjustFactionReputation('MIAMI', 20);
+    const high = state.reputation.FL;
+    state.reputation.FL = -50;
+    adjustFactionReputation('MIAMI', -20);
+    return { high, low: state.reputation.FL, scale: [-50, -20, 0, 20, 50].map(rep => getFactionReputationScalePercent(rep)) };
+  })).toEqual({ high: 50, low: -50, scale: [0, 30, 50, 70, 100] });
+
+  // The faction panel shows the bar from -50 to +50 with the marker at the current standing.
+  await page.evaluate(() => {
+    state.reputation.FL = 10;
+    state.cash = 5000;
+    updateUI();
+  });
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await expect(page.locator('#faction-rep-text')).toHaveText('+10');
+  await expect(page.locator('#faction-rep-scale')).toHaveAttribute('aria-label', 'Faction reputation +10 on a scale from -50 Hostile to +50 Friendly');
+  await expect(page.locator('#faction-rep-scale')).toContainText('-50 HOSTILE');
+  await expect(page.locator('#faction-rep-scale')).toContainText('+50 FRIENDLY');
+  expect(await page.evaluate(() => {
+    const scale = document.getElementById('faction-rep-scale').getBoundingClientRect();
+    const marker = document.getElementById('faction-rep-marker');
+    const mr = marker.getBoundingClientRect();
+    return {
+      left: marker.style.left,
+      centerPercent: Math.round(((mr.left + mr.width / 2 - scale.left) / scale.width) * 100),
+      markerColor: marker.className.includes('bg-amber-300'),
+    };
+  })).toEqual({ left: '60%', centerPercent: 60, markerColor: true });
+
+  // Tribute moves the marker to Friendly (+30) and turns the marker green.
+  await page.locator('#faction-tribute-btn').click();
+  await expect(page.locator('#faction-rep-text')).toHaveText('+30');
+  await expect(page.locator('#faction-modal-status')).toHaveText('Friendly');
+  expect(await page.evaluate(() => {
+    const marker = document.getElementById('faction-rep-marker');
+    return { left: marker.style.left, green: marker.className.includes('bg-emerald-400') };
+  })).toEqual({ left: '80%', green: true });
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+  await expect(page.locator('#faction-modal')).toBeHidden();
+
+  // The Trap House lists each faction with the signed value and its own small bar.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  const mi = page.locator('#trap-factions > div').filter({ hasText: 'FLORIDA CARTEL' });
+  await expect(mi).toContainText('Reputation: +30');
+  await expect(mi.locator('[role="img"]')).toHaveAttribute('aria-label', 'Reputation +30 on a scale from -50 Hostile to +50 Friendly');
+  await expect(page.locator('#trap-factions > div').filter({ hasText: 'TEXAS OUTLAWS' })).toContainText('Reputation: 0');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+
+  // Saves from the older -100 to +100 scale clamp into the new range.
+  await page.evaluate(() => {
+    saveGame();
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    saved.reputation.FL = 85;
+    saved.reputation.GA = -120;
+    localStorage.setItem('drugWarsSave', JSON.stringify(saved));
+    sessionStorage.setItem('drugWarsBootSkipped', '1');
+  });
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  expect(await page.evaluate(() => ({ ...state.reputation }))).toEqual({ FL: 50, GA: -50, TX: 0, AL: 0 });
 });
 
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {
