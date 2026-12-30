@@ -1496,7 +1496,8 @@ const WEAPONS = [
     { name: '9mm Handgun', label: '9mm Handgun', cost: 2200, odds: 0.55, buttonId: 'weapon-btn-9mm', priceId: 'weapon-price-9mm', oddsId: 'weapon-odds-9mm' },
     { name: 'Uzi', label: 'Uzi', cost: 3200, odds: 0.65, buttonId: 'weapon-btn-uzi', priceId: 'weapon-price-uzi', oddsId: 'weapon-odds-uzi' },
     { name: 'MAC 10', label: 'MAC 10', cost: 3900, odds: 0.70, buttonId: 'weapon-btn-mac10', priceId: 'weapon-price-mac10', oddsId: 'weapon-odds-mac10' },
-    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', oddsId: 'weapon-odds-shotgun' }
+    { name: '12 Gauge Shotgun', label: '12 Gauge Shotgun', cost: 4500, odds: 0.75, buttonId: 'weapon-btn-shotgun', priceId: 'weapon-price-shotgun', oddsId: 'weapon-odds-shotgun' },
+    { name: 'SXP 20 Gauge Tactical Shotgun', label: 'SXP 20 Gauge Tactical Shotgun', cost: 5500, odds: 0.80, buttonId: 'weapon-btn-sxp', priceId: 'weapon-price-sxp', oddsId: 'weapon-odds-sxp' }
 ];
 
 function clamp(value, min, max) {
