@@ -9573,27 +9573,53 @@ function openQuitConfirm() {
     modal.classList.remove('hidden');
     // Focus Cancel so an accidental tap or Enter keeps the game open.
     document.getElementById('quit-cancel-btn')?.focus({ preventScroll: true });
+    // While the dialog is open, a close request cancels it (returns to the game).
+    if ('CloseWatcher' in window && !quitModalWatcher) {
+        try {
+            quitModalWatcher = new CloseWatcher();
+            quitModalWatcher.addEventListener('close', () => {
+                quitModalWatcher = null;
+                closeQuitConfirm();
+            });
+        } catch (e) {
+            quitModalWatcher = null;
+        }
+    }
 }
 
 function closeQuitConfirm() {
     const modal = document.getElementById('quit-confirm-modal');
     if (!modal) return;
     modal.classList.add('hidden');
+    if (quitModalWatcher) {
+        destroyWatcher(quitModalWatcher);
+        quitModalWatcher = null;
+    }
     const howto = document.getElementById('howto-modal');
     if (howto && !howto.classList.contains('hidden')) {
         setModalInertState(howto);
     } else {
         clearModalInertState(modal);
     }
+    // Re-arm the root watcher so the next Back opens the dialog again.
+    armRootBackWatcher();
 }
 
 function confirmQuitApp() {
     saveGame();
     closeQuitConfirm();
-    quitConfirmed = true;
-    // An installed app can close its own window. A browser tab goes back instead.
+    // Remove the root watcher so a failed window.close() still lets Back close the app.
+    if (rootBackWatcher) {
+        destroyWatcher(rootBackWatcher);
+        rootBackWatcher = null;
+    }
+    // CloseWatcher path keeps history at one entry, so window.close() can quit.
     window.close();
-    history.back();
+    // Fallback for browsers without CloseWatcher: use the spare history entry.
+    if (!('CloseWatcher' in window)) {
+        quitConfirmed = true;
+        history.back();
+    }
 }
 
 function restartRun() {
@@ -10883,16 +10909,42 @@ function isAppStandalone() {
 
 let quitConfirmed = false;
 let backGuardInstalled = false;
+let rootBackWatcher = null;
+let quitModalWatcher = null;
+
+function destroyWatcher(watcher) {
+    try { watcher?.destroy(); } catch (e) {}
+}
+
+function armRootBackWatcher() {
+    if (rootBackWatcher || !('CloseWatcher' in window)) return;
+    try {
+        rootBackWatcher = new CloseWatcher();
+        rootBackWatcher.addEventListener('close', () => {
+            // A close request (Android Back / Esc) at the root opens the quit dialog.
+            rootBackWatcher = null;
+            openQuitConfirm();
+        });
+    } catch (e) {
+        rootBackWatcher = null;
+    }
+}
 
 function shouldGuardBackButton() {
     return isAppStandalone() || /Android/i.test(navigator.userAgent || '');
 }
 
 // The Android back button closes an installed app when no history is left.
-// Keep one spare history entry, so Back opens the quit dialog instead.
+// Prefer CloseWatcher so history stays at one entry and window.close() can quit.
+// Fall back to a spare history entry on browsers without CloseWatcher.
 function initBackButtonGuard() {
     if (backGuardInstalled || !shouldGuardBackButton()) return;
     backGuardInstalled = true;
+    if ('CloseWatcher' in window) {
+        armRootBackWatcher();
+        if (rootBackWatcher) return;
+    }
+    // Fallback for browsers without CloseWatcher.
     const armGuard = () => {
         if (!history.state || !history.state.drugWarsBackGuard) {
             history.pushState({ drugWarsBackGuard: true }, '');
