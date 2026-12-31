@@ -369,7 +369,8 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   let current = (await readState(page)).location;
   // Carry one drug so every arrival runs its checks. Cross-state trips ship it by stealth delivery.
-  await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; updateUI(); });
+  await page.evaluate(() => { state.inventory.cocaine = 1; state.costBasis.cocaine = 0; state.cash = 100000; updateUI(); });
+  let shippingFees = 0;
 
   for (const loc of locations) {
     if (loc.name === current) continue;
@@ -382,6 +383,7 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
     if (crossState) {
       await expect(page.locator('#transit-modal')).toBeVisible();
       await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
+      shippingFees += 500;
       await expect(page.locator('#transit-modal')).toBeHidden();
       await page.locator('#travel-postcard-modal .tl-done-btn').click();
       await expect(page.locator('#travel-postcard-modal')).toBeHidden();
@@ -399,7 +401,7 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
     const s = await readState(page);
     expect(s.location).toBe(loc.name);
     expect(s.health).toBe(100);
-    expect(s.cash).toBe(2000);
+    expect(s.cash).toBe(100000 - shippingFees);
   }
 });
 
@@ -939,14 +941,23 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   expect(s.cash).toBe(49450);
   expect(s.inventory.weed).toBe(2);
 
-  // MIAMI danger bonus applies first (floor(550 * 1.15) = 632), then the friendly price halves it: $316.
+  // A Friendly faction cannot be defied while the player carries drugs.
+  expect(await page.evaluate(() => {
+    const before = getFactionReputation(getFactionForLocation('MIAMI'));
+    defyFaction();
+    return { before, after: getFactionReputation(getFactionForLocation('MIAMI')) };
+  })).toEqual({ before: 40, after: 40 });
+  await expect(page.locator('#game-message-text')).toHaveText('Sell your goods before you defy a Friendly faction.');
+
+  // Friendly local sales pay the local buy price. The danger bonus does not add a same-city profit.
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
-  await expect(page.locator('#modal-price')).toHaveText('$316');
+  await expect(page.locator('#modal-price')).toHaveText('$275');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Friendly faction: local sales pay the local buy price.');
   await page.locator('#trade-qty').fill('1');
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(49766);
+  expect(s.cash).toBe(49725);
 
   // Same-city resale loop is gone: the next sale pays $275, the same price as the local buy.
   await weedCard.getByRole('button', { name: 'SELL', exact: true }).click();
@@ -955,7 +966,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(50041);
+  expect(s.cash).toBe(50000);
   expect(s.inventory.weed).toBe(0);
 
   const exclusiveCard = page.locator('#market-list > div').filter({ hasText: 'PURE FLAKE' });
@@ -967,7 +978,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(26041);
+  expect(s.cash).toBe(26000);
   expect(s.inventory.flake).toBe(1);
   // Buying the exclusive drug builds reputation: 40 + 8 = 48, still Friendly.
   expect(await page.evaluate(() => getFactionReputation(getFactionForLocation('MIAMI')))).toBe(48);
@@ -983,7 +994,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await expect(page.locator('#police-modal')).toBeHidden();
   await expect(page.locator('#faction-attack-modal')).toBeHidden();
   s = await readState(page);
-  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 26041 });
+  expect(s).toMatchObject({ day: 2, location: 'FT. LAUDERDALE', health: 100, cash: 26000 });
 
   // Friendly local prices match, and other states still pay full price.
   expect(await page.evaluate(() => ({
@@ -1001,7 +1012,7 @@ test('factions: friendly status removes attacks, halves local buy and sell price
   await page.locator('#modal-action-btn').click();
   await expect(page.locator('#trade-modal')).toBeHidden();
   s = await readState(page);
-  expect(s.cash).toBe(50041);
+  expect(s.cash).toBe(50000);
   expect(s.inventory.flake).toBe(0);
   await closeMarket(page);
 

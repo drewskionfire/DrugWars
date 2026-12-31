@@ -442,7 +442,10 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
                     if (sell !== buy) fail(rowLabel, `locked local sale is ${sell}, local buy is ${buy}`);
                     continue;
                   }
-                  const expectedSell = applySellBonuses(getLocalBaseSellPrice(basePrice, loc), loc, mods, drug.id);
+                  const expectedBase = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
+                    ? basePrice
+                    : getLocalBaseSellPrice(basePrice, loc);
+                  const expectedSell = applySellBonuses(expectedBase, loc, mods, drug.id);
                   if (sell !== expectedSell) fail(rowLabel, `local sale is ${sell}, expected ${expectedSell}`);
                   if (offCitySaleHigh) {
                     // A sale-price high pays in other cities. Using the drug in this city

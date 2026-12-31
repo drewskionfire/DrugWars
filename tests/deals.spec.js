@@ -272,9 +272,9 @@ test('coat deals and live sell prices apply the current faction status instead o
     seenSell: state.priceNotebook.MIAMI.sellPrices.ludes,
     basis: state.costBasis.ludes,
     miamiSell: getKnownSellPrice('MIAMI', 'ludes'),
-  }))).toEqual({ price: 16, seenSell: 37, basis: 16, miamiSell: 18 });
+  }))).toEqual({ price: 16, seenSell: 37, basis: 16, miamiSell: 16 });
 
-  // Friendly FL halves Miami to $18, but neutral dangerous ATLANTA pays $40. Profit is $40 - $16 = $24.
+  // Friendly FL halves Miami to $16, but neutral dangerous ATLANTA pays $40. Profit is $40 - $16 = $24.
   await openCompare(page);
   let deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');
   await expect(deal).toContainText('Best sell: ATLANTA $40/unit');
@@ -309,7 +309,7 @@ test('coat deals and live sell prices apply the current faction status instead o
     notebookBase: state.priceNotebook['FT. LAUDERDALE'].sellPrices.ludes,
     ftlSell: getKnownSellPrice('FT. LAUDERDALE', 'ludes'),
     miamiSell: getKnownSellPrice('MIAMI', 'ludes'),
-  }))).toEqual({ notebookBase: 41, ftlSell: 20, miamiSell: 21 });
+  }))).toEqual({ notebookBase: 41, ftlSell: 20, miamiSell: 19 });
   // Friendly FL halves local sells. Neutral dangerous ATLANTA still pays $47. Profit is $47 - $16 = $31.
   await openCompare(page);
   deal = page.locator('#coat-deals-list [data-deal-drug="ludes"]');

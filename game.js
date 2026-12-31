@@ -26,6 +26,8 @@ const SCENT_SPRAY_UNITS_COVERED = 50;
 // A large load is 50 or more units of one drug. The coat holds at most 150
 // units, so normal play can reach this threshold.
 const LARGE_LOAD_UNITS = 50;
+// Shipping fees per cross-state trip. Ship by Boat and Aircraft Delivery are free.
+const SHIPPING_COSTS = { courier: 200, stealth: 500, boat: 0, aircraft: 0 };
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
@@ -1497,7 +1499,12 @@ function getSellPrice(price, loc, mods = getHighModifiers(), drugId = null) {
         const localBuyPrice = getBuyPrice(price, drugId, loc, mods);
         if (localBuyPrice !== null) return localBuyPrice;
     }
-    return applySellBonuses(getLocalBaseSellPrice(price, loc), loc, mods, drugId);
+    // A Friendly local sale pays the local buy price, so the danger bonus
+    // must not add a same-city profit there.
+    const baseSellPrice = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY
+        ? price
+        : getLocalBaseSellPrice(price, loc);
+    return applySellBonuses(baseSellPrice, loc, mods, drugId);
 }
 
 const EVENTS = [
@@ -4542,6 +4549,10 @@ function updateTradeModalUI(preserveQtyInput = false) {
             dangerLine.textContent = highMods.buyMult < 1
                 ? 'Buy-price high active: local sales pay the city buy price.'
                 : 'Sale-price high active here: local sales pay the city buy price.';
+        } else if (getFactionStatusForLocation(state.location) === FACTION_STATUS.FRIENDLY) {
+            dangerLine.classList.remove('hidden');
+            dangerLine.className = 'text-[10px] text-slate-300';
+            dangerLine.textContent = 'Friendly faction: local sales pay the local buy price.';
         } else if (!isDangerousLocation(state.location)) {
             dangerLine.classList.add('hidden');
         } else {
@@ -5414,17 +5425,31 @@ function openTransitModal(dest) {
                 { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Free, guaranteed 100%' }
             ]
             : [
-                { key: 'courier', label: 'COURIER', desc: 'Cheap, risky' },
-                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'Free, guaranteed' }
+                { key: 'courier', label: 'COURIER', desc: '60% success' },
+                { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'guaranteed' }
             ];
         options.forEach(option => {
+            const cost = SHIPPING_COSTS[option.key] ?? 0;
+            const canAfford = state.cash >= cost;
+            const wrap = document.createElement('div');
+            wrap.className = 'space-y-1';
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn-3d btn-3d-cyan w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase';
             button.textContent = option.label;
-            button.title = option.desc;
+            button.title = cost > 0 ? `${formatMoney(cost)}, ${option.desc}` : option.desc;
+            button.disabled = !canAfford;
             button.onclick = () => chooseShipping(option.key);
-            container.appendChild(button);
+            wrap.appendChild(button);
+            if (cost > 0) {
+                const feeLine = document.createElement('p');
+                feeLine.className = 'text-[10px] text-slate-400 text-center';
+                feeLine.textContent = canAfford
+                    ? `Shipping fee: ${formatMoney(cost)}`
+                    : `Shipping fee: ${formatMoney(cost)} - not enough cash`;
+                wrap.appendChild(feeLine);
+            }
+            container.appendChild(wrap);
         });
     }
     document.getElementById('transit-modal').classList.remove('hidden');
@@ -5470,6 +5495,12 @@ function useScentSpray() {
 function chooseShipping(method) {
     if (!state.pendingTravelDestination) return;
     const dest = state.pendingTravelDestination;
+    const fee = SHIPPING_COSTS[method] ?? 0;
+    if (state.cash < fee) {
+        showGameMessage('Not enough cash for this shipping option.', 'danger');
+        return;
+    }
+    state.cash -= fee;
     const cheap = method === 'courier' || method === 'boat';
     let success = true;
     if (cheap) {
@@ -6723,6 +6754,7 @@ function renderFactionState() {
         repMarker.className = `absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-4 rounded-full border-2 border-slate-950 shadow ${markerColors[status]}`;
     }
 
+    const defyBlockedByGoods = status === FACTION_STATUS.FRIENDLY && getTotalDrugUnits() > 0;
     const effects = document.getElementById('faction-effects');
     if (effects) {
         const statusRules = status === FACTION_STATUS.HOSTILE
@@ -6730,6 +6762,7 @@ function renderFactionState() {
             : status === FACTION_STATUS.FRIENDLY
                 ? ['No arrival checks in this state: no police raids and no faction ambushes.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
+        if (defyBlockedByGoods) statusRules.push('Sell your goods before you defy a Friendly faction.');
         effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
             const item = document.createElement('li');
             item.textContent = rule;
@@ -6762,7 +6795,7 @@ function renderFactionState() {
     const defyBtn = document.getElementById('faction-defy-btn');
     if (defyBtn) {
         defyBtn.textContent = `DEFY FACTION -${FACTION_DEFY_PENALTY} REP`;
-        defyBtn.disabled = reputation <= FACTION_MIN_REPUTATION;
+        defyBtn.disabled = reputation <= FACTION_MIN_REPUTATION || defyBlockedByGoods;
     }
 }
 
@@ -7358,7 +7391,12 @@ function payFactionTribute() {
 function defyFaction() {
     const faction = getFactionForLocation(state.location);
     if (!faction) return;
-    const wasHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
+    const currentStatus = getFactionStatusValue(getFactionReputation(faction));
+    if (currentStatus === FACTION_STATUS.FRIENDLY && getTotalDrugUnits() > 0) {
+        showGameMessage('Sell your goods before you defy a Friendly faction.', 'danger');
+        return;
+    }
+    const wasHostile = currentStatus === FACTION_STATUS.HOSTILE;
     adjustFactionReputation(state.location, -FACTION_DEFY_PENALTY);
     const isHostile = getFactionStatusValue(getFactionReputation(faction)) === FACTION_STATUS.HOSTILE;
     // Carrying no drugs has no negative encounters, the same as travel.
