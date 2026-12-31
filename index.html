@@ -153,6 +153,23 @@
             <span>Install app</span>
         </button>
 
+        <!-- First-Day Tutorial (new players: buy, travel, sell once) -->
+        <section id="first-day-tutorial" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-emerald-700/50" aria-labelledby="tutorial-title">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] font-bold uppercase">
+                <span id="tutorial-title" class="min-w-0 text-emerald-300 flex items-center gap-1">
+                    <svg class="icon w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#i-map"></use></svg>
+                    <span class="truncate">FIRST DAY TUTORIAL</span>
+                </span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                    <span id="tutorial-step-label" class="text-slate-400">STEP 1 OF 3</span>
+                    <button id="tutorial-skip-btn" type="button" onclick="skipFirstDayTutorial()" aria-label="Skip first day tutorial" title="Skip first day tutorial" class="btn-3d btn-3d-slate px-2 h-7 flex items-center justify-center rounded-lg text-[9px] font-extrabold text-slate-300 hover:text-white">SKIP</button>
+                </span>
+            </div>
+            <ol id="tutorial-step-list" class="mt-1.5 grid grid-cols-3 gap-1.5"></ol>
+            <p id="tutorial-instruction" class="text-[11px] text-slate-300 leading-snug mt-1.5"></p>
+            <button id="tutorial-action-btn" type="button" onclick="runFirstDayTutorialAction()" class="btn-3d btn-3d-emerald w-full mt-2 py-2 rounded-lg text-[10px] font-black tracking-wider uppercase text-slate-950">OPEN MARKET</button>
+        </section>
+
         <!-- First-Run Goals (new players, first few days) -->
         <section id="first-run-guide" class="hidden shrink-0 mx-3 mt-2.5 card-3d rounded-xl p-2.5 border-amber-700/50" aria-labelledby="guide-title">
             <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
@@ -1669,7 +1686,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-cyan-300">Display &amp; First-Run Goals</h3>
-                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT or REDUCED MOTION at the top of this panel to make the small labels bigger or cut screen motion. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. All three settings stay on this device.</p>
+                        <p id="howto-display-text" class="text-[11px] text-slate-300 mt-1 leading-snug">Tap LARGE TEXT or REDUCED MOTION at the top of this panel to make the small labels bigger or cut screen motion. On the first run, tap the arrow on FIRST RUN GOALS to fold the goal list, and tap it again to show the list. All three settings stay on this device. On the first run, a short FIRST DAY TUTORIAL shows you how to buy, travel, and sell once.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
