@@ -154,12 +154,13 @@ test('stealth delivery preserves inventory', async ({ page }) => {
   await page.locator('#nav-travel').click();
   await page.locator('#travel-list > div').filter({ hasText: 'ATLANTA' }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveAttribute('title', 'Free, guaranteed');
+  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveAttribute('title', '$500, guaranteed');
+  await expect(page.locator('#transit-shipping-options')).toContainText('Shipping fee: $500');
   await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
   await expect(page.locator('#transit-modal')).toBeHidden();
   await finishTravelPostcard(page);
-  const inventory = await page.evaluate(() => state.inventory.cocaine);
-  expect(inventory).toBe(5);
+  const s = await page.evaluate(() => ({ inventory: state.inventory.cocaine, cash: state.cash }));
+  expect(s).toEqual({ inventory: 5, cash: 1500 });
 });
 
 test('scent spray can be bought in the gun shop', async ({ page }) => {
@@ -192,11 +193,12 @@ test('courier failure lets rivals steal part of the stash', async ({ page }) => 
   const s = await page.evaluate(() => ({
     day: state.day,
     location: state.location,
+    cash: state.cash,
     cocaine: state.inventory.cocaine,
     costBasis: state.costBasis.cocaine,
     seized: state.seizedInventory,
   }));
-  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 1, costBasis: 200, seized: null });
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cash: 1800, cocaine: 1, costBasis: 200, seized: null });
 });
 
 test('police seizure opens the buy-back modal', async ({ page }) => {
@@ -241,7 +243,7 @@ test('buying back the seized stash restores inventory and costs cash', async ({ 
     cash: state.cash,
     cost: state.prices.cocaine * 5,
   }));
-  expect(before.cash).toBe(500000);
+  expect(before.cash).toBe(499800);
   await page.locator('#buyback-modal').getByRole('button', { name: 'BUY BACK STASH', exact: true }).click();
   await expect(page.locator('#buyback-modal')).toBeHidden();
   await expect(page.locator('#game-message-text')).toHaveText('You bought back your seized stash.');
@@ -250,7 +252,7 @@ test('buying back the seized stash restores inventory and costs cash', async ({ 
     cocaine: state.inventory.cocaine,
     seized: state.seizedInventory,
   }));
-  expect(s).toEqual({ cash: 500000 - before.cost, cocaine: 5, seized: null });
+  expect(s).toEqual({ cash: 499800 - before.cost, cocaine: 5, seized: null });
 });
 
 test('large loads of 50 units offer boat and aircraft delivery', async ({ page }) => {
@@ -263,6 +265,7 @@ test('large loads of 50 units offer boat and aircraft delivery', async ({ page }
   await expect(page.getByRole('button', { name: 'SHIP BY BOAT', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toHaveAttribute('title', 'Free, guaranteed 100%');
+  await expect(page.locator('#transit-shipping-options')).not.toContainText('Shipping fee');
   await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true }).click();
@@ -286,8 +289,26 @@ test('less than 50 units of one drug still offers courier and stealth delivery',
   await openTransitToAtlanta(page);
   await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toBeVisible();
+  await expect(page.locator('#transit-shipping-options')).toContainText('Shipping fee: $200');
+  await expect(page.locator('#transit-shipping-options')).toContainText('Shipping fee: $500');
   await expect(page.getByRole('button', { name: 'SHIP BY BOAT', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'AIRCRAFT DELIVERY', exact: true })).toHaveCount(0);
+});
+
+test('shipping options are disabled when the player cannot pay the fee', async ({ page }) => {
+  await page.evaluate(() => {
+    state.cash = 100;
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    updateUI();
+  });
+  await openTransitToAtlanta(page);
+  await expect(page.getByRole('button', { name: 'COURIER', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true })).toBeDisabled();
+  await expect(page.locator('#transit-shipping-options')).toContainText('Shipping fee: $200 - not enough cash');
+  await expect(page.locator('#transit-shipping-options')).toContainText('Shipping fee: $500 - not enough cash');
+  await expect(page.locator('#transit-modal')).toBeVisible();
+  expect(await page.evaluate(() => state.cash)).toBe(100);
 });
 
 test('scent spray makes a courier shipment arrive safely', async ({ page }) => {
@@ -317,12 +338,13 @@ test('scent spray makes a courier shipment arrive safely', async ({ page }) => {
   const s = await page.evaluate(() => ({
     day: state.day,
     location: state.location,
+    cash: state.cash,
     cocaine: state.inventory.cocaine,
     costBasis: state.costBasis.cocaine,
     scentSpray: state.scentSpray,
     seized: state.seizedInventory,
   }));
-  expect(s).toEqual({ day: 2, location: 'ATLANTA', cocaine: 5, costBasis: 1000, scentSpray: 0, seized: null });
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cash: 1800, cocaine: 5, costBasis: 1000, scentSpray: 0, seized: null });
 });
 
 test('scent spray covers 50 drug units, so a full coat needs 2 or 3 units', async ({ page }) => {
@@ -377,5 +399,5 @@ test('declining the buy-back keeps the stash seized', async ({ page }) => {
     cocaine: state.inventory.cocaine,
     seized: state.seizedInventory,
   }));
-  expect(s).toEqual({ day: 2, location: 'ATLANTA', cash: 500000, cocaine: 0, seized: null });
+  expect(s).toEqual({ day: 2, location: 'ATLANTA', cash: 499800, cocaine: 0, seized: null });
 });

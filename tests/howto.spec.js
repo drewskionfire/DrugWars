@@ -103,6 +103,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('At +20 or higher it is Friendly');
   await expect(modal).toContainText('regular goods cost 50% less to buy and sell in their cities');
   await expect(modal).toContainText('local sales pay the same low price as local buys');
+  await expect(modal).toContainText('You cannot defy a Friendly faction while you carry drugs in its state.');
   await expect(modal).toContainText('Sell goods in other states for full price.');
   await expect(modal).toContainText('City starting prices are close together, so the daily swing can change the best buy and sell cities.');
   await expect(modal).toContainText('Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today\'s buy price for every regular drug in all 25 cities, with arrows against your current city.');
@@ -148,9 +149,9 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('In a Hostile state, the faction ambushes you on every arrival while you carry drugs.');
   await expect(modal).toContainText('Friendly states have no arrival checks: no police raids and no faction ambushes.');
   await expect(modal).toContainText('Crossing a state line with drugs opens a shipping screen.');
-  await expect(modal).toContainText('Every shipping option is free.');
-  await expect(modal).toContainText('Courier works 60% of the time.');
-  await expect(modal).toContainText('A large load of 50 or more units of one drug uses Ship by Boat (75% success) or Aircraft Delivery (100% success).');
+  await expect(modal).toContainText('Courier costs $200 and works 60% of the time.');
+  await expect(modal).toContainText('Stealth Delivery costs $500 and always works.');
+  await expect(modal).toContainText('A large load of 50 or more units of one drug uses Ship by Boat (free, 75% success) or Aircraft Delivery (free, 100% success).');
   await expect(modal).toContainText('A failed shipment is seized by police (you can buy it back) or partly stolen by rivals (they leave 25% to 75%).');
   await expect(modal).toContainText('Scent Spray costs $100 per unit in the Gun Shop.');
   await expect(modal).toContainText('One unit covers 50 drug units.');
