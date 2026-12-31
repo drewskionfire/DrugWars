@@ -630,6 +630,8 @@ const FACTIONS = [
         state: 'TX',
         name: 'TEXAS OUTLAWS',
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
+        headerImage: './assets/media/texas-outlaws-header.jpg',
+        headerImageAlt: 'Outlaw in a black cowboy hat and glasses holding an Uzi in front of a Texas flag on a wooden wall',
         exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', classification: 'high', high: { days: 4, comeDownDays: 1, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
     },
     {

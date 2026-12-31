@@ -630,6 +630,13 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await expect(page.locator('#faction-panel-name')).toHaveText('TEXAS OUTLAWS');
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal-state')).toHaveText('TEXAS STATE FACTION');
+  await expect(page.locator('#faction-header-image')).toBeVisible();
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('src', './assets/media/texas-outlaws-header.jpg');
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('alt', 'Outlaw in a black cowboy hat and glasses holding an Uzi in front of a Texas flag on a wooden wall');
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('faction-header-image');
+    return img.complete && img.naturalWidth > 0;
+  })).toBe(true);
   await expect(page.locator('#faction-exclusive-name')).toContainText('RED ROCK');
   await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('src', './assets/drug-icons/png/red-rock.png');
   await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('data-drug-icon', 'redrock');
