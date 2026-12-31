@@ -88,6 +88,20 @@
             </div>
         </div>
 
+        <!-- App update prompt: shown when a new service worker takes control -->
+        <div id="update-banner" class="hidden absolute inset-x-3 bottom-3 z-[80] pointer-events-none">
+            <div class="pointer-events-auto mx-auto max-w-sm rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-md flex items-center gap-2.5 bg-slate-900/95 border-amber-400/60">
+                <span class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 bg-amber-400/15 border-amber-400/30 text-amber-300">
+                    <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-arrow-down-to-line"></use></svg>
+                </span>
+                <p id="update-banner-text" class="flex-1 text-[11px] font-semibold leading-snug text-slate-100 break-words">A new version of Drug Wars is ready.</p>
+                <button id="update-reload-btn" type="button" onclick="reloadForUpdate()" class="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[11px] font-bold text-slate-950 hover:bg-amber-300">Reload to update</button>
+                <button id="update-dismiss-btn" type="button" onclick="dismissUpdatePrompt()" aria-label="Dismiss update message" class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/60">
+                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+        </div>
+
         <!-- Christmas Snow Overlay (main menu only, pointer events pass through) -->
         <div id="snow-layer" class="hidden pointer-events-none absolute inset-0 z-[35] overflow-hidden" aria-hidden="true"></div>
 
