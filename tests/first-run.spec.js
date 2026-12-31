@@ -76,6 +76,98 @@ async function progressWidth(page) {
   return page.locator('#guide-progress-bar').evaluate(el => el.style.width);
 }
 
+test('a new player gets a first-day tutorial that walks through buy, travel, and sell once', async ({ page }) => {
+  await openNewPlayer(page);
+  const tutorial = page.locator('#first-day-tutorial');
+  await expect(tutorial).toBeVisible();
+  await expect(page.locator('#tutorial-title')).toContainText('FIRST DAY TUTORIAL');
+  await expect(page.locator('#tutorial-step-label')).toHaveText('STEP 1 OF 3');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step]')).toHaveCount(3);
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="buy"]')).toContainText('1 BUY');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="travel"]')).toContainText('2 TRAVEL');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="sell"]')).toContainText('3 SELL');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="buy"]')).toHaveClass(/text-accentYellow/);
+  await expect(page.locator('#tutorial-instruction')).toContainText('buy 1 unit of any drug you can afford');
+  await expect(page.locator('#tutorial-action-btn')).toHaveText('OPEN MARKET');
+  expect(await page.evaluate(() => state.tutorial)).toEqual({ bought: false, traveled: false, sold: false, skipped: false, profit: 0 });
+
+  // The tutorial button opens the market. A buy moves the tutorial to travel.
+  await page.locator('#tutorial-action-btn').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+  await tradeInMarket(page, 'WEED', 'BUY', 1);
+  await expect(page.locator('#tutorial-step-label')).toHaveText('STEP 2 OF 3');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="buy"]')).toContainText('✓ BUY');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="travel"]')).toHaveClass(/text-accentYellow/);
+  await expect(page.locator('#tutorial-instruction')).toContainText('drive to another city');
+  await expect(page.locator('#tutorial-action-btn')).toHaveText('OPEN TRAVEL');
+  expect(await page.evaluate(() => state.tutorial)).toEqual({ bought: true, traveled: false, sold: false, skipped: false, profit: 0 });
+
+  // Tutorial progress survives a reload.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(tutorial).toBeVisible();
+  await expect(page.locator('#tutorial-step-label')).toHaveText('STEP 2 OF 3');
+  await expect(page.locator('#tutorial-action-btn')).toHaveText('OPEN TRAVEL');
+
+  // The travel step opens the travel list. A trip moves the tutorial to sell.
+  await page.locator('#tutorial-action-btn').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await page.locator('#travel-modal [aria-label="Close Travel Menu"]').click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await travelTo(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#tutorial-step-label')).toHaveText('STEP 3 OF 3');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="travel"]')).toContainText('✓ TRAVEL');
+  await expect(page.locator('#tutorial-step-list [data-tutorial-step="sell"]')).toHaveClass(/text-accentYellow/);
+  await expect(page.locator('#tutorial-instruction')).toContainText('sell the drug you carry');
+  await expect(page.locator('#tutorial-action-btn')).toHaveText('OPEN MARKET');
+
+  // Selling 1 WEED for $570 against a $550 buy price completes the tutorial.
+  // The success message sits over the market close button, so check it first.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await page.locator('#market-list > div').filter({ hasText: 'WEED' }).getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await expect(tutorial).toBeHidden();
+  await expect(page.locator('#game-message-card')).toBeVisible();
+  await expect(page.locator('#game-message-text')).toHaveText('First day tutorial complete! You bought, traveled, and sold for a $20 profit.');
+  await expect(page.locator('#game-message')).toHaveAttribute('data-type', 'success');
+  expect(await page.evaluate(() => state.tutorial)).toEqual({ bought: true, traveled: true, sold: true, skipped: false, profit: 20 });
+  await page.locator('#game-message-close').click();
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved.tutorial).toEqual({ bought: true, traveled: true, sold: true, skipped: false, profit: 20 });
+
+  // A finished tutorial stays hidden after reload.
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(tutorial).toBeHidden();
+  await expect(page.locator('#game-message-card')).toBeHidden();
+});
+
+test('a new player can skip the first-day tutorial and it stays hidden after reload', async ({ page }) => {
+  await openNewPlayer(page);
+  const tutorial = page.locator('#first-day-tutorial');
+  await expect(tutorial).toBeVisible();
+
+  await page.locator('#tutorial-skip-btn').click();
+  await expect(tutorial).toBeHidden();
+  await expect(page.locator('#first-run-guide')).toBeVisible();
+  await expect(page.locator('#game-message-text')).toHaveText('Tutorial skipped. Tap the Help button to open How to Play.');
+  expect(await page.evaluate(() => state.tutorial)).toEqual({ bought: false, traveled: false, sold: false, skipped: true, profit: 0 });
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(tutorial).toBeHidden();
+  await expect(page.locator('#first-run-guide')).toBeVisible();
+});
+
 test('a new player sees short live first-run goals that fit 3 days and track buying, profit, travel, and debt', async ({ page }) => {
   await openNewPlayer(page);
   const guide = page.locator('#first-run-guide');
@@ -197,15 +289,20 @@ test('first-run goal progress survives reload, ends after day 3, and a restart h
   await expect(page.locator('#restart-confirm-modal')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   await expect(guide).toBeHidden();
+  await expect(page.locator('#first-day-tutorial')).toBeHidden();
   expect(await page.evaluate(() => state.guide)).toBeNull();
+  expect(await page.evaluate(() => state.tutorial)).toBeNull();
 });
 
 test('returning players start without first-run goals', async ({ page }) => {
   await openNewPlayer(page, { howToSeen: true });
   await expect(page.locator('#howto-modal')).toBeHidden();
   await expect(page.locator('#first-run-guide')).toBeHidden();
+  await expect(page.locator('#first-day-tutorial')).toBeHidden();
   expect(await page.evaluate(() => state.guide)).toBeNull();
+  expect(await page.evaluate(() => state.tutorial)).toBeNull();
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).guide, SAVE_KEY)).toBeNull();
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).tutorial, SAVE_KEY)).toBeNull();
 });
 
 test('a new player who picks HARD in How to Play gets the same 4 first-run goals', async ({ page }) => {

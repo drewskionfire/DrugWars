@@ -468,6 +468,7 @@ const state = {
     shotWound: false,
     dangerSaleUsed: false,
     guide: null,
+    tutorial: null,
     job: null,
     jobIndex: 0,
     favors: {},
@@ -1684,6 +1685,7 @@ function getSaveSnapshot() {
         scentSpray: state.scentSpray,
         costBasis: { ...state.costBasis },
         guide: state.guide ? { ...state.guide } : null,
+        tutorial: state.tutorial ? { ...state.tutorial } : null,
         job: state.job ? {
             index: state.job.index,
             ...(state.job.favor ? { favor: state.job.factionState } : {}),
@@ -2880,6 +2882,22 @@ function parseSavedGame(raw) {
             done: data.guide.done
         };
     }
+    // Older saves have no first-day tutorial. They load without it.
+    let tutorial = null;
+    if (data.version >= 3 && data.tutorial !== undefined && data.tutorial !== null) {
+        if (typeof data.tutorial !== 'object' || Array.isArray(data.tutorial)) return null;
+        for (const field of ['bought', 'traveled', 'sold', 'skipped']) {
+            if (typeof data.tutorial[field] !== 'boolean') return null;
+        }
+        if (typeof data.tutorial.profit !== 'number' || !Number.isFinite(data.tutorial.profit)) return null;
+        tutorial = {
+            bought: data.tutorial.bought,
+            traveled: data.tutorial.traveled,
+            sold: data.tutorial.sold,
+            skipped: data.tutorial.skipped,
+            profit: Math.floor(data.tutorial.profit)
+        };
+    }
     // Older version 3 saves have no job data. They start without a job and
     // get one on the next new day after day 4.
     let job = null;
@@ -3006,6 +3024,7 @@ function parseSavedGame(raw) {
         shotWound,
         dangerSaleUsed,
         guide,
+        tutorial,
         job,
         jobIndex,
         favors,
@@ -3090,6 +3109,7 @@ function resumeSavedGame() {
     state.shotWound = saved.shotWound === true;
     state.dangerSaleUsed = saved.dangerSaleUsed;
     state.guide = saved.guide;
+    state.tutorial = saved.tutorial || null;
     state.job = saved.job && saved.job.deadlineDay >= saved.day ? saved.job : null;
     state.jobIndex = saved.jobIndex;
     state.currentEvent = saved.currentEvent;
@@ -3173,6 +3193,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.shotWound = false;
     state.dangerSaleUsed = false;
     state.guide = guidedFirstRun ? createFirstRunGuide() : null;
+    state.tutorial = guidedFirstRun ? createFirstDayTutorial() : null;
     state.job = null;
     state.jobIndex = 0;
     state.currentEvent = null;
@@ -3326,6 +3347,90 @@ function getVisitedCitiesCount() {
 
 function createFirstRunGuide() {
     return { bought: 0, bestSaleProfit: 0, debtPaid: 0, done: false };
+}
+
+// First-day tutorial: one pass through buy, travel, and sell. The flags track
+// real game actions, so the tutorial advances only when the player does them.
+function createFirstDayTutorial() {
+    return { bought: false, traveled: false, sold: false, skipped: false, profit: 0 };
+}
+
+function getFirstDayTutorialStep() {
+    const tutorial = state.tutorial;
+    if (!tutorial || tutorial.skipped || tutorial.sold) return null;
+    if (!tutorial.bought) return 'buy';
+    if (!tutorial.traveled) return 'travel';
+    return 'sell';
+}
+
+function skipFirstDayTutorial() {
+    if (!state.tutorial || state.tutorial.sold || state.tutorial.skipped) return;
+    state.tutorial.skipped = true;
+    updateUI();
+    saveGame();
+    showGameMessage('Tutorial skipped. Tap the Help button to open How to Play.', 'info');
+}
+
+function runFirstDayTutorialAction() {
+    const step = getFirstDayTutorialStep();
+    if (step === 'travel') openTravelModal();
+    else if (step === 'buy' || step === 'sell') openStreetMarketModal();
+}
+
+function renderFirstDayTutorial() {
+    const wrap = document.getElementById('first-day-tutorial');
+    if (!wrap) return;
+    const tutorial = state.tutorial;
+    const step = getFirstDayTutorialStep();
+    const withinGuideDays = state.day <= FIRST_RUN_GUIDE_DAYS;
+    const visible = Boolean(step) && withinGuideDays && !isPlayerDead;
+    wrap.classList.toggle('hidden', !visible);
+    if (!visible) return;
+
+    const order = ['buy', 'travel', 'sell'];
+    const labels = { buy: 'BUY', travel: 'TRAVEL', sell: 'SELL' };
+    const currentIndex = order.indexOf(step);
+    const stepEl = document.getElementById('tutorial-step-label');
+    if (stepEl) stepEl.textContent = `STEP ${currentIndex + 1} OF 3`;
+
+    const list = document.getElementById('tutorial-step-list');
+    if (list) {
+        list.replaceChildren(...order.map((id, index) => {
+            const item = document.createElement('li');
+            item.dataset.tutorialStep = id;
+            item.className = `flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[9px] font-extrabold uppercase tracking-wide ${
+                index < currentIndex
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : index === currentIndex
+                        ? 'bg-amber-500/15 border-amber-500/50 text-accentYellow'
+                        : 'bg-slate-950 border-slate-800 text-slate-500'
+            }`;
+            const number = document.createElement('span');
+            number.className = 'shrink-0';
+            number.textContent = index < currentIndex ? '✓' : String(index + 1);
+            const label = document.createElement('span');
+            label.className = 'truncate';
+            label.textContent = labels[id];
+            item.append(number, ' ', label);
+            return item;
+        }));
+    }
+
+    const instruction = document.getElementById('tutorial-instruction');
+    if (instruction) {
+        if (step === 'buy') {
+            instruction.textContent = 'Open the MARKET and buy 1 unit of any drug you can afford.';
+        } else if (step === 'travel') {
+            instruction.textContent = 'Open TRAVEL and drive to another city. Each trip uses 1 day.';
+        } else if (getTotalDrugUnits() > 0) {
+            instruction.textContent = 'Open the MARKET and sell the drug you carry. Tap SELL, then confirm the sale.';
+        } else {
+            instruction.textContent = 'You have nothing to sell. Buy a drug here in MARKET, then sell it.';
+        }
+    }
+    const actionBtn = document.getElementById('tutorial-action-btn');
+    if (actionBtn) actionBtn.textContent = step === 'travel' ? 'OPEN TRAVEL' : 'OPEN MARKET';
+    if (tutorial) wrap.dataset.tutorialStep = step;
 }
 
 function getFirstRunGuideGoals() {
@@ -4046,6 +4151,7 @@ function updateUI() {
     renderRespectState();
     renderHeatState();
     renderFirstRunGuide();
+    renderFirstDayTutorial();
     renderStreetJob();
     renderCareer();
     updateChristmasTheme();
@@ -4787,6 +4893,7 @@ function executeTrade() {
     const isSale = state.tradeMode === 'SELL';
     const price = state.tradeMode === 'BUY' ? buyPrice : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const total = qty * price;
+    let tutorialCompletion = null;
 
     if (state.tradeMode === 'BUY') {
         if (total > state.cash) {
@@ -4801,6 +4908,7 @@ function executeTrade() {
         state.inventory[drug.id] += qty;
         state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
         if (state.guide) state.guide.bought += qty;
+        if (state.tutorial && !state.tutorial.skipped && !state.tutorial.sold) state.tutorial.bought = true;
         if (isFactionExclusiveDrug(drug.id)) {
             adjustFactionReputation(state.location, FACTION_EXCLUSIVE_BUY_GAIN);
         }
@@ -4819,6 +4927,11 @@ function executeTrade() {
         if (isDangerousLocation(state.location)) state.dangerSaleUsed = true;
         const profit = total - costRemoved;
         if (state.guide && profit > 0) state.guide.bestSaleProfit = Math.max(state.guide.bestSaleProfit, profit);
+        if (state.tutorial && !state.tutorial.skipped && !state.tutorial.sold && state.tutorial.bought && state.tutorial.traveled) {
+            state.tutorial.sold = true;
+            state.tutorial.profit = Math.floor(profit);
+            tutorialCompletion = profit;
+        }
         if (profit > 0) addRespect(Math.floor((profit / RESPECT_PER_PROFIT) * getHighModifiers().respectMult));
         if (profit > 0) recordCareerSale(profit);
     }
@@ -4826,6 +4939,14 @@ function executeTrade() {
     closeTradeModal();
     playGameSound(isSale ? 'sell' : 'buy');
     updateUI();
+    if (tutorialCompletion !== null) {
+        showGameMessage(
+            tutorialCompletion > 0
+                ? `First day tutorial complete! You bought, traveled, and sold for a ${formatMoney(tutorialCompletion)} profit.`
+                : 'First day tutorial complete! You bought, traveled, and sold. Now try to sell for a profit.',
+            tutorialCompletion > 0 ? 'success' : 'info'
+        );
+    }
     if (isSale && total >= BIG_SALE_THRESHOLD) triggerAvatarReaction('happy');
     saveGame();
     checkAddictionTimers();
@@ -5390,6 +5511,7 @@ function performTravel(loc) {
 
     coolStateHeatOnCrossStateTravel(state.location, loc);
     state.location = loc;
+    if (state.tutorial && !state.tutorial.skipped && !state.tutorial.sold) state.tutorial.traveled = true;
     recordCareerCity(state.location);
     advanceDay();
 
