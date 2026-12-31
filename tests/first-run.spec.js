@@ -151,6 +151,81 @@ test('a new player gets a first-day tutorial that walks through buy, travel, and
   await expect(page.locator('#game-message-card')).toBeHidden();
 });
 
+test('tutorial hint bars guide the player inside the Market, Trade, and Travel screens', async ({ page }) => {
+  await openNewPlayer(page);
+  const marketHint = page.locator('#tutorial-market-hint');
+  const tradeHint = page.locator('#tutorial-trade-hint');
+  const travelHint = page.locator('#tutorial-travel-hint');
+
+  // On the buy step, the travel screen reminds the player to buy first.
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await expect(travelHint).toBeVisible();
+  await expect(travelHint).toHaveText('Tutorial: First buy 1 unit in MARKET.');
+  await page.locator('#travel-modal [aria-label="Close Travel Menu"]').click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+
+  // The market hint shows on the buy step.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await expect(marketHint).toBeVisible();
+  await expect(marketHint).toHaveText('Tutorial: Tap BUY on a drug you can afford. Set the quantity to 1, then confirm.');
+
+  // The trade sheet hint shows on the buy step and reacts to the wrong tab.
+  await page.locator('#market-list > div').filter({ hasText: 'WEED' }).getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await expect(tradeHint).toBeVisible();
+  await expect(tradeHint).toHaveText('Tutorial: Tap + to set the quantity to 1, then tap CONFIRM PURCHASE.');
+  await page.locator('#tab-sell').click();
+  await expect(tradeHint).toHaveText('Tutorial: The first step is to buy. Close this and tap BUY on a drug.');
+  await page.locator('#tab-buy').click();
+  await expect(tradeHint).toHaveText('Tutorial: Tap + to set the quantity to 1, then tap CONFIRM PURCHASE.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+
+  // After the buy, the market hint points to travel.
+  await expect(marketHint).toBeVisible();
+  await expect(marketHint).toHaveText('Tutorial: Close this screen and tap TRAVEL to drive to another city.');
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+
+  // The travel hint shows on the travel step.
+  await page.locator('#nav-travel').click();
+  await expect(page.locator('#travel-modal')).toBeVisible();
+  await expect(travelHint).toBeVisible();
+  await expect(travelHint).toHaveText('Tutorial: Tap TRAVEL on another city. FT. LAUDERDALE has no state line to cross.');
+  await page.locator('#travel-modal [aria-label="Close Travel Menu"]').click();
+  await expect(page.locator('#travel-modal')).toBeHidden();
+  await travelTo(page, 'FT. LAUDERDALE');
+
+  // On the sell step, the market and trade hints point to the sale.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await expect(marketHint).toBeVisible();
+  await expect(marketHint).toHaveText('Tutorial: Tap SELL on the drug you carry, set the quantity to 1, then confirm.');
+  await page.locator('#market-list > div').filter({ hasText: 'WEED' }).getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  await expect(tradeHint).toBeVisible();
+  await expect(tradeHint).toHaveText('Tutorial: Tap + to set the quantity to 1, then tap CONFIRM SALE.');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await expect(page.locator('#game-message-card')).toBeVisible();
+  await expect(page.locator('#first-day-tutorial')).toBeHidden();
+  await expect(marketHint).toBeHidden();
+  await page.locator('#game-message-close').click();
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+
+  // After the tutorial is done, no hint bar returns.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await expect(marketHint).toBeHidden();
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
+});
+
 test('a new player can skip the first-day tutorial and it stays hidden after reload', async ({ page }) => {
   await openNewPlayer(page);
   const tutorial = page.locator('#first-day-tutorial');
@@ -161,6 +236,13 @@ test('a new player can skip the first-day tutorial and it stays hidden after rel
   await expect(page.locator('#first-run-guide')).toBeVisible();
   await expect(page.locator('#game-message-text')).toHaveText('Tutorial skipped. Tap the Help button to open How to Play.');
   expect(await page.evaluate(() => state.tutorial)).toEqual({ bought: false, traveled: false, sold: false, skipped: true, profit: 0 });
+
+  // Skipping hides the hint bars too.
+  await page.locator('#nav-market').click();
+  await expect(page.locator('#street-market-modal')).toBeVisible();
+  await expect(page.locator('#tutorial-market-hint')).toBeHidden();
+  await page.locator('#street-market-modal [aria-label="Close Street Market"]').click();
+  await expect(page.locator('#street-market-modal')).toBeHidden();
 
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();

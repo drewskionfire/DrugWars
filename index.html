@@ -474,6 +474,8 @@
 
             <img id="market-banner" src="./assets/media/market.jpg" width="1200" height="800" alt="Banknotes, powder, and syringes on a dark surface" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg shrink-0 mb-2">
 
+            <p id="tutorial-market-hint" class="hidden shrink-0 mb-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug"></p>
+
             <div id="market-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-1">
                 <!-- Drug cards dynamically injected here -->
             </div>
@@ -497,6 +499,8 @@
                         <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
                     </button>
                 </div>
+
+                <p id="tutorial-trade-hint" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug"></p>
 
                 <div class="grid grid-cols-2 gap-2.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
                     <button id="tab-buy" onclick="setTradeMode('BUY')" class="btn-3d py-2 text-xs font-extrabold rounded-lg transition-all">BUY</button>
@@ -575,6 +579,8 @@
                     <svg class="icon w-[18px] h-[18px]" aria-hidden="true"><use href="#i-x"></use></svg>
                 </button>
             </div>
+
+            <p id="tutorial-travel-hint" class="hidden shrink-0 mb-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug"></p>
 
             <nav id="travel-state-tabs" aria-label="Jump to state" class="flex gap-2 overflow-x-auto custom-scroll pb-2 mb-2 shrink-0"></nav>
             <div id="travel-list" class="relative flex-1 space-y-2.5 overflow-y-auto custom-scroll pr-1"></div>

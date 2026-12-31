@@ -3433,6 +3433,7 @@ function renderFirstDayTutorial() {
     const withinGuideDays = state.day <= FIRST_RUN_GUIDE_DAYS;
     const visible = Boolean(step) && withinGuideDays && !isPlayerDead;
     wrap.classList.toggle('hidden', !visible);
+    renderFirstDayTutorialHints();
     if (!visible) return;
 
     const order = ['buy', 'travel', 'sell'];
@@ -3479,6 +3480,53 @@ function renderFirstDayTutorial() {
     const actionBtn = document.getElementById('tutorial-action-btn');
     if (actionBtn) actionBtn.textContent = step === 'travel' ? 'OPEN TRAVEL' : 'OPEN MARKET';
     if (tutorial) wrap.dataset.tutorialStep = step;
+}
+
+// Short hint bars inside the Market, Trade, and Travel screens. They keep the
+// tutorial visible while a modal covers the main tutorial card.
+function getFirstDayTutorialHintText(where, step) {
+    if (!step) return '';
+    const carrying = getTotalDrugUnits() > 0;
+    if (where === 'market') {
+        if (step === 'buy') return 'Tutorial: Tap BUY on a drug you can afford. Set the quantity to 1, then confirm.';
+        if (step === 'travel') return 'Tutorial: Close this screen and tap TRAVEL to drive to another city.';
+        return carrying
+            ? 'Tutorial: Tap SELL on the drug you carry, set the quantity to 1, then confirm.'
+            : 'Tutorial: Buy a drug here first, then tap SELL on it.';
+    }
+    if (where === 'travel') {
+        if (step === 'buy') return 'Tutorial: First buy 1 unit in MARKET.';
+        if (step === 'travel') return 'Tutorial: Tap TRAVEL on another city. FT. LAUDERDALE has no state line to cross.';
+        return 'Tutorial: Open MARKET and sell your drug.';
+    }
+    if (where === 'trade') {
+        if (step === 'buy') {
+            if (state.tradeMode !== 'BUY') return 'Tutorial: The first step is to buy. Close this and tap BUY on a drug.';
+            if (state.maxTrade <= 0) return 'Tutorial: This drug costs more than your cash. Close this and pick a cheaper drug.';
+            return 'Tutorial: Tap + to set the quantity to 1, then tap CONFIRM PURCHASE.';
+        }
+        if (step === 'sell') {
+            if (state.tradeMode !== 'SELL') return 'Tutorial: Close this and tap SELL on the drug you carry.';
+            return 'Tutorial: Tap + to set the quantity to 1, then tap CONFIRM SALE.';
+        }
+        return 'Tutorial: Next, close this and open TRAVEL to drive to another city.';
+    }
+    return '';
+}
+
+function renderFirstDayTutorialHints() {
+    const tutorial = state.tutorial;
+    const step = getFirstDayTutorialStep();
+    const active = step && state.day <= FIRST_RUN_GUIDE_DAYS && !isPlayerDead ? step : null;
+    const setHint = (id, text) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('hidden', !text);
+        el.textContent = text || '';
+    };
+    setHint('tutorial-market-hint', tutorial ? getFirstDayTutorialHintText('market', active) : '');
+    setHint('tutorial-trade-hint', tutorial ? getFirstDayTutorialHintText('trade', active) : '');
+    setHint('tutorial-travel-hint', tutorial ? getFirstDayTutorialHintText('travel', active) : '');
 }
 
 function getFirstRunGuideGoals() {
@@ -4643,6 +4691,7 @@ function openStreetMarketModal() {
     document.getElementById('street-market-modal').classList.remove('hidden');
     highlightNav('market');
     updateUI();
+    renderFirstDayTutorialHints();
 }
 
 function closeStreetMarketModal() {
@@ -4781,6 +4830,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     mathResult.textContent = formatMoney(isBuy ? state.cash - totalCost : state.cash + totalCost);
 
     actionBtn.disabled = state.tradeQty <= 0 || (isBuy && buyPrice === null);
+    renderFirstDayTutorialHints();
 }
 
 function getHighDayRangeText(days) {
@@ -5273,6 +5323,7 @@ function openTravelModal() {
     document.getElementById('travel-modal').classList.remove('hidden');
     highlightNav('travel');
     renderTravelList();
+    renderFirstDayTutorialHints();
 }
 
 function getTravelHeatBadgeHtml(loc) {
