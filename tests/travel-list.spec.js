@@ -22,9 +22,9 @@ test('travel list groups city cards under state headings and state jump buttons'
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
 
-  await expect(page.locator('#travel-state-tabs button')).toHaveText(['FLORIDA', 'GEORGIA', 'TEXAS', 'ALABAMA']);
+  await expect(page.locator('#travel-state-tabs button')).toHaveText(['FLORIDA', 'GEORGIA', 'TEXAS', 'ALABAMA', 'UTAH']);
   await expect(page.locator('#travel-state-tabs button[aria-current="true"]')).toHaveText(['FLORIDA']);
-  await expect(page.locator('#travel-list > div')).toHaveCount(25);
+  await expect(page.locator('#travel-list > div')).toHaveCount(30);
 
   const groups = await page.evaluate(() => {
     const result = [];
@@ -50,6 +50,11 @@ test('travel list groups city cards under state headings and state jump buttons'
       state: 'AL',
       heading: 'ALABAMA 10 CITIES',
       cities: ['HUNTSVILLE', 'MOBILE', 'BIRMINGHAM', 'MONTGOMERY', 'ANNISTON', 'SELMA', 'TALLADEGA', 'TUSKEGEE', 'FAIRFIELD', 'BESSEMER'],
+    },
+    {
+      state: 'UT',
+      heading: 'UTAH 5 CITIES',
+      cities: ['SALT LAKE CITY', 'OGDEN', 'MURRAY', 'LOGAN', 'WEST VALLEY CITY'],
     },
   ]);
 });

@@ -19,6 +19,7 @@ const DRUG_ICON_FILES = {
   syrup: 'syrup',
   redrock: 'red-rock',
   moonshine: 'moonshine',
+  sacrament: 'sacrament',
 };
 const NEW_DRUGS = ['painkillers', 'morphine', 'crystal-meth'];
 const drugIconPath = id => `./assets/drug-icons/png/${DRUG_ICON_FILES[id]}.png`;
@@ -92,7 +93,7 @@ async function travelTo(page, destination) {
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
   await page.locator('#travel-list > div')
-    .filter({ hasText: destination })
+    .filter({ has: page.locator(`span.font-bold.text-sm:text-is("${destination}")`) })
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
@@ -145,7 +146,7 @@ test('new drugs have set values, highs, and sell in every city', async ({ page }
       expect(info.accounted[loc.name].includes(drug.id), `${drug.id} in ${loc.name}`).toBe(true);
     }
   }
-  expect(info.helpText).toBe(`Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today's buy price for every regular drug in all 25 cities, with arrows against your current city.`);
+  expect(info.helpText).toBe(`Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today's buy price for every regular drug in all 30 cities, with arrows against your current city.`);
 });
 
 test('market sells every regular drug in every city and Compare Prices shows all city prices', async ({ page }) => {
@@ -170,8 +171,8 @@ test('market sells every regular drug in every city and Compare Prices shows all
     await expect(card).not.toContainText('No price yet');
     await expect(card).not.toContainText('Not sold here');
     const rows = card.locator('.grid.grid-cols-2 > div');
-    await expect(rows).toHaveCount(25);
-    for (let j = 0; j < 25; j += 1) {
+    await expect(rows).toHaveCount(30);
+    for (let j = 0; j < 30; j += 1) {
       await expect(rows.nth(j), `card ${i} row ${j}`).toContainText('$');
     }
   }
@@ -207,7 +208,7 @@ test('market sells every regular drug in every city and Compare Prices shows all
   await expect(lakePainkillers).not.toContainText('Not sold here');
   await closeCompare(page);
 
-  // Back in MIAMI, every drug compares against the current city in all 25 cities.
+  // Back in MIAMI, every drug compares against the current city in all 30 cities.
   await travelTo(page, 'MIAMI');
   await openCompare(page);
   const miamiCrystal = page.locator('#price-comparison-list > div').filter({ hasText: 'CRYSTAL METH' });
@@ -260,7 +261,7 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
     return { svg, png };
   }, DRUG_ICON_FILES);
 
-  expect(assets.svg).toHaveLength(15);
+  expect(assets.svg).toHaveLength(16);
   const expectedSrcById = {};
   for (const image of assets.svg) {
     expect(image.icon, `${image.id} icon path`).toBe(image.expectedPath);
@@ -274,7 +275,7 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
     expect({ width: image.width, height: image.height }).toEqual({ width: 512, height: 512 });
   }
 
-  expect(assets.png).toHaveLength(15);
+  expect(assets.png).toHaveLength(16);
   for (const image of assets.png) {
     expect(image.expectedPath, `${image.id} PNG path`).toBe(`./assets/drug-icons/png/${DRUG_ICON_FILES[image.id]}.png`);
     expect(image.loaded, `${image.id} PNG icon loads`).toBe(true);
@@ -344,6 +345,10 @@ test('all drug artwork is stored as local SVG and PNG and every drug shows the r
   await travelTo(page, 'HUNTSVILLE');
   const huntsvilleIcons = await collectMarketIcons('HUNTSVILLE');
   expect(huntsvilleIcons.find(icon => icon.id === 'moonshine').src).toBe('./assets/drug-icons/png/moonshine.png');
+
+  await travelTo(page, 'SALT LAKE CITY');
+  const saltLakeIcons = await collectMarketIcons('SALT LAKE CITY');
+  expect(saltLakeIcons.find(icon => icon.id === 'sacrament').src).toBe('./assets/drug-icons/png/sacrament.png');
 
   expect([...seenMarketIcons.keys()].sort()).toEqual(Object.keys(DRUG_ICON_FILES).sort());
 });

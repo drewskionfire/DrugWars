@@ -91,7 +91,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('CONNECT (150 respect): +10% chance to run from police and factions.');
   await expect(modal).toContainText('KINGPIN (600 respect)');
   await expect(modal).toContainText('You earn respect from sales and won fights: 1 respect for each $500 of profit on a sale (rounded down), +5 for a won police fight, and +10 for a won faction fight.');
-  await expect(modal).toContainText('The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, and the NATIONALIST PATRIOT FRONT runs Alabama.');
+  await expect(modal).toContainText('The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, the NATIONALIST PATRIOT FRONT runs Alabama, and THE WARD CLAN FUNDAMENTALISTS run Utah.');
   await expect(modal).toContainText('Each state has one faction and one exclusive drug.');
   await expect(modal).toContainText('Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force.');
   await expect(modal).toContainText('In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely.');
@@ -106,7 +106,7 @@ test('first run shows the how-to-play panel once and Start Playing opens the gam
   await expect(modal).toContainText('You cannot defy a Friendly faction while you carry drugs in its state.');
   await expect(modal).toContainText('Sell goods in other states for full price.');
   await expect(modal).toContainText('City starting prices are close together, so the daily swing can change the best buy and sell cities.');
-  await expect(modal).toContainText('Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today\'s buy price for every regular drug in all 25 cities, with arrows against your current city.');
+  await expect(modal).toContainText('Every regular drug is sold in every city. Each state faction also sells its own exclusive drug in its state. Compare Prices shows today\'s buy price for every regular drug in all 30 cities, with arrows against your current city.');
   await expect(modal).toContainText('In PRICE RADAR you can set a price watch: pick a city and a target sell price for a drug, then tap WATCH.');
   await expect(modal).toContainText("Each watch chip shows today's live sell price.");
   await expect(modal).toContainText('When you are in that city and its sell price is at or above your target, the watch is marked MET and the news ticker shows a note.');

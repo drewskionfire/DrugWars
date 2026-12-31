@@ -106,6 +106,14 @@ js = replaceOnce(
     'Sunshine Harvest Ministries faction header image in game.js'
 );
 
+const wardClanHeaderDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/ward-clan-header.jpg')}`;
+js = replaceOnce(
+    js,
+    "'./assets/media/ward-clan-header.jpg'",
+    `'${wardClanHeaderDataUrl}'`,
+    'Ward Clan faction header image in game.js'
+);
+
 const sharkHeaderDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/moe-loan-shark-header.jpg')}`;
 html = replaceOnce(
     html,
@@ -401,7 +409,7 @@ html = replaceOnce(
     'game.js script tag in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/media/gun-shop.jpg"', 'src="./assets/media/clinic.jpg"', 'src="./assets/media/moe-loan-shark-header.jpg"', 'src="./assets/media/bank.jpg"', 'src="./assets/media/market.jpg"', 'src="./assets/weapon-icons/38-special.png"', 'src="./assets/weapon-icons/9mm-handgun.png"', 'src="./assets/weapon-icons/uzi.png"', 'src="./assets/weapon-icons/mac-10.png"', 'src="./assets/weapon-icons/12-gauge-shotgun.png"', 'src="./assets/weapon-icons/sxp-20-gauge-tactical-shotgun.png"', 'src="./assets/weapon-icons/colt-m16-rifle.png"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/alabama-postcard.jpg', './assets/media/florida-postcard.jpg', './assets/media/georgia-postcard.jpg',     './assets/media/texas-postcard.jpg', './assets/media/patriot-front-header.jpg', './assets/media/florida-cartel-header.jpg', './assets/media/texas-outlaws-header.jpg', './assets/media/sunshine-harvest-header.jpg', './assets/drug-icons/', './assets/rehab-icons/']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/media/gun-shop.jpg"', 'src="./assets/media/clinic.jpg"', 'src="./assets/media/moe-loan-shark-header.jpg"', 'src="./assets/media/bank.jpg"', 'src="./assets/media/market.jpg"', 'src="./assets/weapon-icons/38-special.png"', 'src="./assets/weapon-icons/9mm-handgun.png"', 'src="./assets/weapon-icons/uzi.png"', 'src="./assets/weapon-icons/mac-10.png"', 'src="./assets/weapon-icons/12-gauge-shotgun.png"', 'src="./assets/weapon-icons/sxp-20-gauge-tactical-shotgun.png"', 'src="./assets/weapon-icons/colt-m16-rifle.png"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/alabama-postcard.jpg', './assets/media/florida-postcard.jpg', './assets/media/georgia-postcard.jpg',     './assets/media/texas-postcard.jpg', './assets/media/patriot-front-header.jpg', './assets/media/florida-cartel-header.jpg', './assets/media/texas-outlaws-header.jpg', './assets/media/sunshine-harvest-header.jpg', './assets/media/ward-clan-header.jpg', './assets/media/utah-postcard.jpg', './assets/drug-icons/', './assets/rehab-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

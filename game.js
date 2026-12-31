@@ -70,7 +70,8 @@ const CURE_BASE_COST = {
     flake: 5000,
     syrup: 3500,
     redrock: 4500,
-    moonshine: 4000
+    moonshine: 4000,
+    sacrament: 4200
 };
 const LOAN_AMOUNT = 2000;
 const BASE_LOAN_LIMIT = 25000;
@@ -335,13 +336,15 @@ const FACTION_FAVOR_POOL = {
     FL: { factionId: 'fl-cartel', title: 'CARTEL FLAKE RUN', drugId: 'flake', quantity: 1, destination: 'ATLANTA', days: 5, rewardCash: 32000, rewardRespect: 25 },
     GA: { factionId: 'ga-ministries', title: 'HARVEST SYRUP RUN', drugId: 'syrup', quantity: 2, destination: 'DALLAS', days: 5, rewardCash: 19000, rewardRespect: 25 },
     TX: { factionId: 'tx-outlaws', title: 'OUTLAW ROCK RUN', drugId: 'redrock', quantity: 1, destination: 'SAVANNAH', days: 5, rewardCash: 17000, rewardRespect: 25 },
-    AL: { factionId: 'al-front', title: 'PATRIOT MOONSHINE RUN', drugId: 'moonshine', quantity: 1, destination: 'TALLAHASSEE', days: 5, rewardCash: 15000, rewardRespect: 25 }
+    AL: { factionId: 'al-front', title: 'PATRIOT MOONSHINE RUN', drugId: 'moonshine', quantity: 1, destination: 'TALLAHASSEE', days: 5, rewardCash: 15000, rewardRespect: 25 },
+    UT: { factionId: 'ut-ward', title: 'WARD SACRAMENT RUN', drugId: 'sacrament', quantity: 1, destination: 'MIAMI', days: 5, rewardCash: 16000, rewardRespect: 25 }
 };
 const FACTION_TIP_DRUGS = {
     FL: 'cocaine',
     GA: 'weed',
     TX: 'peyote',
-    AL: 'speed'
+    AL: 'speed',
+    UT: 'acid'
 };
 // Career stats and badges are lifetime progress saved in the browser. They stay
 // across runs and restarts, and they never change the version 3 run save.
@@ -360,8 +363,8 @@ const CAREER_BADGES = [
     { id: 'corner_boss', name: 'CORNER BOSS', desc: 'Finish a run with a score of $10,000 or more.' },
     { id: 'big_payday', name: 'BIG PAYDAY', desc: 'Make one sale profit of $25,000 or more.' },
     { id: 'deep_pockets', name: 'DEEP POCKETS', desc: 'Pay one fine of $5,000 or more.' },
-    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 25 cities.' },
-    { id: 'three_friends', name: 'FOUR FRIENDS', desc: 'Reach Friendly with all 4 factions in one run.' },
+    { id: 'road_trip', name: 'ROAD TRIP', desc: 'Visit all 30 cities.' },
+    { id: 'three_friends', name: 'FIVE FRIENDS', desc: 'Reach Friendly with all 5 factions in one run.' },
     { id: 'kingpin', name: 'KINGPIN', desc: 'Reach 600 respect in one run.' },
     { id: 'job_runner', name: 'RUNNER', desc: 'Complete a street job or faction favor.' },
     { id: 'faction_breaker', name: 'FACTION BREAKER', desc: 'Win a fight against a faction.' },
@@ -565,7 +568,12 @@ const LOCATIONS = [
     { name: 'TALLADEGA', danger: false, state: 'AL' },
     { name: 'TUSKEGEE', danger: false, state: 'AL' },
     { name: 'FAIRFIELD', danger: true, state: 'AL' },
-    { name: 'BESSEMER', danger: true, state: 'AL' }
+    { name: 'BESSEMER', danger: true, state: 'AL' },
+    { name: 'SALT LAKE CITY', danger: true, state: 'UT' },
+    { name: 'OGDEN', danger: true, state: 'UT' },
+    { name: 'MURRAY', danger: true, state: 'UT' },
+    { name: 'LOGAN', danger: false, state: 'UT' },
+    { name: 'WEST VALLEY CITY', danger: false, state: 'UT' }
 ];
 const LOCATION_NAMES = LOCATIONS.map(loc => loc.name);
 // Every regular drug is sold in every city. Faction exclusive drugs sell in every city of their state.
@@ -573,7 +581,8 @@ const STATE_NAMES = {
     FL: 'FLORIDA',
     GA: 'GEORGIA',
     TX: 'TEXAS',
-    AL: 'ALABAMA'
+    AL: 'ALABAMA',
+    UT: 'UTAH'
 };
 // Each city has a starting price for every drug. The city gaps are kept close
 // (no drug starts more than 20% higher in one city than another) so the daily
@@ -604,7 +613,12 @@ const CITY_START_PRICES = {
     'TALLADEGA': { cocaine: 19500, heroin: 8900, acid: 2040, weed: 535, speed: 166, ludes: 35, pcp: 528, peyote: 785, painkillers: 258, morphine: 4080, 'crystal-meth': 1230 },
     'TUSKEGEE': { cocaine: 19150, heroin: 9150, acid: 1950, weed: 545, speed: 168, ludes: 34, pcp: 518, peyote: 770, painkillers: 270, morphine: 4180, 'crystal-meth': 1195 },
     'FAIRFIELD': { cocaine: 20300, heroin: 8980, acid: 1930, weed: 570, speed: 158, ludes: 35, pcp: 540, peyote: 820, painkillers: 268, morphine: 4350, 'crystal-meth': 1290 },
-    'BESSEMER': { cocaine: 20700, heroin: 9300, acid: 2060, weed: 555, speed: 154, ludes: 36, pcp: 538, peyote: 830, painkillers: 272, morphine: 4380, 'crystal-meth': 1300 }
+    'BESSEMER': { cocaine: 20700, heroin: 9300, acid: 2060, weed: 555, speed: 154, ludes: 36, pcp: 538, peyote: 830, painkillers: 272, morphine: 4380, 'crystal-meth': 1300 },
+    'SALT LAKE CITY': { cocaine: 20100, heroin: 9050, acid: 1990, weed: 545, speed: 158, ludes: 35, pcp: 522, peyote: 810, painkillers: 262, morphine: 4180, 'crystal-meth': 1235 },
+    'OGDEN': { cocaine: 19800, heroin: 8900, acid: 1960, weed: 535, speed: 162, ludes: 34, pcp: 516, peyote: 795, painkillers: 254, morphine: 4050, 'crystal-meth': 1205 },
+    'MURRAY': { cocaine: 19900, heroin: 9100, acid: 2000, weed: 550, speed: 160, ludes: 36, pcp: 525, peyote: 815, painkillers: 266, morphine: 4220, 'crystal-meth': 1250 },
+    'LOGAN': { cocaine: 19500, heroin: 8850, acid: 1940, weed: 530, speed: 164, ludes: 34, pcp: 512, peyote: 790, painkillers: 250, morphine: 4080, 'crystal-meth': 1190 },
+    'WEST VALLEY CITY': { cocaine: 20200, heroin: 9000, acid: 1980, weed: 540, speed: 159, ludes: 35, pcp: 520, peyote: 805, painkillers: 260, morphine: 4150, 'crystal-meth': 1225 }
 };
 const FACTIONS = [
     {
@@ -646,6 +660,15 @@ const FACTIONS = [
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
         exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
+    },
+    {
+        id: 'ut-ward',
+        state: 'UT',
+        name: 'THE WARD CLAN FUNDAMENTALISTS',
+        description: 'A secretive fundamentalist clan that runs Utah\'s drug trade and controls the supply of SACRAMENT.',
+        headerImage: './assets/media/ward-clan-header.jpg',
+        headerImageAlt: 'Smiling man in a blue suit and red tie with his arms crossed in front of a brick church, with a group of people behind him',
+        exclusiveDrug: { id: 'sacrament', name: 'SACRAMENT', price: 14000, icon: './assets/drug-icons/png/sacrament.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+20% respect from sales, fines 30% lower', downside: '-10% escape chance', effects: { respectMult: 1.20, fineMult: 0.70, escapeBonus: -0.10 } } }
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
@@ -4815,7 +4838,8 @@ const STATE_POSTCARDS = {
     FL: './assets/media/florida-postcard.jpg',
     GA: './assets/media/georgia-postcard.jpg',
     AL: './assets/media/alabama-postcard.jpg',
-    TX: './assets/media/texas-postcard.jpg'
+    TX: './assets/media/texas-postcard.jpg',
+    UT: './assets/media/utah-postcard.jpg'
 };
 
 // First view of a state postcard uses the full loader. Later views use a
@@ -6659,6 +6683,7 @@ function getFactionPriceTip(faction) {
     const subject = faction.state === 'FL' ? 'The cartel'
         : faction.state === 'GA' ? 'The ministry'
         : faction.state === 'AL' ? 'The front'
+        : faction.state === 'UT' ? 'The clan'
         : 'The outlaws';
     return `Hot tip: ${subject} hears ${drug.name} pays best in ${best.city} today (${formatMoney(best.price)}).`;
 }
