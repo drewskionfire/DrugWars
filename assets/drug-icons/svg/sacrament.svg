@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <pattern id="htInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="2.3" fill="#181411"/>
+    </pattern>
+    <pattern id="htSoft" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <circle cx="3" cy="3" r="1.7" fill="#181411"/>
+    </pattern>
+    <clipPath id="bowlClip">
+      <path d="M134 128 C138 180 160 232 214 262 Q256 280 298 262 C352 232 374 180 378 128 Z"/>
+    </clipPath>
+    <clipPath id="footClip">
+      <path d="M180 448 Q190 408 244 386 L268 386 Q322 408 332 448 Q256 476 180 448 Z"/>
+    </clipPath>
+    <clipPath id="waferClip">
+      <circle cx="152" cy="432" r="48"/>
+    </clipPath>
+    <clipPath id="stemClip">
+      <path d="M232 264 C236 284 242 296 242 310 L242 394 L270 394 L270 310 C270 296 276 284 280 264 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(-3 256 256)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ground ink shadow -->
+    <ellipse cx="264" cy="466" rx="156" ry="20" fill="#181411"/>
+    <ellipse cx="142" cy="486" rx="76" ry="10" fill="#181411" transform="rotate(-5 142 486)"/>
+    <ellipse cx="400" cy="468" rx="54" ry="9" fill="#181411" transform="rotate(8 400 468)"/>
+    <path d="M78 458 C140 444 386 446 448 460" fill="none" stroke="#181411" stroke-width="7" opacity=".9"/>
+    <path d="M58 476 C120 462 152 478 196 486" fill="none" stroke="#181411" stroke-width="5" opacity=".8"/>
+    <path d="M372 484 C402 474 432 474 462 480" fill="none" stroke="#181411" stroke-width="5" opacity=".8"/>
+
+    <!-- bowl offset shadow -->
+    <path d="M134 128 C138 180 160 232 214 262 Q256 280 298 262 C352 232 374 180 378 128 Z" transform="translate(13 14)" fill="#181411"/>
+
+    <!-- golden bowl -->
+    <path d="M134 128 C138 180 160 232 214 262 Q256 280 298 262 C352 232 374 180 378 128 Z" fill="#e2b13c"/>
+    <g clip-path="url(#bowlClip)">
+      <rect x="128" y="120" width="256" height="172" fill="#e2b13c"/>
+      <!-- shaded right side -->
+      <path d="M318 120 C330 178 310 236 262 288 L404 288 L404 120 Z" fill="#b17c22"/>
+      <path d="M312 120 C324 178 304 236 258 292 L408 292 L408 120 Z" fill="url(#htSoft)" opacity=".68"/>
+      <!-- bowl highlight -->
+      <path d="M160 152 C160 186 172 218 196 244" fill="none" stroke="#fbe6a4" stroke-width="14" opacity=".85"/>
+      <path d="M152 142 C154 154 156 166 160 178" fill="none" stroke="#fbe6a4" stroke-width="9" opacity=".8"/>
+      <!-- bold red band -->
+      <path d="M126 184 Q256 218 386 184 L380 220 Q256 252 132 220 Z" fill="#a3212a"/>
+      <path d="M126 184 Q256 218 386 184" fill="none" stroke="#6d141a" stroke-width="6" opacity=".6"/>
+      <path d="M132 220 Q256 252 380 220" fill="none" stroke="#6d141a" stroke-width="6" opacity=".55"/>
+      <path d="M140 196 Q180 208 222 212" fill="none" stroke="#e06a70" stroke-width="6" opacity=".85"/>
+      <path d="M304 200 Q344 192 382 182 L376 218 Q336 230 300 230 Z" fill="url(#htInk)" opacity=".42"/>
+      <!-- small gold cross above the band -->
+      <path d="M256 136 L256 172 M240 150 L272 150" fill="none" stroke="#7a4f16" stroke-width="8" opacity=".85"/>
+      <path d="M254 135 L254 171 M238 149 L270 149" fill="none" stroke="#fbe6a4" stroke-width="3" opacity=".9"/>
+    </g>
+    <path d="M134 128 C138 180 160 232 214 262 Q256 280 298 262 C352 232 374 180 378 128 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- stem -->
+    <path d="M232 264 C236 284 242 296 242 310 L242 394 L270 394 L270 310 C270 296 276 284 280 264 Z" transform="translate(10 8)" fill="#181411" opacity=".9"/>
+    <path d="M232 264 C236 284 242 296 242 310 L242 394 L270 394 L270 310 C270 296 276 284 280 264 Z" fill="#e2b13c"/>
+    <g clip-path="url(#stemClip)">
+      <path d="M258 264 L258 394 L286 394 L286 264 Z" fill="#b17c22"/>
+      <path d="M246 280 C248 300 250 320 250 340" fill="none" stroke="#fbe6a4" stroke-width="5" opacity=".8"/>
+      <path d="M262 270 L262 400 L290 400 L290 270 Z" fill="url(#htSoft)" opacity=".55"/>
+    </g>
+    <path d="M232 264 C236 284 242 296 242 310 L242 394 L270 394 L270 310 C270 296 276 284 280 264 Z" fill="none" stroke="#181411" stroke-width="10"/>
+
+    <!-- knop bulb on the stem -->
+    <ellipse cx="256" cy="318" rx="36" ry="25" fill="#181411" transform="translate(11 9)"/>
+    <ellipse cx="256" cy="318" rx="36" ry="25" fill="#e9c25a" stroke="#181411" stroke-width="10"/>
+    <path d="M266 296 C286 302 292 322 278 338 C270 344 258 344 250 340 C266 334 276 320 272 304 Z" fill="#b17c22"/>
+    <path d="M264 296 C284 302 290 322 276 338 C270 342 260 343 254 340 C268 334 276 320 272 304 Z" fill="url(#htSoft)" opacity=".6"/>
+    <path d="M234 308 C236 302 242 298 250 296" fill="none" stroke="#fbe6a4" stroke-width="6" opacity=".9"/>
+
+    <!-- flared foot -->
+    <path d="M180 448 Q190 408 244 386 L268 386 Q322 408 332 448 Q256 476 180 448 Z" transform="translate(12 9)" fill="#181411"/>
+    <path d="M180 448 Q190 408 244 386 L268 386 Q322 408 332 448 Q256 476 180 448 Z" fill="#e2b13c"/>
+    <g clip-path="url(#footClip)">
+      <path d="M268 380 C292 400 310 424 322 460 L352 460 L352 380 Z" fill="#b17c22"/>
+      <path d="M264 380 C288 400 306 424 318 462 L356 462 L356 380 Z" fill="url(#htSoft)" opacity=".65"/>
+      <path d="M206 442 C206 424 218 408 238 396" fill="none" stroke="#fbe6a4" stroke-width="12" opacity=".85"/>
+      <path d="M196 448 Q256 470 316 448" fill="none" stroke="#6d4a12" stroke-width="5" opacity=".5"/>
+      <path d="M208 452 Q256 468 306 452" fill="none" stroke="#fbe6a4" stroke-width="5" opacity=".55"/>
+    </g>
+    <path d="M180 448 Q190 408 244 386 L268 386 Q322 408 332 448 Q256 476 180 448 Z" fill="none" stroke="#181411" stroke-width="11"/>
+
+    <!-- rolled cup rim -->
+    <ellipse cx="256" cy="128" rx="124" ry="35" fill="#e9c25a" stroke="#181411" stroke-width="11"/>
+    <path d="M150 114 C170 100 204 94 238 94" fill="none" stroke="#fbe6a4" stroke-width="7" opacity=".85"/>
+    <!-- inner wall -->
+    <ellipse cx="256" cy="131" rx="106" ry="25" fill="#4d1218" stroke="#181411" stroke-width="8"/>
+    <!-- red wine -->
+    <ellipse cx="256" cy="134" rx="97" ry="19" fill="#a3212a" stroke="#181411" stroke-width="7"/>
+    <path d="M172 139 Q224 124 292 130" fill="none" stroke="#d9545b" stroke-width="6" opacity=".95"/>
+    <path d="M206 146 Q256 152 310 140" fill="none" stroke="#c4404a" stroke-width="5" opacity=".85"/>
+    <path d="M184 131 Q214 122 250 121" fill="none" stroke="#f08a8e" stroke-width="6" opacity=".85"/>
+    <circle cx="322" cy="138" r="4.5" fill="#cf4a52" stroke="#181411" stroke-width="3.5"/>
+    <circle cx="196" cy="142" r="4" fill="#cf4a52" stroke="#181411" stroke-width="3.5"/>
+    <!-- front lip highlight -->
+    <path d="M140 140 Q184 160 240 161" fill="none" stroke="#fbf7ee" stroke-width="7" opacity=".85"/>
+
+    <!-- wine drip over the golden bowl -->
+    <path d="M332 148 C346 164 346 190 336 208 C329 220 318 213 322 200 C330 184 328 166 321 152 Z" fill="#a3212a" stroke="#181411" stroke-width="8"/>
+    <path d="M337 168 C339 180 337 190 332 200" fill="none" stroke="#d9545b" stroke-width="5"/>
+
+    <!-- communion wafer leaning on the foot -->
+    <circle cx="152" cy="432" r="48" transform="translate(10 8)" fill="#181411"/>
+    <circle cx="152" cy="432" r="48" fill="#f3ead8"/>
+    <g clip-path="url(#waferClip)">
+      <path d="M168 384 C198 396 212 436 190 470 L216 480 L216 380 Z" fill="#d9c9a8"/>
+      <path d="M164 382 C194 394 208 434 186 468 L216 482 L216 378 Z" fill="url(#htSoft)" opacity=".7"/>
+      <path d="M118 416 C124 400 136 392 152 390" fill="none" stroke="#fffaf0" stroke-width="8" opacity=".9"/>
+    </g>
+    <circle cx="152" cy="432" r="48" fill="none" stroke="#181411" stroke-width="11"/>
+    <circle cx="152" cy="432" r="34" fill="none" stroke="#bda87f" stroke-width="4"/>
+    <path d="M152 406 L152 458 M130 424 L174 424" fill="none" stroke="#a58f66" stroke-width="6"/>
+    <path d="M150 405 L150 457 M128 423 L172 423" fill="none" stroke="#fffaf0" stroke-width="2" opacity=".8"/>
+
+    <!-- ink splatter -->
+    <circle cx="86" cy="438" r="5.5" fill="#181411"/>
+    <circle cx="72" cy="456" r="3.5" fill="#181411"/>
+    <circle cx="426" cy="432" r="5" fill="#181411"/>
+    <circle cx="446" cy="446" r="3.5" fill="#181411"/>
+    <circle cx="418" cy="454" r="3" fill="#181411"/>
+    <circle cx="104" cy="486" r="4" fill="#181411"/>
+    <circle cx="392" cy="486" r="4" fill="#181411"/>
+  </g>
+</svg>

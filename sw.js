@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.44';
+const CACHE_NAME = 'drug-wars-v3.26.45';
 
 const CORE_ASSETS = [
     './',
@@ -32,6 +32,7 @@ const CORE_ASSETS = [
     './assets/drug-icons/png/peyote.png',
     './assets/drug-icons/png/pure-flake.png',
     './assets/drug-icons/png/red-rock.png',
+    './assets/drug-icons/png/sacrament.png',
     './assets/drug-icons/png/speed.png',
     './assets/drug-icons/png/syrup.png',
     './assets/drug-icons/png/weed.png',
@@ -57,10 +58,12 @@ const CORE_ASSETS = [
     './assets/media/florida-cartel-header.jpg',
     './assets/media/texas-outlaws-header.jpg',
     './assets/media/sunshine-harvest-header.jpg',
+    './assets/media/ward-clan-header.jpg',
     './assets/media/alabama-postcard.jpg',
     './assets/media/florida-postcard.jpg',
     './assets/media/georgia-postcard.jpg',
     './assets/media/texas-postcard.jpg',
+    './assets/media/utah-postcard.jpg',
     './assets/media/santa-teaser.jpg',
     './assets/media/santa-hat.svg',
     './assets/media/gift.svg',

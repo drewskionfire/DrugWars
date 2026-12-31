@@ -21,6 +21,7 @@ PURE FLAKE    HIGH    3     +30% fight odds, +15% police raid chance  Fines 25% 
 SYRUP         MEDIUM  3     +30% respect from sales                   -15% fight odds
 RED ROCK      HIGH    4     Fines 45% lower                           +10% police raid chance
 MOONSHINE     MEDIUM  3     +25% fight odds                           -10% escape chance
+SACRAMENT     HIGH    3     +20% respect from sales, fines 30% lower   -10% escape chance
 
 HIGH means the drug is highly addictive. Each drug also lists its own
 come-down days in game.js. Every drug has a 1-day come-down for now.
@@ -65,7 +66,7 @@ NOTES
 - Level 1 cure fees: COCAINE 2500, HEROIN 1800, ACID 1200, WEED 400,
   SPEED 300, LUDES 200, PCP 900, PEYOTE 1000, PAINKILLERS 500,
   MORPHINE 1500, CRYSTAL METH 1100, PURE FLAKE 5000, SYRUP 3500,
-  RED ROCK 4500, MOONSHINE 4000. The clinic lists the fee for every drug
+  RED ROCK 4500, MOONSHINE 4000, SACRAMENT 4200. The clinic lists the fee for every drug
   at your level.
 - A high that adds police raid chance (WEED, PEYOTE, PURE FLAKE, RED ROCK)
   does not add it in a state where the local faction protects you from

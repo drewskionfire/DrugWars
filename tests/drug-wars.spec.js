@@ -154,7 +154,7 @@ async function finishPostcardIfShown(page) {
 
 async function clickTravel(page, destination) {
   await page.locator('#travel-list > div')
-    .filter({ hasText: destination })
+    .filter({ has: page.locator(`span.font-bold.text-sm:text-is("${destination}")`) })
     .getByRole('button', { name: 'TRAVEL', exact: true })
     .click();
   await expect(page.locator('#travel-modal')).toBeHidden();
@@ -316,10 +316,10 @@ async function expectFreshGame(page) {
   await expect(page.locator('#boot-screen')).toBeHidden();
 }
 
-test('locations: starts in Miami with 25 cities across four states and hidden danger flags', async ({ page }) => {
+test('locations: starts in Miami with 30 cities across five states and hidden danger flags', async ({ page }) => {
   expect((await readState(page)).location).toBe('MIAMI');
   await expect(page.locator('#current-location')).toHaveText('MIAMI');
-  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 25 cities in 4 states • Day 1 prices');
+  await expect(page.locator('#compare-modal-subtitle')).toHaveText('All 30 cities in 5 states • Day 1 prices');
 
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   expect(locations).toEqual([
@@ -348,24 +348,30 @@ test('locations: starts in Miami with 25 cities across four states and hidden da
     { name: 'TUSKEGEE', danger: false },
     { name: 'FAIRFIELD', danger: true },
     { name: 'BESSEMER', danger: true },
+    { name: 'SALT LAKE CITY', danger: true },
+    { name: 'OGDEN', danger: true },
+    { name: 'MURRAY', danger: true },
+    { name: 'LOGAN', danger: false },
+    { name: 'WEST VALLEY CITY', danger: false },
   ]);
 
   await openTravel(page);
   const rows = page.locator('#travel-list > div');
-  await expect(rows).toHaveCount(25);
+  await expect(rows).toHaveCount(30);
   await expect(rows.locator('span.font-bold.text-sm')).toHaveText(locations.map(loc => loc.name));
   await expect(page.locator('#travel-list')).not.toContainText('*');
   await expect(rows.nth(0).locator('p')).toHaveText('FLORIDA • Current Location');
   await expect(rows.nth(10).locator('p')).toHaveText('GEORGIA • Highway drive');
   await expect(rows.nth(12).locator('p')).toHaveText('TEXAS • Highway drive');
   await expect(rows.nth(15).locator('p')).toHaveText('ALABAMA • Highway drive');
+  await expect(rows.nth(25).locator('p')).toHaveText('UTAH • Highway drive');
   await expect(page.locator('#travel-list')).not.toContainText('Advances 1 Day');
-  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(24);
+  await expect(rows.getByRole('button', { name: 'TRAVEL', exact: true })).toHaveCount(29);
 });
 
 test('danger: dangerous cities raid more often and stay unmarked in the travel list', async ({ page }) => {
-  // This route visits all 25 cities and waits for each cross-state postcard.
-  test.setTimeout(120_000);
+  // This route visits all 30 cities and waits for each cross-state postcard.
+  test.setTimeout(150_000);
   const locations = await page.evaluate(() => LOCATIONS.map(loc => ({ name: loc.name, danger: loc.danger })));
   let current = (await readState(page)).location;
   // Carry one drug so every arrival runs its checks. Cross-state trips ship it by stealth delivery.
@@ -465,7 +471,7 @@ test('factions: each state has one faction that starts neutral with a custom exc
     flakePrice: state.prices.flake,
     flakeOwned: state.inventory.flake,
   }));
-  expect(new Set(info.states)).toEqual(new Set(['FL', 'GA', 'TX', 'AL']));
+  expect(new Set(info.states)).toEqual(new Set(['FL', 'GA', 'TX', 'AL', 'UT']));
   expect(info.factions).toEqual([
     {
       state: 'FL',
@@ -536,6 +542,24 @@ test('factions: each state has one faction that starts neutral with a custom exc
           bonus: '+25% fight odds',
           downside: '-10% escape chance',
           effects: { fightBonus: 0.25, escapeBonus: -0.10 },
+        },
+      },
+    },
+    {
+      state: 'UT',
+      name: 'THE WARD CLAN FUNDAMENTALISTS',
+      drug: {
+        id: 'sacrament',
+        name: 'SACRAMENT',
+        price: 14000,
+        icon: './assets/drug-icons/png/sacrament.png',
+        classification: 'high',
+        high: {
+          days: 3,
+          comeDownDays: 1,
+          bonus: '+20% respect from sales, fines 30% lower',
+          downside: '-10% escape chance',
+          effects: { respectMult: 1.20, fineMult: 0.70, escapeBonus: -0.10 },
         },
       },
     },
@@ -654,6 +678,27 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   const redrockCard = page.locator('#market-list > div').filter({ hasText: 'RED ROCK' });
   await expect(redrockCard.locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/png/red-rock.png');
   await closeMarket(page);
+
+  await setTravelRandom(page, 0.5, 0.99);
+  await openTravel(page);
+  await clickTravel(page, 'SALT LAKE CITY');
+  await expect(page.locator('#current-location')).toHaveText('SALT LAKE CITY');
+  await expect(page.locator('#faction-panel-name')).toHaveText('THE WARD CLAN FUNDAMENTALISTS');
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal-title')).toHaveText('THE WARD CLAN FUNDAMENTALISTS');
+  await expect(page.locator('#faction-modal-state')).toHaveText('UTAH STATE FACTION');
+  await expect(page.locator('#faction-header-image')).toBeVisible();
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('src', './assets/media/ward-clan-header.jpg');
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('alt', 'Smiling man in a blue suit and red tie with his arms crossed in front of a brick church, with a group of people behind him');
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('faction-header-image');
+    return img.complete && img.naturalWidth > 0;
+  })).toBe(true);
+  await expect(page.locator('#faction-exclusive-name')).toContainText('SACRAMENT');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('src', './assets/drug-icons/png/sacrament.png');
+  await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('data-drug-icon', 'sacrament');
+  await expect(page.locator('#faction-exclusive-price')).toHaveText('$14,000 high retail');
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
 });
 
 test('factions: Sunshine Harvest Ministries cuts cocaine prices and police raids in Georgia', async ({ page }) => {
@@ -864,12 +909,15 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SYRUP' }).locator('img[data-drug-icon="syrup"]')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'RED ROCK' }).locator('img[data-drug-icon="redrock"]')).toHaveAttribute('src', './assets/drug-icons/png/red-rock.png');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'MOONSHINE' }).locator('img[data-drug-icon="moonshine"]')).toHaveAttribute('src', './assets/drug-icons/png/moonshine.png');
+  await expect(page.locator('#trap-inventory > div').filter({ hasText: 'SACRAMENT' }).locator('img[data-drug-icon="sacrament"]')).toHaveAttribute('src', './assets/drug-icons/png/sacrament.png');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA');
   await expect(page.locator('#trap-factions')).toContainText('FLORIDA CARTEL');
   await expect(page.locator('#trap-factions')).toContainText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#trap-factions')).toContainText('TEXAS OUTLAWS');
   await expect(page.locator('#trap-factions')).toContainText('ALABAMA');
   await expect(page.locator('#trap-factions')).toContainText('NATIONALIST PATRIOT FRONT');
+  await expect(page.locator('#trap-factions')).toContainText('UTAH');
+  await expect(page.locator('#trap-factions')).toContainText('THE WARD CLAN FUNDAMENTALISTS');
   await expect(page.locator('#trap-factions')).toContainText('NEUTRAL');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
@@ -1194,7 +1242,7 @@ test('factions: reputation runs from -50 to +50 with Neutral from -19 to +19 and
   });
   await page.reload();
   await expect(page.locator('#boot-screen')).toBeHidden();
-  expect(await page.evaluate(() => ({ ...state.reputation }))).toEqual({ FL: 50, GA: -50, TX: 0, AL: 0 });
+  expect(await page.evaluate(() => ({ ...state.reputation }))).toEqual({ FL: 50, GA: -50, TX: 0, AL: 0, UT: 0 });
 });
 
 test('trading: buy and sell update cash, inventory, coat, and totals correctly', async ({ page }) => {

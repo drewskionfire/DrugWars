@@ -130,7 +130,7 @@ async function travelWithoutRaid(page, destination) {
   await setRandom(page, 0.99);
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
-  await page.locator('#travel-list > div').filter({ hasText: destination }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await page.locator('#travel-list > div').filter({ has: page.locator(`span.font-bold.text-sm:text-is("${destination}")`) }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
   await expect(page.locator('#travel-modal')).toBeHidden();
   await expect(page.locator('#police-modal')).toBeHidden();
 }
@@ -146,7 +146,7 @@ async function travelWithRaid(page, destination, raidRoll) {
   await setTravelRandom(page, 0.5, raidRoll);
   await page.locator('#nav-travel').click();
   await expect(page.locator('#travel-modal')).toBeVisible();
-  await page.locator('#travel-list > div').filter({ hasText: destination }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
+  await page.locator('#travel-list > div').filter({ has: page.locator(`span.font-bold.text-sm:text-is("${destination}")`) }).getByRole('button', { name: 'TRAVEL', exact: true }).click();
   await expect(page.locator('#travel-modal')).toBeHidden();
 }
 
@@ -178,6 +178,7 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   expect(drugs.map(drug => drug.id)).toEqual([
     'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote',
     'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock', 'moonshine',
+    'sacrament',
   ]);
 
   for (const drug of drugs) {
@@ -949,6 +950,49 @@ test('pure flake high raises fight odds 30%, adds raid chance 15%, and raises fi
   expect(s.cash).toBe(18000 - 11250);
 });
 
+test('sacrament high adds 20% respect from sales, lowers fines 30%, and cuts escape chance 10%', async ({ page }) => {
+  await page.evaluate(() => {
+    state.location = 'SALT LAKE CITY';
+    state.cash = 60000;
+    generatePrices();
+    state.prices = { ...state.locationPrices['SALT LAKE CITY'] };
+    state.inventory.sacrament = 2;
+    state.costBasis.sacrament = 28000;
+    updateUI();
+  });
+  const cashBeforeBuy = (await readState(page)).cash;
+  await openMarket(page);
+  await tradeInMarket(page, 'WEED', 'BUY', 50);
+  await closeMarket(page);
+  await useStashDrug(page, 'SACRAMENT');
+  let s = await readState(page);
+  expect(s.high).toEqual({ drugId: 'sacrament', remaining: 3, dose: 1, city: 'SALT LAKE CITY' });
+
+  const odds = await page.evaluate(() => ({
+    fine: getFineMultiplier(),
+    safeEscape: getPoliceEscapeChance('FT. LAUDERDALE'),
+    dangerEscape: getPoliceEscapeChance('MIAMI'),
+    safeRaid: getPoliceRaidChance('FT. LAUDERDALE'),
+    dangerRaid: getPoliceRaidChance('MIAMI'),
+  }));
+  expect(odds.fine).toBeCloseTo(0.70, 5);
+  // Safe escape is 60% and danger escape is 45%, minus 10%.
+  expect(odds.safeEscape).toBeCloseTo(0.50, 5);
+  expect(odds.dangerEscape).toBeCloseTo(0.35, 5);
+  // SACRAMENT has no raid change.
+  expect(odds.safeRaid).toBeCloseTo(0.25, 5);
+  expect(odds.dangerRaid).toBeCloseTo(0.40, 5);
+
+  await openMarket(page);
+  await tradeInMarket(page, 'WEED', 'SELL', 50);
+  await closeMarket(page);
+  s = await readState(page);
+  // Cash only changed for the WEED buy, the WEED sale, and no-sale SACRAMENT use.
+  const profit = s.cash - cashBeforeBuy;
+  expect(profit).toBeGreaterThan(0);
+  expect(s.respect).toBe(Math.floor((profit / 500) * 1.20));
+});
+
 test('health loss from a high never drops below 1, and worried overrides stoned at low health', async ({ page }) => {
   await page.evaluate(() => { state.cash = 60000; state.health = 15; updateUI(); });
   await buyDrug(page, 'COCAINE', 1);
@@ -1234,10 +1278,11 @@ test('clinic cure: an active high is removed for cash only, with no day pass, no
   await expect(page.locator('#clinic-cure-btn')).toBeDisabled();
   // The fee list shows every drug's cure fee even with no active high.
   await expect(page.locator('#clinic-cure-fees')).toBeVisible();
-  await expect(page.locator('#clinic-cure-fee-list > div')).toHaveCount(15);
+  await expect(page.locator('#clinic-cure-fee-list > div')).toHaveCount(16);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="cocaine"]')).toHaveText(/COCAINE\s*\$2,500/);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="weed"]')).toHaveText(/WEED\s*\$400/);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="moonshine"]')).toHaveText(/MOONSHINE\s*\$4,000/);
+  await expect(page.locator('#clinic-cure-fee-list [data-drug-id="sacrament"]')).toHaveText(/SACRAMENT\s*\$4,200/);
   await page.evaluate(() => { state.comeDown = 1; updateUI(); });
   await expect(page.locator('#clinic-cure-label')).toHaveText('NO ACTIVE HIGH');
   await page.evaluate(() => useClinicCure());
@@ -1250,7 +1295,7 @@ test('clinic cure: price varies by drug and level, and the cure is blocked witho
   const baseCost = {
     cocaine: 2500, heroin: 1800, acid: 1200, weed: 400, speed: 300, ludes: 200,
     pcp: 900, peyote: 1000, painkillers: 500, morphine: 1500, 'crystal-meth': 1100,
-    flake: 5000, syrup: 3500, redrock: 4500, moonshine: 4000,
+    flake: 5000, syrup: 3500, redrock: 4500, moonshine: 4000, sacrament: 4200,
   };
   const report = await page.evaluate(() => {
     const rows = [];

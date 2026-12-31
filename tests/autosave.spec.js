@@ -176,13 +176,16 @@ test('an older version 3 save without the new states still loads with defaults f
     delete saved.reputation.GA;
     delete saved.reputation.TX;
     delete saved.reputation.AL;
+    delete saved.reputation.UT;
     delete saved.inventory.syrup;
     delete saved.inventory.redrock;
     delete saved.inventory.moonshine;
+    delete saved.inventory.sacrament;
     delete saved.costBasis.syrup;
     delete saved.costBasis.redrock;
     delete saved.costBasis.moonshine;
-    for (const loc of ['ATLANTA', 'SAVANNAH', 'DALLAS', 'HOUSTON', 'AUSTIN', 'HUNTSVILLE', 'MOBILE', 'BIRMINGHAM', 'MONTGOMERY', 'ANNISTON', 'SELMA', 'TALLADEGA', 'TUSKEGEE', 'FAIRFIELD', 'BESSEMER']) delete saved.locationPrices[loc];
+    delete saved.costBasis.sacrament;
+    for (const loc of ['ATLANTA', 'SAVANNAH', 'DALLAS', 'HOUSTON', 'AUSTIN', 'HUNTSVILLE', 'MOBILE', 'BIRMINGHAM', 'MONTGOMERY', 'ANNISTON', 'SELMA', 'TALLADEGA', 'TUSKEGEE', 'FAIRFIELD', 'BESSEMER', 'SALT LAKE CITY', 'OGDEN', 'MURRAY', 'LOGAN', 'WEST VALLEY CITY']) delete saved.locationPrices[loc];
     localStorage.setItem(key, JSON.stringify(saved));
     return saved;
   }, SAVE_KEY);
@@ -198,17 +201,21 @@ test('an older version 3 save without the new states still loads with defaults f
     syrup: state.inventory.syrup,
     redrock: state.inventory.redrock,
     moonshine: state.inventory.moonshine,
+    sacrament: state.inventory.sacrament,
     atlanta: state.locationPrices.ATLANTA?.weed,
     austin: state.locationPrices.AUSTIN?.peyote,
     huntsville: state.locationPrices.HUNTSVILLE?.speed,
+    saltLake: state.locationPrices['SALT LAKE CITY']?.speed,
   }));
-  expect(extra.reputation).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0 });
+  expect(extra.reputation).toEqual({ FL: 0, GA: 0, TX: 0, AL: 0, UT: 0 });
   expect(extra.syrup).toBe(0);
   expect(extra.redrock).toBe(0);
   expect(extra.moonshine).toBe(0);
+  expect(extra.sacrament).toBe(0);
   expect(extra.atlanta).toBeGreaterThanOrEqual(200);
   expect(extra.austin).toBeGreaterThanOrEqual(400);
   expect(extra.huntsville).toBeGreaterThanOrEqual(100);
+  expect(extra.saltLake).toBeGreaterThanOrEqual(100);
 });
 
 test('a version 3 save with the old 9mm Pistol weapon name loads as 9mm Handgun', async ({ page }) => {
