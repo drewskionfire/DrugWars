@@ -380,16 +380,26 @@ test('danger: dangerous cities raid more often and stay unmarked in the travel l
 
   for (const loc of locations) {
     if (loc.name === current) continue;
-    // 0.29 is above the safe raid chance and below the danger raid chance in Georgia and Alabama after police sway (0.30).
-    await setTravelRandom(page, 0.5, 0.29);
+    // Pick a raid roll per city. In a dangerous city it starts a raid and
+    // still lets the run check succeed. In a safe city it avoids the raid
+    // and stays above the 25% street encounter chance.
+    const raidRoll = await page.evaluate(name => {
+      const chance = getPoliceRaidChance(name);
+      return isDangerousLocation(name)
+        ? Math.min(chance, getPoliceEscapeChance(name)) - 0.02
+        : Math.max(chance + 0.02, 0.26);
+    }, loc.name);
+    await setTravelRandom(page, 0.5, raidRoll);
     await openTravel(page);
     await expect(page.locator('#travel-list')).not.toContainText('*');
     const crossState = await page.evaluate(dest => isCrossStateTravel(dest), loc.name);
     await clickTravel(page, loc.name);
     if (crossState) {
       await expect(page.locator('#transit-modal')).toBeVisible();
+      // Shipping fees are 20% higher from Florida (Florida Cartel cost).
+      const originFee = await page.evaluate(name => getShippingFee('stealth', name), current);
       await page.getByRole('button', { name: 'STEALTH DELIVERY', exact: true }).click();
-      shippingFees += 500;
+      shippingFees += originFee;
       await expect(page.locator('#transit-modal')).toBeHidden();
       await page.locator('#travel-postcard-modal .tl-done-btn').click();
       await expect(page.locator('#travel-postcard-modal')).toBeHidden();

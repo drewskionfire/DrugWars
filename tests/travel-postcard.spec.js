@@ -194,12 +194,12 @@ test('cross-state travel with drugs shows the postcard after the shipping check'
   await expect(page.locator('#transit-modal')).toBeHidden();
   const postcard = page.locator('#travel-postcard-modal');
   await expect(postcard).toBeVisible();
-  expect(await readTravel(page)).toEqual({ day: 1, location: 'MIAMI', cash: 1500, health: 100 });
+  expect(await readTravel(page)).toEqual({ day: 1, location: 'MIAMI', cash: 1400, health: 100 });
 
   await postcard.locator('.tl-done-btn').click();
   await expect(postcard).toBeHidden();
   expect(await page.evaluate(() => ({ day: state.day, location: state.location, cocaine: state.inventory.cocaine, cash: state.cash })))
-    .toEqual({ day: 2, location: 'ATLANTA', cocaine: 5, cash: 1500 });
+    .toEqual({ day: 2, location: 'ATLANTA', cocaine: 5, cash: 1400 });
 });
 
 test('a state postcard the player has seen before shows Skip and travel completes without Done', async ({ page }) => {

@@ -629,6 +629,8 @@ const FACTIONS = [
         description: 'A Miami cartel that runs Florida\'s drug trade and controls the supply of PURE FLAKE.',
         headerImage: './assets/media/florida-cartel-header.jpg',
         headerImageAlt: 'Florida Cartel members in camouflage holding rifles in a field of dry grass before a forest',
+        shippingBonus: 0.10,
+        shippingFeeMult: 1.20,
         exclusiveDrug: { id: 'flake', name: 'PURE FLAKE', price: 32000, icon: './assets/drug-icons/png/pure-flake.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+30% fight odds', downside: '+15% police raid chance, fines 25% higher', effects: { fightBonus: 0.30, raidDelta: 0.15, fineMult: 1.25 } } }
     },
     {
@@ -640,6 +642,7 @@ const FACTIONS = [
         headerImageAlt: 'Hooded figures in red robes holding blades on a path to a small wooden church in a dark forest',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
+        fineMult: 1.20,
         exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
     },
     {
@@ -649,6 +652,8 @@ const FACTIONS = [
         description: 'A Texas outlaw gang that runs the state\'s drug trade and controls RED ROCK.',
         headerImage: './assets/media/texas-outlaws-header.jpg',
         headerImageAlt: 'Outlaw in a black cowboy hat and glasses holding an Uzi in front of a Texas flag on a wooden wall',
+        fineMult: 0.75,
+        raidDelta: 0.10,
         exclusiveDrug: { id: 'redrock', name: 'RED ROCK', price: 16000, icon: './assets/drug-icons/png/red-rock.png', classification: 'high', high: { days: 4, comeDownDays: 1, bonus: 'Fines 45% lower', downside: '+10% police raid chance', effects: { fineMult: 0.55, raidDelta: 0.10 } } }
     },
     {
@@ -660,6 +665,7 @@ const FACTIONS = [
         headerImageAlt: 'Nationalist Patriot Front member in camo holding a machine gun in front of an American flag',
         sourceDiscounts: { speed: 0.15 },
         policeSway: 0.10,
+        sellCut: 0.08,
         exclusiveDrug: { id: 'moonshine', name: 'MOONSHINE', price: 12000, icon: './assets/drug-icons/png/moonshine.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+25% fight odds', downside: '-10% escape chance', effects: { fightBonus: 0.25, escapeBonus: -0.10 } } }
     },
     {
@@ -669,6 +675,8 @@ const FACTIONS = [
         description: 'A secretive fundamentalist clan that runs Utah\'s drug trade and controls the supply of SACRAMENT.',
         headerImage: './assets/media/ward-clan-header.jpg',
         headerImageAlt: 'Smiling man in a blue suit and red tie with his arms crossed in front of a brick church, with a group of people behind him',
+        buyMult: 0.92,
+        sellCut: 0.10,
         exclusiveDrug: { id: 'sacrament', name: 'SACRAMENT', price: 14000, icon: './assets/drug-icons/png/sacrament.png', classification: 'high', high: { days: 3, comeDownDays: 1, bonus: '+20% respect from sales, fines 30% lower', downside: '-10% escape chance', effects: { respectMult: 1.20, fineMult: 0.70, escapeBonus: -0.10 } } }
     }
 ];
@@ -1224,21 +1232,91 @@ function getFactionReputationScalePercent(reputation) {
     return ((clamped - FACTION_MIN_REPUTATION) / span) * 100;
 }
 
+// Faction traits apply in every city of the faction's state, at any
+// reputation status. Each faction has a perk and a cost, so its state plays
+// differently from the others.
+function getFactionShippingBonus(loc = state.location) {
+    const faction = getFactionForLocation(loc);
+    return faction && faction.shippingBonus ? faction.shippingBonus : 0;
+}
+
+function getShippingFee(method, loc = state.location) {
+    const faction = getFactionForLocation(loc);
+    const feeMult = faction && faction.shippingFeeMult ? faction.shippingFeeMult : 1;
+    return Math.floor((SHIPPING_COSTS[method] ?? 0) * feeMult);
+}
+
+function getShippingSuccessChance(method, loc = state.location) {
+    const base = method === 'courier' ? 0.6 : method === 'boat' ? 0.75 : 1;
+    if (method !== 'courier' && method !== 'boat') return base;
+    return Math.min(1, base + getFactionShippingBonus(loc));
+}
+
+function getFactionBuyMultiplier(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction && faction.buyMult ? faction.buyMult : 1;
+}
+
+function getFactionSellCut(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction && faction.sellCut ? faction.sellCut : 0;
+}
+
+function getFactionFineMultiplier(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction && faction.fineMult ? faction.fineMult : 1;
+}
+
+function getFactionRaidDelta(loc) {
+    const faction = getFactionForLocation(loc);
+    return faction && faction.raidDelta ? faction.raidDelta : 0;
+}
+
 function getFactionTraitRules(faction) {
-    if (!faction) return [];
-    const rules = [];
+    const perks = [];
+    const costs = [];
+    if (!faction) return { perks, costs };
     Object.entries(faction.sourceDiscounts || {}).forEach(([drugId, discount]) => {
         const drug = findDrug(drugId);
         if (!drug) return;
         const drugName = drug.name.toLowerCase().replace(/\b[a-z]/g, letter => letter.toUpperCase());
         const percent = Math.round(discount * 100);
-        rules.push(`${drugName} costs ${percent}% less to buy and sells for ${percent}% less here.`);
+        perks.push(`${drugName} costs ${percent}% less to buy and sells for ${percent}% less here.`);
     });
     if (faction.policeSway) {
-        rules.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
-        rules.push('This police bonus also blocks extra police attention from drug highs.');
+        perks.push(`Police raids are ${Math.round(faction.policeSway * 100)}% less likely here.`);
+        perks.push('This police bonus also blocks extra police attention from drug highs.');
     }
-    return rules;
+    if (faction.shippingBonus) {
+        const pct = Math.round(faction.shippingBonus * 100);
+        const courierPct = Math.round((0.6 + faction.shippingBonus) * 100);
+        const boatPct = Math.round((0.75 + faction.shippingBonus) * 100);
+        perks.push(`Shipments sent from this state arrive safely ${pct}% more often (courier ${courierPct}%, boat ${boatPct}%).`);
+    }
+    if (faction.buyMult && faction.buyMult !== 1) {
+        const pct = Math.round(Math.abs(1 - faction.buyMult) * 100);
+        if (faction.buyMult < 1) perks.push(`Regular goods cost ${pct}% less to buy here.`);
+        else costs.push(`Regular goods cost ${pct}% more to buy here.`);
+    }
+    if (faction.sellCut) {
+        costs.push(`Sales pay ${Math.round(faction.sellCut * 100)}% less here.`);
+    }
+    if (faction.fineMult && faction.fineMult !== 1) {
+        const pct = Math.round(Math.abs(1 - faction.fineMult) * 100);
+        if (faction.fineMult < 1) perks.push(`Fines are ${pct}% lower here.`);
+        else costs.push(`Fines are ${pct}% higher here.`);
+    }
+    if (faction.raidDelta) {
+        const pct = Math.round(Math.abs(faction.raidDelta) * 100);
+        if (faction.raidDelta > 0) costs.push(`Police raids are ${pct}% more likely here.`);
+        else perks.push(`Police raids are ${pct}% less likely here.`);
+    }
+    if (faction.shippingFeeMult && faction.shippingFeeMult !== 1) {
+        const pct = Math.round(Math.abs(1 - faction.shippingFeeMult) * 100);
+        if (faction.shippingFeeMult > 1) costs.push(`Shipping fees from this state are ${pct}% higher.`);
+        else perks.push(`Shipping fees from this state are ${pct}% lower.`);
+    }
+    return { perks, costs };
 }
 
 function adjustFactionReputation(loc, delta) {
@@ -1295,10 +1373,11 @@ function addRespect(amount) {
     return gained;
 }
 
-function getFineMultiplier(mods = getHighModifiers()) {
+function getFineMultiplier(mods = getHighModifiers(), loc = state.location) {
     const rankMult = hasRespectPerk(5) ? 1 - RESPECT_PERKS.FINE_REDUCTION : 1;
     const highMult = mods.fineMult;
-    return Math.round(rankMult * highMult * 1000) / 1000;
+    const factionMult = getFactionFineMultiplier(loc);
+    return Math.round(rankMult * highMult * factionMult * 1000) / 1000;
 }
 
 function createEmptyHeat() {
@@ -1355,7 +1434,7 @@ function getPoliceRaidChance(loc, mods = getHighModifiers()) {
     // A faction with police sway blocks extra police attention from a high.
     // A high that lowers police attention still helps.
     const highAttention = policeSway > 0 ? Math.min(0, mods.raidDelta) : mods.raidDelta;
-    return clamp(base + getRunModeRaidBonus() + highAttention - policeSway + getHeatRaidBonus(loc), 0, 1);
+    return clamp(base + getRunModeRaidBonus() + highAttention - policeSway + getFactionRaidDelta(loc) + getHeatRaidBonus(loc), 0, 1);
 }
 
 function getPoliceEscapeChance(loc, mods = getHighModifiers()) {
@@ -1472,6 +1551,8 @@ function getBuyPrice(basePrice, drugId, loc, mods = getHighModifiers()) {
             : basePrice;
         const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
         if (sourceDiscount > 0) price = Math.floor(price * (1 - sourceDiscount));
+        const factionBuyMult = getFactionBuyMultiplier(loc);
+        if (factionBuyMult !== 1) price = Math.floor(price * factionBuyMult);
     }
     const buyMult = mods.buyMult;
     return buyMult === 1 ? price : Math.floor(price * buyMult);
@@ -1495,7 +1576,8 @@ function getLocalBaseSellPrice(price, loc) {
 
 function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId = null) {
     let sellPrice = baseSellPrice;
-    if (getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY) {
+    const friendly = getFactionStatusForLocation(loc) === FACTION_STATUS.FRIENDLY;
+    if (friendly) {
         // Friendly local sales pay the same discounted price as friendly local buys.
         // The same-city resale loop is gone. Sell outside the state for full price.
         sellPrice = Math.floor(sellPrice * (1 - getFriendlyDiscount(drugId)));
@@ -1504,6 +1586,18 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
     // every faction status, so a local source never makes a same-city resale loop.
     const sourceDiscount = getSourceDiscountForLocation(drugId, loc);
     if (sourceDiscount > 0) sellPrice = Math.floor(sellPrice * (1 - sourceDiscount));
+    if (friendly) {
+        // In a Friendly state the sale pays the local buy price, so the faction's
+        // buy multiplier applies to the sale as well. The faction's sell cut is a
+        // cost for ordinary sales and does not push a Friendly sale below the buy price.
+        if (!isFactionExclusiveDrug(drugId)) {
+            const factionBuyMult = getFactionBuyMultiplier(loc);
+            if (factionBuyMult !== 1) sellPrice = Math.floor(sellPrice * factionBuyMult);
+        }
+    } else {
+        const sellCut = getFactionSellCut(loc);
+        if (sellCut > 0) sellPrice = Math.floor(sellPrice * (1 - sellCut));
+    }
     const sellMult = mods.sellMult;
     return sellMult === 1 ? sellPrice : Math.floor(sellPrice * sellMult);
 }
@@ -5680,17 +5774,19 @@ function openTransitModal(dest) {
     if (container) {
         container.replaceChildren();
         const large = getAllDrugs().some(drug => (state.inventory[drug.id] ?? 0) >= LARGE_LOAD_UNITS);
+        const boatPct = Math.round(getShippingSuccessChance('boat') * 100);
+        const courierPct = Math.round(getShippingSuccessChance('courier') * 100);
         const options = large
             ? [
-                { key: 'boat', label: 'SHIP BY BOAT', desc: 'Cheap, less reliable' },
+                { key: 'boat', label: 'SHIP BY BOAT', desc: `Cheap, ${boatPct}% success` },
                 { key: 'aircraft', label: 'AIRCRAFT DELIVERY', desc: 'Free, guaranteed 100%' }
             ]
             : [
-                { key: 'courier', label: 'COURIER', desc: '60% success' },
+                { key: 'courier', label: 'COURIER', desc: `${courierPct}% success` },
                 { key: 'stealth', label: 'STEALTH DELIVERY', desc: 'guaranteed' }
             ];
         options.forEach(option => {
-            const cost = SHIPPING_COSTS[option.key] ?? 0;
+            const cost = getShippingFee(option.key);
             const canAfford = state.cash >= cost;
             const wrap = document.createElement('div');
             wrap.className = 'space-y-1';
@@ -5756,7 +5852,7 @@ function useScentSpray() {
 function chooseShipping(method) {
     if (!state.pendingTravelDestination) return;
     const dest = state.pendingTravelDestination;
-    const fee = SHIPPING_COSTS[method] ?? 0;
+    const fee = getShippingFee(method);
     if (state.cash < fee) {
         showGameMessage('Not enough cash for this shipping option.', 'danger');
         return;
@@ -5767,10 +5863,8 @@ function chooseShipping(method) {
     if (cheap) {
         if (state.transitScentApplied) {
             success = true;
-        } else if (method === 'courier') {
-            success = gameRandom() < 0.6;
         } else {
-            success = gameRandom() < 0.75;
+            success = gameRandom() < getShippingSuccessChance(method);
         }
     }
     state.pendingTravelDestination = null;
@@ -7025,9 +7119,16 @@ function renderFactionState() {
                 ? ['No arrival checks in this state: no police raids and no faction ambushes.', 'Regular goods cost 50% less to buy and sell here.', 'Sell goods in other states for full price.', 'Exclusive drug is 25% off.']
                 : ['Only regular police and non-faction encounters.', 'Regular goods use normal prices unless a faction trait changes them.', 'Exclusive drug sells at regular high retail.'];
         if (defyBlockedByGoods) statusRules.push('Sell your goods before you defy a Friendly faction.');
-        effects.replaceChildren(...[...statusRules, ...getFactionTraitRules(faction)].map(rule => {
+        const rules = statusRules.map(text => ({ kind: 'status', text }));
+        const traitRules = getFactionTraitRules(faction);
+        traitRules.perks.forEach((text, index) => rules.push({ kind: 'perk', text: index === 0 ? `Perk: ${text}` : text }));
+        traitRules.costs.forEach((text, index) => rules.push({ kind: 'cost', text: index === 0 ? `Cost: ${text}` : text }));
+        effects.replaceChildren(...rules.map(rule => {
             const item = document.createElement('li');
-            item.textContent = rule;
+            item.textContent = rule.text;
+            item.dataset.factionRule = rule.kind;
+            if (rule.kind === 'perk') item.className = 'text-emerald-300';
+            else if (rule.kind === 'cost') item.className = 'text-rose-300';
             return item;
         }));
     }

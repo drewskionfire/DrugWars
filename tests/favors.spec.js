@@ -196,7 +196,7 @@ test('a Friendly faction gives a hot tip and a favor job that pays when the excl
     job: state.job,
     favors: state.favors,
   }))).toEqual({
-    cash: 65500,
+    cash: 65400,
     flake: 0,
     basis: 0,
     respect: 25,
