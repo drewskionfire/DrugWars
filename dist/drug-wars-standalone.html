@@ -438,7 +438,7 @@
                 <span class="text-slate-500">vs. Current</span>
             </div>
 
-            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 30 cities across Florida, Georgia, Texas, Alabama, and Utah. Green and red arrows compare each city with your current city. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
+            <p id="price-compare-note" class="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 mb-2.5 leading-snug">Today's buy price for all 30 cities across Florida, Georgia, Texas, Alabama, and Utah. Green and red arrows compare each city with your current city. A ▲ or ▼ news tag shows why a city price is high or low today compared with the other cities. Set a price watch to mark a target sell price for a drug in a city and get a note when the market meets it. Coat deals show today's best sell city for your goods.</p>
 
             <div id="price-compare-rumors" class="hidden text-slate-300 bg-amber-950/25 border border-amber-700/40 rounded-xl px-3 py-2 mb-2.5 leading-snug space-y-0.5"></div>
 
@@ -491,6 +491,7 @@
                             <h3 id="modal-title" class="text-base font-bold text-slate-100 uppercase tracking-wide">BUY COCAINE</h3>
                             <p id="modal-subtitle" class="text-[11px] text-slate-400">Market Price: <span id="modal-price" class="text-emerald-400 font-bold">$16,200</span></p>
                             <p id="modal-start-line" class="text-[10px] text-slate-400">Start price here: <span id="modal-start-price" class="text-slate-200 font-bold">$20,000</span> <span id="modal-swing-note" class="text-slate-500">• ±10% daily swing</span></p>
+                            <p id="modal-news-line" class="hidden text-[10px] font-bold"></p>
                             <p id="modal-danger-line" class="hidden text-[10px]"></p>
                         </div>
                     </div>
@@ -1717,7 +1718,7 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-rose-300">Market Events</h3>
-                        <p id="howto-events-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The PRICE RADAR keeps a short log of recent market events. Each event moves one drug far above or far below its start for one day. The log shows the day, the headline, and whether the drug spiked or crashed. Use it to spot a trend, then check the city prices below before you travel. The log holds the last eight events.</p>
+                        <p id="howto-events-text" class="text-[11px] text-slate-300 mt-1 leading-snug">The PRICE RADAR keeps a short log of recent market events. Each event moves one drug far above or far below its start for one day. The log shows the day, the headline, and whether the drug spiked or crashed. Use it to spot a trend, then check the city prices below before you travel. The log holds the last eight events. A city with a price at least 12% above or below the typical city price also shows a short news reason, like shortage or oversupply.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -5392,6 +5393,54 @@ function generateDailyRumors() {
     return rumors;
 }
 
+// Price news: a short reason when a city price is high or low for a drug,
+// compared with the typical (median) price of that drug across the cities
+// that sell it today. The reason is picked from the day, drug and city, so a
+// reload or a Daily run shows the same text.
+const PRICE_NEWS_THRESHOLD = 0.12;
+const PRICE_NEWS_HIGH_REASONS = ['Shortage', 'Police crackdown', 'Shipment seized', 'Buyers are paying up'];
+const PRICE_NEWS_LOW_REASONS = ['Oversupply', 'Market flooded', 'Dealers are dumping stock', 'A big shipment arrived'];
+
+function pickPriceNewsReason(list, drugId, loc) {
+    let hash = state.day * 31;
+    for (const ch of `${drugId}:${loc}`) hash = (hash * 33 + ch.charCodeAt(0)) % 100000;
+    return list[hash % list.length];
+}
+
+function getPriceNews(drugId, loc) {
+    if (isFactionExclusiveDrug(drugId)) return null;
+    if (!LOCATION_NAMES.includes(loc) || !isDrugAvailableInLocation(drugId, loc)) return null;
+    const price = getLiveBasePrice(drugId, loc);
+    if (!(price > 0)) return null;
+    const prices = LOCATION_NAMES
+        .filter(city => isDrugAvailableInLocation(drugId, city))
+        .map(city => getLiveBasePrice(drugId, city))
+        .filter(value => value > 0)
+        .sort((a, b) => a - b);
+    if (prices.length < 3) return null;
+    const mid = Math.floor(prices.length / 2);
+    const median = prices.length % 2 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+    if (!(median > 0)) return null;
+    const ratio = price / median;
+    if (ratio >= 1 + PRICE_NEWS_THRESHOLD) {
+        return { direction: 'high', reason: pickPriceNewsReason(PRICE_NEWS_HIGH_REASONS, drugId, loc), ratio };
+    }
+    if (ratio <= 1 - PRICE_NEWS_THRESHOLD) {
+        return { direction: 'low', reason: pickPriceNewsReason(PRICE_NEWS_LOW_REASONS, drugId, loc), ratio };
+    }
+    return null;
+}
+
+function getPriceNewsTagText(news) {
+    return `${news.direction === 'high' ? '▲' : '▼'} ${news.reason}`;
+}
+
+function getPriceNewsLine(news) {
+    const pct = Math.max(1, Math.round(Math.abs(news.ratio - 1) * 100));
+    if (news.direction === 'high') return `Price news: ${news.reason} — about ${pct}% above the typical city price.`;
+    return `Price news: ${news.reason} — about ${pct}% below the typical city price.`;
+}
+
 function getVisitedCitiesCount() {
     return LOCATION_NAMES.filter(loc => Boolean(state.priceNotebook[loc])).length;
 }
@@ -6571,6 +6620,10 @@ function renderPriceComparison() {
             const basePrice = getLiveBasePrice(d.id, loc);
             const buyPrice = getBuyPrice(basePrice, d.id, loc);
             const price = buyPrice === null ? basePrice : buyPrice;
+            const news = getPriceNews(d.id, loc);
+            const newsHtml = news
+                ? `<div data-price-news="${news.direction}" data-news-reason="${news.reason}" title="${getPriceNewsLine(news)}" class="text-[9px] font-extrabold leading-tight mt-0.5 ${news.direction === 'high' ? 'text-rose-300' : 'text-emerald-300'}">${getPriceNewsTagText(news)}</div>`
+                : '';
             let arrowHtml = `<span class="text-[10px] font-bold text-slate-500">—</span>`;
 
             if (!isCurrent) {
@@ -6590,6 +6643,7 @@ function renderPriceComparison() {
                     <div class="min-w-0 pr-1.5">
                         <div class="text-[10px] font-bold truncate ${isCurrent ? 'text-accentCyan' : 'text-slate-300'}">${loc}</div>
                         <div class="text-[11px] font-extrabold text-slate-100">${formatMoney(price)}</div>
+                        ${newsHtml}
                     </div>
                     <div class="shrink-0 flex items-center gap-1.5">
                         ${arrowHtml}
@@ -6718,6 +6772,17 @@ function updateTradeModalUI(preserveQtyInput = false) {
             startLine.classList.remove('hidden');
             document.getElementById('modal-start-price').textContent = formatMoney(getStartingPrice(state.location, drug.id));
             document.getElementById('modal-swing-note').textContent = `• ±${Math.round(getPriceSwing() * 100)}% daily swing`;
+        }
+    }
+    const newsLine = document.getElementById('modal-news-line');
+    if (newsLine) {
+        const news = getPriceNews(drug.id, state.location);
+        if (!news) {
+            newsLine.classList.add('hidden');
+        } else {
+            newsLine.className = `text-[10px] font-bold ${news.direction === 'high' ? 'text-rose-300' : 'text-emerald-300'}`;
+            newsLine.dataset.priceNews = news.direction;
+            newsLine.textContent = getPriceNewsLine(news);
         }
     }
     const dangerLine = document.getElementById('modal-danger-line');
