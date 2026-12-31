@@ -619,6 +619,8 @@ const FACTIONS = [
         state: 'GA',
         name: 'SUNSHINE HARVEST MINISTRIES',
         description: 'A religious cult that funds itself through Georgia\'s drug trade. South American connections keep cocaine cheap so it can make money by volume. Cult members on the police force give it sway with Georgia law enforcement.',
+        headerImage: './assets/media/sunshine-harvest-header.jpg',
+        headerImageAlt: 'Hooded figures in red robes holding blades on a path to a small wooden church in a dark forest',
         sourceDiscounts: { cocaine: 0.20 },
         policeSway: 0.10,
         exclusiveDrug: { id: 'syrup', name: 'SYRUP', price: 9000, icon: './assets/drug-icons/png/syrup.png', classification: 'medium', high: { days: 3, comeDownDays: 1, bonus: '+30% respect from sales', downside: '-15% fight odds', effects: { respectMult: 1.30, fightBonus: -0.15 } } }
