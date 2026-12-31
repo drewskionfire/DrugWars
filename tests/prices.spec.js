@@ -506,3 +506,80 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
   expect(report.expected).toEqual({ cities: 30, drugs: 16, factions: 3, highs: 97, events: 14, dangerStates: 2 });
   expect(report.rows).toBeGreaterThan(100000);
 });
+
+test('Price Radar and the trade sheet show a short price news reason when a city price is high or low', async ({ page }) => {
+  const setup = await page.evaluate(() => {
+    const drug = 'weed';
+    const cities = LOCATION_NAMES.filter(loc => isDrugAvailableInLocation(drug, loc));
+    const highCity = 'MIAMI';
+    const lowCity = cities.find(loc => loc !== highCity);
+    const evenCity = cities.find(loc => loc !== highCity && loc !== lowCity);
+    LOCATION_NAMES.forEach(loc => {
+      if (state.locationPrices[loc]) state.locationPrices[loc][drug] = 1000;
+    });
+    state.locationPrices[highCity][drug] = 1200;
+    state.locationPrices[lowCity][drug] = 800;
+    state.locationPrices[evenCity][drug] = 1100;
+    state.location = highCity;
+    state.high = null;
+    state.currentEvent = null;
+    updateUI();
+    return {
+      highCity,
+      lowCity,
+      evenCity,
+      high: getPriceNews(drug, highCity),
+      highAgain: getPriceNews(drug, highCity),
+      low: getPriceNews(drug, lowCity),
+      even: getPriceNews(drug, evenCity),
+      factionDrug: getPriceNews('flake', highCity),
+      highLine: getPriceNewsLine(getPriceNews(drug, highCity)),
+      lowLine: getPriceNewsLine(getPriceNews(drug, lowCity)),
+    };
+  });
+
+  expect(setup.high.direction).toBe('high');
+  expect(setup.high.ratio).toBeCloseTo(1.2, 5);
+  expect(setup.highAgain).toEqual(setup.high);
+  expect(setup.low.direction).toBe('low');
+  expect(setup.low.ratio).toBeCloseTo(0.8, 5);
+  expect(setup.even).toBeNull();
+  expect(setup.factionDrug).toBeNull();
+  expect(setup.highLine).toMatch(/^Price news: .+ — about 20% above the typical city price\.$/);
+  expect(setup.lowLine).toMatch(/^Price news: .+ — about 20% below the typical city price\.$/);
+
+  // Price Radar shows the tag on the high and low city rows only.
+  await page.getByRole('button', { name: 'Compare Prices' }).click();
+  await expect(page.locator('#price-compare-modal')).toBeVisible();
+  const highRow = page.locator('#price-comparison-list > div')
+    .filter({ hasText: 'WEED' })
+    .locator('[data-price-news="high"]');
+  await expect(highRow).toHaveCount(1);
+  await expect(highRow).toHaveAttribute('data-news-reason', setup.high.reason);
+  await expect(highRow).toContainText(`▲ ${setup.high.reason}`);
+  const lowRow = page.locator('#price-comparison-list > div')
+    .filter({ hasText: 'WEED' })
+    .locator('[data-price-news="low"]');
+  await expect(lowRow).toHaveCount(1);
+  await expect(lowRow).toContainText(`▼ ${setup.low.reason}`);
+  await expect(page.locator('#price-compare-note')).toContainText('A ▲ or ▼ news tag shows why a city price is high or low today compared with the other cities.');
+  await page.locator('#price-compare-modal [aria-label="Close Price Comparison"]').click();
+  await expect(page.locator('#price-compare-modal')).toBeHidden();
+
+  // The trade sheet shows the reason for the current city.
+  await page.evaluate(() => openTradeModal('weed', 'BUY'));
+  await expect(page.locator('#trade-modal')).toBeVisible();
+  const newsLine = page.locator('#modal-news-line');
+  await expect(newsLine).toBeVisible();
+  await expect(newsLine).toHaveAttribute('data-price-news', 'high');
+  await expect(newsLine).toHaveText(setup.highLine);
+  await page.evaluate(() => closeTradeModal());
+
+  // A city with a normal price hides the reason line.
+  await page.evaluate(city => {
+    state.location = city;
+    updateUI();
+    openTradeModal('weed', 'BUY');
+  }, setup.evenCity);
+  await expect(page.locator('#modal-news-line')).toBeHidden();
+});
