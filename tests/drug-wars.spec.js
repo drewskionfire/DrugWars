@@ -591,6 +591,13 @@ test('factions: each state keeps its own faction, exclusive drug, and reputation
   await page.locator('#faction-panel-btn').click();
   await expect(page.locator('#faction-modal-title')).toHaveText('SUNSHINE HARVEST MINISTRIES');
   await expect(page.locator('#faction-modal-state')).toHaveText('GEORGIA STATE FACTION');
+  await expect(page.locator('#faction-header-image')).toBeVisible();
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('src', './assets/media/sunshine-harvest-header.jpg');
+  await expect(page.locator('#faction-header-image')).toHaveAttribute('alt', 'Hooded figures in red robes holding blades on a path to a small wooden church in a dark forest');
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.getElementById('faction-header-image');
+    return img.complete && img.naturalWidth > 0;
+  })).toBe(true);
   await expect(page.locator('#faction-exclusive-name')).toContainText('SYRUP');
   await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('src', './assets/drug-icons/png/syrup.png');
   await expect(page.locator('#faction-exclusive-name img')).toHaveAttribute('data-drug-icon', 'syrup');
