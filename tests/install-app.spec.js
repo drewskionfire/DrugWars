@@ -237,3 +237,28 @@ test('service worker: caches the app and the game loads offline', async ({ page,
     await context.setOffline(false);
   }
 });
+
+test('update prompt: a new service worker shows the reload banner and reload keeps the run', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
+  await page.goto('/');
+  await page.evaluate(() => enterMiami());
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10000 }).toBe(true);
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#update-banner')).toBeHidden();
+
+  await page.evaluate(() => {
+    state.cash = 4321;
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+  });
+  await expect(page.locator('#update-banner')).toBeVisible();
+  await expect(page.locator('#update-banner-text')).toHaveText('A new version of Drug Wars is ready.');
+  await expect(page.locator('#update-reload-btn')).toHaveText('Reload to update');
+
+  await Promise.all([page.waitForEvent('load'), page.locator('#update-reload-btn').click()]);
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#stat-cash')).toHaveText('$4,321');
+  await expect(page.locator('#update-banner')).toBeHidden();
+});

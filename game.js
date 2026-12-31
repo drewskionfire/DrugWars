@@ -9052,11 +9052,44 @@ window.addEventListener('appinstalled', () => {
     showGameMessage('Drug Wars: Miami 1986 was added to your home screen.', 'success');
 });
 
+let updatePromptShown = false;
+
+function showUpdatePrompt() {
+    if (updatePromptShown) return;
+    updatePromptShown = true;
+    document.getElementById('update-banner')?.classList.remove('hidden');
+}
+
+function dismissUpdatePrompt() {
+    document.getElementById('update-banner')?.classList.add('hidden');
+}
+
+function reloadForUpdate() {
+    // Keep the current run before the page reloads to the new version.
+    if (menuEntered) saveGame({ skipBackup: true });
+    location.reload();
+}
+
 function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
     const register = () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        // The first controller means a new install, not an update.
+        let controllerSeen = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (controllerSeen) {
+                showUpdatePrompt();
+                return;
+            }
+            controllerSeen = Boolean(navigator.serviceWorker.controller);
+        });
+        navigator.serviceWorker.register('./sw.js').then(registration => {
+            // Check for a new version when the app comes back to the foreground.
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) return;
+                registration.update().catch(() => {});
+            });
+        }).catch(() => {});
     };
     if (document.readyState === 'complete') register();
     else window.addEventListener('load', register, { once: true });
