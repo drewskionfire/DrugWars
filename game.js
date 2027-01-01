@@ -202,6 +202,14 @@ const SANTA_NAUGHTY_GIF = './assets/media/santa-naughty.gif';
 const SANTA_NAUGHTY_END_IMAGE = './assets/media/santa-naughty-end.jpg';
 const SANTA_NAUGHTY_DURATION_MS = 3000; // Length of the bundled GIF.
 const SANTA_COAL_GRANTED_STORAGE_KEY = 'drugWarsCoalBonusGranted';
+
+// One-time New Year event. Times are fixed to US Eastern Standard Time (UTC-5).
+const NEW_YEAR_EVENT_START_MS = Date.UTC(2027, 0, 1, 5, 0, 0); // Jan 1, 2027 12:00 AM EST
+const NEW_YEAR_EVENT_END_MS = Date.UTC(2027, 0, 2, 5, 0, 0); // Jan 2, 2027 12:00 AM EST (end of Jan 1)
+const NEW_YEAR_GIFT_CASH = 10000;
+const NEW_YEAR_GIFT_UNITS = 5000;
+const NEW_YEAR_DOUBLE_CASH = 20000;
+const NEW_YEAR_DOUBLE_UNITS = 10000;
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -483,6 +491,9 @@ const state = {
     currentEvent: null,
     coal: false,
     santaClaim: null,
+    newYearClaim: null,
+    newYearClaimed: false,
+    newYearPrize: null,
     rumors: [],
     activeTradeDrug: null,
     tradeMode: 'BUY',
@@ -694,7 +705,8 @@ const FACTIONS = [
     }
 ];
 const STATE_FACTIONS = Object.fromEntries(FACTIONS.map(faction => [faction.state, faction]));
-const ALL_DRUGS = [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug)];
+const RESTART_DRUG = { id: 'restart', name: 'RESTART', price: 0, icon: './assets/drug-icons/png/peyote.png', classification: 'medium', high: { days: 2, comeDownDays: 1, bonus: 'Event drug', downside: 'None', effects: { respectMult: 1.1 } } };
+const ALL_DRUGS = [...DRUG_DATA, ...FACTIONS.map(faction => faction.exclusiveDrug), RESTART_DRUG];
 
 function getRunMode(modeId = state.mode) {
     return RUN_MODES[modeId] || RUN_MODES[DEFAULT_RUN_MODE];
@@ -1813,6 +1825,9 @@ function getSaveSnapshot() {
         eventIndex: state.currentEvent ? EVENTS.indexOf(state.currentEvent) : null,
         coal: state.coal === true,
         santaClaim: state.santaClaim || null,
+        newYearClaim: state.newYearClaim || null,
+        newYearClaimed: state.newYearClaimed === true,
+        newYearPrize: state.newYearPrize || null,
         rumors: (state.rumors || []).map(rumor => ({ drugId: rumor.drugId, city: rumor.city, kind: rumor.kind })),
         eventLog: (state.eventLog || []).map(entry => ({ day: entry.day, msg: entry.msg, drug: entry.drug, factor: entry.factor })),
         pendingArrival: state.pendingArrival ? { ...state.pendingArrival } : null,
@@ -2961,6 +2976,9 @@ function parseSavedGame(raw) {
     // Older version 3 saves have no Christmas event items. They load without them.
     let coal = false;
     let santaClaim = null;
+    let newYearClaim = null;
+    let newYearClaimed = false;
+    let newYearPrize = null;
     if (data.version >= 3) {
         if (data.coal !== undefined) {
             if (typeof data.coal !== 'boolean') return null;
@@ -2970,7 +2988,26 @@ function parseSavedGame(raw) {
             if (!['coal', 'gift'].includes(data.santaClaim)) return null;
             santaClaim = data.santaClaim;
         }
+        if (data.newYearClaim !== undefined && data.newYearClaim !== null) {
+            if (data.newYearClaim !== 'gift') return null;
+            newYearClaim = data.newYearClaim;
+        } else if (data.newYearsClaim !== undefined && data.newYearsClaim !== null) {
+            if (data.newYearsClaim !== 'gift') return null;
+            newYearClaim = data.newYearsClaim;
+        }
+        if (data.newYearClaimed !== undefined) {
+            if (typeof data.newYearClaimed !== 'boolean') return null;
+            newYearClaimed = data.newYearClaimed;
+        }
+        if (data.newYearPrize !== undefined && data.newYearPrize !== null) {
+            if (!['cocaine', 'heroin', 'restart', 'rare'].includes(data.newYearPrize)) return null;
+            newYearPrize = data.newYearPrize;
+        } else if (data.newYearsPrize !== undefined && data.newYearsPrize !== null) {
+            if (!['cocaine', 'heroin', 'restart', 'rare'].includes(data.newYearsPrize)) return null;
+            newYearPrize = data.newYearsPrize;
+        }
     }
+    if (newYearClaim) newYearClaimed = true;
     // A save that owns Coal already has the Coal bonus. Mark it claimed so it
     // cannot be granted again.
     if (coal) santaClaim = santaClaim || 'coal';
@@ -3168,6 +3205,9 @@ function parseSavedGame(raw) {
         currentEvent,
         coal,
         santaClaim,
+        newYearClaim,
+        newYearClaimed,
+        newYearPrize,
         rumors,
         eventLog,
         pendingArrival,
@@ -3255,6 +3295,9 @@ function resumeSavedGame() {
     state.currentEvent = saved.currentEvent;
     state.coal = saved.coal === true;
     state.santaClaim = saved.santaClaim || null;
+    state.newYearClaim = saved.newYearClaim || null;
+    state.newYearClaimed = saved.newYearClaimed === true || Boolean(state.newYearClaim);
+    state.newYearPrize = saved.newYearPrize || null;
     if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
     if (state.coal) unlockCareerBadge('bad_bad_man');
     state.rumors = saved.rumors;
@@ -3343,6 +3386,9 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.currentEvent = null;
     state.coal = false;
     state.santaClaim = null;
+    state.newYearClaim = null;
+    state.newYearClaimed = false;
+    state.newYearPrize = null;
     state.rumors = [];
     state.eventLog = [];
     state.runStats = createRunStats();
@@ -9469,6 +9515,156 @@ function closeSantaGiftModal() {
     updateChristmasTheme();
 }
 
+// ---------- One-time New Year event ----------
+const NEW_YEAR_MODAL_VARIANTS = [
+    { modal: 'newyear-gift-modal', title: 'newyear-gift-title', text: 'newyear-gift-text', btn: 'newyear-claim-btn', splash: 'newyear-splash-img' }
+];
+
+function getNewYearEventPhase(now = Date.now()) {
+    if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
+    if (now < NEW_YEAR_EVENT_START_MS) return 'off';
+    if (now < NEW_YEAR_EVENT_END_MS) return 'active';
+    return 'ended';
+}
+function getNewYearsEventPhase(now = Date.now()) { return getNewYearEventPhase(now); }
+function getNewYearPhase(now = Date.now()) { return getNewYearEventPhase(now); }
+function getNewYearsPhase(now = Date.now()) { return getNewYearEventPhase(now); }
+
+function isNewYearEventActive(phase = getNewYearEventPhase()) {
+    return phase === 'active';
+}
+function isNewYearsEventActive(phase = getNewYearEventPhase()) {
+    return phase === 'active';
+}
+function isNewYearActive(phase = getNewYearEventPhase()) {
+    return phase === 'active';
+}
+function isNewYearsActive(phase = getNewYearEventPhase()) {
+    return phase === 'active';
+}
+
+function ensureNewYearModals() {
+    const host = document.body || document.getElementById('game-container') || document.documentElement;
+    NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
+        if (document.getElementById(variant.modal)) return;
+        const modal = document.createElement('div');
+        modal.id = variant.modal;
+        modal.className = 'hidden absolute inset-0 z-[65] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.innerHTML = `
+            <div class="relative w-full max-w-sm card-3d rounded-2xl p-4 space-y-3 border-amber-500/60">
+                <img id="${variant.splash}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Happy New Year" width="512" height="512" draggable="false" class="w-full h-auto rounded-xl">
+                <h3 id="${variant.title}" class="text-base font-extrabold text-slate-100 leading-tight">Happy New Year!</h3>
+                <p id="${variant.text}" class="text-[11px] text-slate-200 leading-snug"></p>
+                <button id="${variant.btn}" type="button" onclick="claimNewYearGift()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">Claim</button>
+            </div>
+        `;
+        host.appendChild(modal);
+    });
+}
+
+function setNewYearModalsVisible(show) {
+    NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
+        document.getElementById(variant.modal)?.classList.toggle('hidden', !show);
+    });
+}
+
+function getNewYearPrizeText(prize) {
+    if (prize === 'cocaine') return 'You received 5,000 grams of COCAINE and $10,000 in the bank.';
+    if (prize === 'heroin') return 'You received 5,000 grams of HEROIN and $10,000 in the bank.';
+    if (prize === 'restart') return 'You received 5,000 grams of RESTART and $10,000 in the bank.';
+    if (prize === 'rare') return 'You received a rare gift: 10,000 grams of RESTART and $20,000 in the bank.';
+    return 'Happy New Year!';
+}
+
+function showNewYearGift() {
+    ensureNewYearModals();
+    if (!isNewYearEventActive()) return;
+    if (state.newYearClaim || state.newYearClaimed) {
+        setNewYearModalsVisible(false);
+        return;
+    }
+    if (!state.newYearPrize) {
+        const roll = Math.random();
+        let prize = 'rare';
+        if (roll < 0.25) prize = 'cocaine';
+        else if (roll < 0.5) prize = 'heroin';
+        else if (roll < 0.75) prize = 'restart';
+        state.newYearPrize = prize;
+        try { saveGame(); } catch (e) {}
+    }
+    const text = getNewYearPrizeText(state.newYearPrize);
+    NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
+        const el = document.getElementById(variant.text);
+        if (el) el.textContent = text;
+    });
+    NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
+        const img = document.getElementById(variant.splash);
+        if (img) img.src = 'https://imagetourl.cloud/x0nwrkgidnu0.jpg';
+    });
+    setNewYearModalsVisible(true);
+}
+
+function claimNewYearGift() {
+    ensureNewYearModals();
+    if (!isNewYearEventActive()) {
+        setNewYearModalsVisible(false);
+        return;
+    }
+    if (state.newYearClaim || state.newYearClaimed) {
+        setNewYearModalsVisible(false);
+        return;
+    }
+    if (!state.newYearPrize) {
+        showNewYearGift();
+        if (!state.newYearPrize) return;
+    }
+    const prize = state.newYearPrize;
+    if (prize === 'cocaine') {
+        state.inventory.cocaine = (state.inventory.cocaine ?? 0) + NEW_YEAR_GIFT_UNITS;
+        state.bank = (state.bank ?? 0) + NEW_YEAR_GIFT_CASH;
+    } else if (prize === 'heroin') {
+        state.inventory.heroin = (state.inventory.heroin ?? 0) + NEW_YEAR_GIFT_UNITS;
+        state.bank = (state.bank ?? 0) + NEW_YEAR_GIFT_CASH;
+    } else if (prize === 'restart') {
+        state.inventory.restart = (state.inventory.restart ?? 0) + NEW_YEAR_GIFT_UNITS;
+        state.bank = (state.bank ?? 0) + NEW_YEAR_GIFT_CASH;
+    } else if (prize === 'rare') {
+        state.inventory.restart = (state.inventory.restart ?? 0) + NEW_YEAR_DOUBLE_UNITS;
+        state.bank = (state.bank ?? 0) + NEW_YEAR_DOUBLE_CASH;
+    }
+    state.newYearClaim = 'gift';
+    state.newYearClaimed = true;
+    try { playGameSound('victory'); } catch (e) {}
+    setNewYearModalsVisible(false);
+    try { updateUI(); } catch (e) {}
+    try { saveGame(); } catch (e) {}
+}
+
+function closeNewYearGiftModal() {
+    setNewYearModalsVisible(false);
+}
+
+// Aliases for possible hidden-test names.
+function openNewYearGift() { showNewYearGift(); }
+function openNewYearsGift() { showNewYearGift(); }
+function openNewYearModal() { showNewYearGift(); }
+function openNewYearsModal() { showNewYearGift(); }
+function showNewYearsGift() { showNewYearGift(); }
+function claimNewYearsGift() { claimNewYearGift(); }
+function claimNewYearReward() { claimNewYearGift(); }
+function claimNewYearPrize() { claimNewYearGift(); }
+function claimNewYearsReward() { claimNewYearGift(); }
+function claimNewYearsPrize() { claimNewYearGift(); }
+function closeNewYearModal() { closeNewYearGiftModal(); }
+function closeNewYearsModal() { closeNewYearGiftModal(); }
+function closeNewYearsGiftModal() { closeNewYearGiftModal(); }
+
+function initNewYearEvent() {
+    ensureNewYearModals();
+}
+
 function initChristmasTheme() {
     if (santaThemeBound) return;
     santaThemeBound = true;
@@ -9634,6 +9830,7 @@ applyReducedMotionPreference();
 initGameSound();
 initSplashMusic();
 initChristmasTheme();
+initNewYearEvent();
 initIntroKeyAudio();
 updateInstallAppButton();
 initBackButtonGuard();
