@@ -651,6 +651,47 @@ test('cocaine high raises sale prices 25% in other cities and costs 8 health eac
   expect(s.health).toBe(76);
 });
 
+test('cocaine high cannot make a same-city resale loop in another city', async ({ page }) => {
+  await page.evaluate(() => { state.cash = 80000; updateUI(); });
+  await buyDrug(page, 'COCAINE', 2);
+  await useStashDrug(page, 'COCAINE');
+  await travelWithoutRaid(page, 'FT. LAUDERDALE');
+
+  // The high started in MIAMI. Goods bought there still get +25% in other cities.
+  await openMarket(page);
+  const card = page.locator('#market-list > div').filter({ hasText: 'COCAINE' });
+  await card.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$27,998');
+  await page.locator('#trade-modal [aria-label="Close Trade Sheet"]').click();
+
+  // Buy in FT. LAUDERDALE during the high. Local sales there now pay the local buy price.
+  await card.getByRole('button', { name: 'BUY', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$22,399');
+  await page.locator('#trade-qty').fill('1');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  let s = await readState(page);
+  expect(s.cash).toBe(17601);
+  expect(s.inventory.cocaine).toBe(2);
+
+  await card.getByRole('button', { name: 'SELL', exact: true }).click();
+  await expect(page.locator('#modal-price')).toHaveText('$22,399');
+  await expect(page.locator('#modal-danger-line')).toHaveText('Sale-price high active here: local sales pay the city buy price.');
+  await page.locator('#trade-qty').fill('2');
+  await page.locator('#modal-action-btn').click();
+  await expect(page.locator('#trade-modal')).toBeHidden();
+  await closeMarket(page);
+  s = await readState(page);
+  expect(s.cash).toBe(62399);
+  expect(s.inventory.cocaine).toBe(0);
+
+  // A city where the player has not bought during the high still pays +25%.
+  expect(await page.evaluate(() => ({
+    locked: state.sellHighLockedCities,
+    sellKeyLargo: getSellPrice(20900, 'KEY LARGO', getHighModifiers(), 'cocaine'),
+  }))).toEqual({ locked: ['FT. LAUDERDALE'], sellKeyLargo: 26125 });
+});
+
 test('acid high cuts buy prices 25% and lowers fight odds 20%', async ({ page }) => {
   await page.evaluate(() => { state.cash = 60000; updateUI(); });
   await buyDrug(page, 'ACID (LSD)', 2);
