@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const runs = Math.max(1, Number.parseInt(process.argv[2], 10) || 200);
+const runs = Math.max(1, Number.parseInt(process.argv[2], 10) || 1000);
 const seed = Number.parseInt(process.argv[3], 10) || 20270101;
 
 function getFreePort() {
