@@ -438,3 +438,85 @@ test('first-run saves with old tribute data keep progress and load without a tri
   expect(await progressWidth(page)).toBe('50%');
   expect(await page.evaluate(() => state.guide)).toEqual({ bought: 2, bestSaleProfit: 82, debtPaid: 0, done: false });
 });
+
+test('first-use hint bars show once on Heat, Faction, Trap House, Loan Shark, and Gun Shop screens', async ({ page }) => {
+  await openNewPlayer(page, { howToSeen: true });
+
+  // Faction: shows on first open, hides after GOT IT, and stays hidden on later opens.
+  const factionHint = page.locator('#first-use-factions-hint');
+  await expect(factionHint).toBeHidden();
+  await page.locator('#faction-panel-btn').click();
+  await expect(page.locator('#faction-modal')).toBeVisible();
+  await expect(factionHint).toBeVisible();
+  await expect(factionHint).toContainText('Friendly factions skip arrival checks');
+  await factionHint.getByRole('button', { name: 'Dismiss Faction hint' }).click();
+  await expect(factionHint).toBeHidden();
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+  await expect(page.locator('#faction-modal')).toBeHidden();
+  await page.locator('#faction-panel-btn').click();
+  await expect(factionHint).toBeHidden();
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+
+  // Trap House: closing the screen counts as seen.
+  const trapHint = page.locator('#first-use-trap-house-hint');
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(trapHint).toBeVisible();
+  await expect(trapHint).toContainText('Test your stash to start a high');
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+  await page.locator('#trap-house-btn').click();
+  await expect(trapHint).toBeHidden();
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+
+  // Loan Shark.
+  const sharkHint = page.locator('#first-use-loan-shark-hint');
+  await page.locator('#nav-shark').click();
+  await expect(page.locator('#shark-modal')).toBeVisible();
+  await expect(sharkHint).toBeVisible();
+  await expect(sharkHint).toContainText('Debt grows 10% each day');
+  await page.locator('#shark-modal [aria-label="Close Loan Shark"]').click();
+  await expect(page.locator('#shark-modal')).toBeHidden();
+  await page.locator('#nav-shark').click();
+  await expect(sharkHint).toBeHidden();
+  await page.locator('#shark-modal [aria-label="Close Loan Shark"]').click();
+
+  // Gun Shop. The banner stays the first child of the scroll area.
+  const gunHint = page.locator('#first-use-gun-shop-hint');
+  await page.locator('#nav-guns').click();
+  await expect(page.locator('#gun-modal')).toBeVisible();
+  await expect(gunHint).toBeVisible();
+  await expect(gunHint).toContainText('A better weapon raises your fight odds');
+  await expect(page.locator('#gun-modal .overflow-y-auto > :first-child')).toHaveId('gun-shop-banner');
+  await page.locator('#gun-modal [aria-label="Close Gun Shop"]').click();
+  await expect(page.locator('#gun-modal')).toBeHidden();
+  await page.locator('#nav-guns').click();
+  await expect(gunHint).toBeHidden();
+  await page.locator('#gun-modal [aria-label="Close Gun Shop"]').click();
+
+  // Heat: shows when heat first rises above zero, and GOT IT hides it.
+  const heatHint = page.locator('#first-use-heat-hint');
+  await expect(heatHint).toBeHidden();
+  await page.evaluate(() => {
+    state.heat.FL = 1;
+    updateUI();
+  });
+  await expect(heatHint).toBeVisible();
+  await expect(heatHint).toContainText('Each level adds 5% to the police raid chance');
+  await expect(page.locator('#heat-status-row')).toContainText('1 / 5');
+  await heatHint.getByRole('button', { name: 'Dismiss Heat hint' }).click();
+  await expect(heatHint).toBeHidden();
+
+  // All five hints stay seen after a reload.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsFirstUseHints')))).toEqual(
+    expect.arrayContaining(['heat', 'factions', 'trap-house', 'loan-shark', 'gun-shop'])
+  );
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(heatHint).toBeHidden();
+  await page.locator('#faction-panel-btn').click();
+  await expect(factionHint).toBeHidden();
+  await page.locator('#faction-modal [aria-label="Close Faction"]').click();
+  await page.locator('#nav-shark').click();
+  await expect(sharkHint).toBeHidden();
+});
