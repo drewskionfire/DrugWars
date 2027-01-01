@@ -84,6 +84,9 @@ try {
         const realRandom = Math.random;
         const DEBT_PAYOFF_RESERVE = 10000;
         const CLINIC_HEALTH_THRESHOLD = 0.5;
+        function isLowHealth() {
+            return state.health <= state.maxHealth * CLINIC_HEALTH_THRESHOLD;
+        }
         const totals = {
             runs: 0,
             clinicVisits: 0,
@@ -125,6 +128,9 @@ try {
             const prices = state.locationPrices;
             const mods = getHighModifiers();
             const slots = START_COAT_CAPACITY;
+            // Keep the clinic fee out of the cargo budget when health is low.
+            const clinicReserve = isLowHealth() && state.cash >= CLINIC_COST ? CLINIC_COST : 0;
+            const cashForCargo = Math.max(0, state.cash - clinicReserve);
             let best = null;
             for (const drug of DRUG_DATA) {
                 const buy = getBuyPrice(prices[fromLoc][drug.id], drug.id, fromLoc, mods);
@@ -136,7 +142,7 @@ try {
                     const margin = sell - buy;
                     if (margin <= 0) continue;
                     const crossState = getLocationStateCode(dest) !== getLocationStateCode(fromLoc);
-                    const maxQty = Math.min(Math.floor(state.cash / buy), slots);
+                    const maxQty = Math.min(Math.floor(cashForCargo / buy), slots);
                     let qty;
                     if (maxQty >= LARGE_LOAD_UNITS) {
                         // Aircraft delivery is free and guaranteed for a 50+ unit load.
@@ -144,7 +150,7 @@ try {
                     } else if (crossState) {
                         // Keep enough cash for a courier shipment next day.
                         const reserve = getShippingFee('courier', fromLoc);
-                        qty = Math.min(Math.floor(Math.max(0, state.cash - reserve) / buy), slots);
+                        qty = Math.min(Math.floor(Math.max(0, cashForCargo - reserve) / buy), slots);
                     } else {
                         qty = maxQty;
                     }
@@ -301,8 +307,12 @@ try {
                 sellCargoAt(state.location);
                 cashPeak = Math.max(cashPeak, state.cash);
 
+                cargo = planBuy(state.location);
+                targetDest = cargo ? cargo.dest : LOCATION_NAMES.find(loc => loc !== state.location);
+
                 // A clinic visit costs one day, heals to max health, and rolls new prices.
-                if (state.health <= state.maxHealth * CLINIC_HEALTH_THRESHOLD && state.cash >= CLINIC_COST) {
+                // The fee was kept out of the cargo budget by planBuy.
+                if (isLowHealth() && state.cash >= CLINIC_COST) {
                     state.cash -= CLINIC_COST;
                     totals.clinicVisits += 1;
                     advanceDay();
@@ -310,9 +320,6 @@ try {
                     if (isPastLastRunDay()) break;
                     generatePrices();
                 }
-
-                cargo = planBuy(state.location);
-                targetDest = cargo ? cargo.dest : LOCATION_NAMES.find(loc => loc !== state.location);
             }
 
             totals.runs += 1;
@@ -354,7 +361,7 @@ try {
     console.log('        Aircraft for 50+ loads. Stealth when expected courier loss is above the extra stealth fee. Else courier.');
     console.log('        Sells locally if shipping is unaffordable.');
     console.log(`        Pays off all debt once cash is at least ${formatMoney(result.debtPayoffReserve)} above the debt.`);
-    console.log(`        Visits the clinic when health is ${formatPct(result.clinicHealthThreshold)} or lower and cash is at least ${formatMoney(result.clinicCost)}.`);
+    console.log(`        When health is ${Math.round(result.clinicHealthThreshold * 100)}% or lower and cash allows, reserves the ${formatMoney(result.clinicCost)} clinic fee before buying cargo, then visits the clinic.`);
     console.log('');
     console.log('Profit');
     console.log(`  Average final score: ${formatMoney(avg(result.netWorth))} (cash + bank - debt, same as the game)`);
