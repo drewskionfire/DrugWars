@@ -10,7 +10,6 @@ import { chromium } from 'playwright';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runs = Math.max(1, Number.parseInt(process.argv[2], 10) || 200);
 const seed = Number.parseInt(process.argv[3], 10) || 20270101;
-const days = 30;
 
 function getFreePort() {
     return new Promise((resolve, reject) => {
@@ -71,7 +70,7 @@ try {
         && typeof getBuyPrice === 'function'
         && typeof LOCATION_NAMES !== 'undefined');
 
-    const result = await page.evaluate(({ runs, seed, days }) => {
+    const result = await page.evaluate(({ runs, seed }) => {
         function mulberry32(seedValue) {
             let value = seedValue | 0;
             return function random() {
@@ -339,19 +338,23 @@ try {
         Math.random = realRandom;
         totals.bestTrade = Number.isFinite(totals.bestTrade) ? totals.bestTrade : 0;
         totals.worstTrade = Number.isFinite(totals.worstTrade) ? totals.worstTrade : 0;
+        totals.maxDays = state.maxDays;
+        totals.debtPayoffReserve = DEBT_PAYOFF_RESERVE;
+        totals.clinicHealthThreshold = CLINIC_HEALTH_THRESHOLD;
+        totals.clinicCost = CLINIC_COST;
         return totals;
-    }, { runs, seed, days });
+    }, { runs, seed });
 
     const n = result.runs;
     const avg = value => value / n;
     console.log('Drug Wars balance check');
-    console.log(`Runs: ${n} | Days per run: ${days} | Seed: ${seed}`);
-    console.log('Policy: Classic mode. Neutral factions. No highs, jobs, gear, or faction attacks.');
+    console.log(`Runs: ${n} | Days per run: ${result.maxDays} | Seed: ${seed}`);
+    console.log(`Policy: Classic mode (${result.maxDays} days). Neutral factions. No highs, jobs, gear, faction attacks, or faction reputation changes.`);
     console.log('        Uses every city price each day. Bribes when affordable, else runs.');
     console.log('        Aircraft for 50+ loads. Stealth when expected courier loss is above the extra stealth fee. Else courier.');
     console.log('        Sells locally if shipping is unaffordable.');
-    console.log('        Pays off all debt once cash is at least $10,000 above the debt.');
-    console.log('        Visits the clinic when health is 50% or lower and cash is at least $1,500.');
+    console.log(`        Pays off all debt once cash is at least ${formatMoney(result.debtPayoffReserve)} above the debt.`);
+    console.log(`        Visits the clinic when health is ${formatPct(result.clinicHealthThreshold)} or lower and cash is at least ${formatMoney(result.clinicCost)}.`);
     console.log('');
     console.log('Profit');
     console.log(`  Average final score: ${formatMoney(avg(result.netWorth))} (cash + bank - debt, same as the game)`);
@@ -361,7 +364,7 @@ try {
     console.log(`  Average trading profit (sum of sales): ${formatMoney(avg(result.tradeProfit))}`);
     console.log(`  Average trades per run: ${(result.trades / n).toFixed(1)} | Best trade: ${formatMoney(result.bestTrade)} | Worst trade: ${formatMoney(result.worstTrade)}`);
     console.log(`  Average cash peak: ${formatMoney(avg(result.cashPeak))} | Average respect: ${avg(result.respect).toFixed(1)}`);
-    console.log(`  Survived day ${days}: ${formatPct(result.survived / n)} | Died: ${formatPct(result.died / n)} | Average end day: ${avg(result.endDayTotal).toFixed(1)}`);
+    console.log(`  Survived day ${result.maxDays}: ${formatPct(result.survived / n)} | Died: ${formatPct(result.died / n)} | Average end day: ${avg(result.endDayTotal).toFixed(1)}`);
     console.log(`  Runs with positive net worth: ${formatPct(result.positiveNetWorth / n)} | Runs that ended debt-free: ${formatPct(result.debtFreeRuns / n)}`);
     console.log('');
     console.log('Raids');
