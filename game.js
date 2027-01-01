@@ -395,6 +395,8 @@ const BACKUP_VERSION = 1;
 let avatarReaction = null;
 let avatarReactionTimer = null;
 let gameMessageTimer = null;
+let endOfDayReportVisible = false;
+let suppressNextEndOfDayReport = false;
 let isPlayerDead = false;
 let currentRunSummary = null;
 let selectedRunMode = DEFAULT_RUN_MODE;
@@ -928,8 +930,21 @@ function advanceHighDay() {
     }
 }
 
-// Advances one day for any action that spends a day (travel or clinic).
-function advanceDay() {
+// Shows a short recap in the message toast. The report never replaces a
+// shipment or job message, and it closes when a popup opens.
+function showEndOfDayReport() {
+    if (isPastLastRunDay()) return;
+    showGameMessage(`End of Day ${state.day - 1}: Cash ${formatMoney(state.cash)} • Debt ${formatMoney(state.debt)} • Bank ${formatMoney(state.bank)} • Health ${state.health}/${state.maxHealth}`, 'info');
+    endOfDayReportVisible = true;
+}
+
+function dismissEndOfDayReport() {
+    if (!endOfDayReportVisible) return;
+    dismissGameMessage();
+}
+
+// Advances one day for any action that spends a day (travel, clinic, or rehab).
+function advanceDay(showReport = true) {
     state.day += 1;
     // Free Play has no day limit, so debt and bank interest do not grow there.
     // With no bank interest, borrowed cash cannot grow for free while debt stays fixed.
@@ -941,6 +956,10 @@ function advanceDay() {
     state.dangerSaleUsed = false;
     advanceHighDay();
     advanceJobDay();
+    if (showReport) {
+        if (suppressNextEndOfDayReport) suppressNextEndOfDayReport = false;
+        else showEndOfDayReport();
+    }
 }
 
 function formatHighEffects(high) {
@@ -1755,6 +1774,7 @@ function showGameMessage(message, type = 'info') {
     if (!banner || !card || !text) return;
     const typeName = GAME_MESSAGE_STYLES[type] ? type : 'info';
     const style = GAME_MESSAGE_STYLES[typeName];
+    endOfDayReportVisible = false;
     text.textContent = message;
     card.className = `${GAME_MESSAGE_CARD_BASE} ${style.card}`;
     if (iconWrap) iconWrap.className = `${GAME_MESSAGE_ICON_WRAP_BASE} ${style.iconWrap}`;
@@ -1766,6 +1786,7 @@ function showGameMessage(message, type = 'info') {
 }
 
 function dismissGameMessage() {
+    endOfDayReportVisible = false;
     document.getElementById('game-message-card')?.classList.add('hidden');
     if (gameMessageTimer !== null) {
         clearTimeout(gameMessageTimer);
@@ -6066,6 +6087,8 @@ function chooseShipping(method) {
         return;
     }
     state.cash -= fee;
+    // The shipping result message covers this day, so skip the day report.
+    suppressNextEndOfDayReport = true;
     const cheap = method === 'courier' || method === 'boat';
     let success = true;
     if (cheap) {
@@ -6203,6 +6226,7 @@ function loseHalfInventory() {
 }
 
 function triggerPoliceRaid() {
+    dismissEndOfDayReport();
     state.pendingArrival = { type: 'police' };
     document.getElementById('police-hp').textContent = `${state.health}/${state.maxHealth}`;
     document.getElementById('police-weapon').textContent = state.weapon;
@@ -6643,7 +6667,7 @@ function renderClinicState() {
 function useClinic() {
     if (!getClinicAvailability().canUse) return;
     state.cash -= CLINIC_COST;
-    advanceDay();
+    advanceDay(false);
     state.health = state.maxHealth;
     state.shotWound = false;
     closeClinicModal();
@@ -6654,6 +6678,8 @@ function useClinic() {
         endGame();
         return;
     }
+    // Show the report after the checkup so health is the healed value.
+    showEndOfDayReport();
     generatePrices();
     updateUI();
     saveGame();
@@ -6911,7 +6937,7 @@ function chooseRehabOption(optionId) {
     state.cash -= option.cost;
     let missedJobMessage = null;
     for (let i = 0; i < option.days; i += 1) {
-        advanceDay();
+        advanceDay(false);
         if (pendingJobMessage && pendingJobMessage.type === 'danger' && /missed/i.test(pendingJobMessage.message)) {
             missedJobMessage = pendingJobMessage.message;
         }
@@ -7107,6 +7133,7 @@ function buyScentSpray(units = 1) {
 }
 
 function hideAllPopups() {
+    dismissEndOfDayReport();
     MODAL_IDS.forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
@@ -7140,6 +7167,7 @@ function setActiveTab(tab) {
 function triggerFactionAttack() {
     const faction = getFactionForLocation(state.location);
     if (!faction) return;
+    dismissEndOfDayReport();
     state.pendingArrival = { type: 'faction' };
     document.getElementById('faction-attack-title').textContent = `${faction.name} AMBUSH!`;
     document.getElementById('faction-attack-desc').textContent = `The ${faction.name} controls ${STATE_NAMES[faction.state] || faction.state} and wants you gone. Pay them off, run, or fight back. They hit twice as hard as the cops.`;
