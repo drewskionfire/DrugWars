@@ -256,6 +256,71 @@ test('buying back the seized stash restores inventory and costs cash', async ({ 
   expect(s).toEqual({ cash: 499760 - before.cost, cocaine: 5, seized: null });
 });
 
+test('buying back seized goods restores their cost basis', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.cocaine = 5;
+    state.costBasis.cocaine = 1000;
+    state.cash = 500000;
+    updateUI();
+  });
+  // 0.7 fails the courier and 0.0 makes it a police seizure.
+  await setRandomSequence(page, [0.7, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await finishTravelPostcard(page);
+  await expect(page.locator('#buyback-modal')).toBeVisible();
+  const before = await page.evaluate(() => ({
+    cash: state.cash,
+    cost: getBuybackCost(state.seizedInventory),
+    costBasis: state.costBasis.cocaine,
+    seizedBasis: state.seizedCostBasis.cocaine,
+  }));
+  expect(before).toEqual({ cash: 499760, cost: before.cost, costBasis: 0, seizedBasis: 1000 });
+  await page.locator('#buyback-modal').getByRole('button', { name: 'BUY BACK STASH', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    cash: state.cash,
+    cocaine: state.inventory.cocaine,
+    costBasis: state.costBasis.cocaine,
+    seized: state.seizedInventory,
+    seizedBasis: state.seizedCostBasis,
+  }));
+  expect(s).toEqual({ cash: 499760 - before.cost, cocaine: 5, costBasis: 1000 + before.cost, seized: null, seizedBasis: null });
+});
+
+test('seized exclusive drug from another state has a buyback price and keeps its cost basis', async ({ page }) => {
+  await page.evaluate(() => {
+    state.inventory.flake = 5;
+    state.costBasis.flake = 160000;
+    state.cash = 500000;
+    updateUI();
+  });
+  // 0.7 fails the Florida Cartel courier and 0.0 makes it a police seizure.
+  await setRandomSequence(page, [0.7, 0.0]);
+  await openTransitToAtlanta(page);
+  await page.getByRole('button', { name: 'COURIER', exact: true }).click();
+  await finishTravelPostcard(page);
+  await expect(page.locator('#buyback-modal')).toBeVisible();
+  // PURE FLAKE is not sold in Georgia, so buy-back uses its $32,000 home price.
+  await expect(page.locator('#buyback-cost')).toHaveText('$160,000');
+  const before = await page.evaluate(() => ({
+    cash: state.cash,
+    costBasis: state.costBasis.flake,
+    seizedBasis: state.seizedCostBasis.flake,
+  }));
+  expect(before).toEqual({ cash: 499760, costBasis: 0, seizedBasis: 160000 });
+  await page.locator('#buyback-modal').getByRole('button', { name: 'BUY BACK STASH', exact: true }).click();
+  await expect(page.locator('#buyback-modal')).toBeHidden();
+  const s = await page.evaluate(() => ({
+    cash: state.cash,
+    flake: state.inventory.flake,
+    costBasis: state.costBasis.flake,
+    seized: state.seizedInventory,
+    seizedBasis: state.seizedCostBasis,
+  }));
+  expect(s).toEqual({ cash: 339760, flake: 5, costBasis: 320000, seized: null, seizedBasis: null });
+});
+
 test('large loads of 50 units offer boat and aircraft delivery', async ({ page }) => {
   await page.evaluate(() => {
     state.inventory.cocaine = 50;

@@ -484,6 +484,11 @@ const state = {
     pendingTravelDestination: null,
     transitScentApplied: false,
     seizedInventory: null,
+    seizedCostBasis: null,
+    // Cities where the player bought goods during a sale-price high. Local
+    // sales there stay at the local buy price, so the high cannot make a
+    // same-city resale loop.
+    sellHighLockedCities: [],
     // An arrival popup that still waits for a choice. Saved with the run so a reload reopens it.
     pendingArrival: null,
     runStats: null
@@ -871,6 +876,7 @@ function startDrugHigh(drug) {
     // The city where the drug is used keeps the high's sale bonus out, so
     // buying and selling in the same city never makes a resale loop.
     state.high = { drugId: drug.id, remaining: drug.high.days, dose, city: state.location };
+    state.sellHighLockedCities = [];
     state.comeDown = 0;
     if (state.addiction && state.addiction.drugId === drug.id) {
         // Taking the drug resets the 20-minute reminder countdown.
@@ -1603,13 +1609,17 @@ function applySellBonuses(baseSellPrice, loc, mods = getHighModifiers(), drugId 
 }
 
 // A sale-price high pays in other cities only. In the city where the high
-// started, sales pay the local buy price, so the high cannot make a same-city
-// resale loop. A buy-price high cuts buy prices in every city, so local sales
-// pay the local buy price there too. The danger bonus does not apply to a
-// locked local sale.
+// started, and in any city where the player buys goods during the high, sales
+// pay the local buy price, so the high cannot make a same-city resale loop. A
+// buy-price high cuts buy prices in every city, so local sales pay the local
+// buy price there too. The danger bonus does not apply to a locked local sale.
 function isHighPriceLockedAtLocation(loc, mods = getHighModifiers()) {
     if (mods.buyMult < 1) return true;
-    return mods.sellMult > 1 && Boolean(state.high) && state.high.city === loc;
+    if (mods.sellMult > 1 && Boolean(state.high)) {
+        if (state.high.city === loc) return true;
+        if (Array.isArray(state.sellHighLockedCities) && state.sellHighLockedCities.includes(loc)) return true;
+    }
+    return false;
 }
 
 function getSellPrice(price, loc, mods = getHighModifiers(), drugId = null) {
@@ -1770,6 +1780,7 @@ function getSaveSnapshot() {
         reputation: { ...state.reputation },
         favors: { ...state.favors },
         high: state.high ? { ...state.high } : null,
+        sellHighLockedCities: Array.isArray(state.sellHighLockedCities) ? [...state.sellHighLockedCities] : [],
         comeDown: state.comeDown,
         addictiveStreak: state.addictiveStreak ? { ...state.addictiveStreak } : null,
         addiction: state.addiction ? { ...state.addiction } : null,
@@ -2869,6 +2880,15 @@ function parseSavedGame(raw) {
         }
         high = { drugId: highDrug.id, remaining: data.high.remaining, dose, city };
     }
+    // Older saves have no sale-high buy locks. They load with none.
+    const sellHighLockedCities = [];
+    if (data.version >= 3 && data.sellHighLockedCities !== undefined && data.sellHighLockedCities !== null) {
+        if (!Array.isArray(data.sellHighLockedCities)) return null;
+        for (const loc of data.sellHighLockedCities) {
+            if (!LOCATION_NAMES.includes(loc)) return null;
+            if (!sellHighLockedCities.includes(loc)) sellHighLockedCities.push(loc);
+        }
+    }
     let comeDown = 0;
     if (data.version >= 3) {
         if (!Number.isInteger(data.comeDown) || data.comeDown < 0 || data.comeDown > getMaxComeDownDays()) return null;
@@ -3112,6 +3132,7 @@ function parseSavedGame(raw) {
         respect,
         costBasis,
         high,
+        sellHighLockedCities,
         comeDown,
         addictiveStreak,
         addiction,
@@ -3197,6 +3218,7 @@ function resumeSavedGame() {
     state.scentSpray = Number.isFinite(saved.scentSpray) ? saved.scentSpray : 0;
     state.costBasis = saved.costBasis;
     state.high = saved.high;
+    state.sellHighLockedCities = saved.sellHighLockedCities || [];
     state.comeDown = saved.comeDown;
     state.addictiveStreak = saved.addictiveStreak;
     state.addiction = saved.addiction;
@@ -3222,6 +3244,7 @@ function resumeSavedGame() {
     state.pendingTravelDestination = null;
     state.transitScentApplied = false;
     state.seizedInventory = null;
+    state.seizedCostBasis = null;
     state.pendingArrival = saved.pendingArrival || null;
     currentRunSummary = null;
     pendingJobMessage = null;
@@ -3281,6 +3304,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.reputation = Object.fromEntries(FACTIONS.map(faction => [faction.state, 0]));
     state.favors = Object.fromEntries(FACTIONS.map(faction => [faction.state, false]));
     state.high = null;
+    state.sellHighLockedCities = [];
     state.comeDown = 0;
     state.addictiveStreak = null;
     state.addiction = null;
@@ -3304,6 +3328,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.pendingTravelDestination = null;
     state.transitScentApplied = false;
     state.seizedInventory = null;
+    state.seizedCostBasis = null;
     state.pendingArrival = null;
     currentRunSummary = null;
     pendingJobMessage = null;
@@ -5115,6 +5140,11 @@ function executeTrade() {
         state.cash -= total;
         state.inventory[drug.id] += qty;
         state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
+        // A sale-price high must not let a player buy and resell in this city.
+        if (getHighModifiers().sellMult > 1) {
+            if (!Array.isArray(state.sellHighLockedCities)) state.sellHighLockedCities = [];
+            if (!state.sellHighLockedCities.includes(state.location)) state.sellHighLockedCities.push(state.location);
+        }
         if (state.guide) state.guide.bought += qty;
         if (state.tutorial && !state.tutorial.skipped && !state.tutorial.sold) state.tutorial.bought = true;
         if (isFactionExclusiveDrug(drug.id)) {
@@ -5877,12 +5907,15 @@ function chooseShipping(method) {
         const police = gameRandom() < 0.5;
         if (police) {
             const seized = {};
+            const seizedBasis = {};
             getAllDrugs().forEach(drug => {
                 seized[drug.id] = state.inventory[drug.id] ?? 0;
+                seizedBasis[drug.id] = state.costBasis[drug.id] ?? 0;
                 state.inventory[drug.id] = 0;
                 state.costBasis[drug.id] = 0;
             });
             state.seizedInventory = seized;
+            state.seizedCostBasis = seizedBasis;
             showGameMessage('Police seized your shipment in transit!', 'danger');
         } else {
             getAllDrugs().forEach(drug => {
@@ -5917,14 +5950,23 @@ function chooseShipping(method) {
     applyArrival();
 }
 
+// Buy-back uses the current city's base price. Another state's faction drug is
+// not in state.prices, so use its home retail price instead of zero.
+function getBuybackUnitPrice(drugId) {
+    const price = state.prices && state.prices[drugId] ? state.prices[drugId] : 0;
+    if (price > 0) return price;
+    const faction = FACTIONS.find(item => item.exclusiveDrug.id === drugId);
+    return faction ? faction.exclusiveDrug.price : 0;
+}
+
+function getBuybackCost(seized) {
+    return Object.entries(seized).reduce((sum, [drugId, qty]) => sum + getBuybackUnitPrice(drugId) * qty, 0);
+}
+
 function openBuybackModal(seized) {
     state.seizedInventory = seized;
-    const cost = Object.entries(seized).reduce((sum, [drugId, qty]) => {
-        const price = state.prices && state.prices[drugId] ? state.prices[drugId] : 0;
-        return sum + price * qty;
-    }, 0);
     const costEl = document.getElementById('buyback-cost');
-    if (costEl) costEl.textContent = formatMoney(cost);
+    if (costEl) costEl.textContent = formatMoney(getBuybackCost(seized));
     document.getElementById('buyback-modal').classList.remove('hidden');
 }
 
@@ -5935,19 +5977,26 @@ function closeBuybackModal() {
 function buybackStash() {
     if (!state.seizedInventory) return;
     const seized = state.seizedInventory;
-    const cost = Object.entries(seized).reduce((sum, [drugId, qty]) => {
-        const price = state.prices && state.prices[drugId] ? state.prices[drugId] : 0;
-        return sum + price * qty;
-    }, 0);
+    const lineCosts = {};
+    let cost = 0;
+    Object.entries(seized).forEach(([drugId, qty]) => {
+        const lineCost = getBuybackUnitPrice(drugId) * qty;
+        lineCosts[drugId] = lineCost;
+        cost += lineCost;
+    });
     if (state.cash < cost) {
         showGameMessage('Not enough cash to buy back your stash.', 'danger');
         return;
     }
     state.cash -= cost;
+    const priorBasis = state.seizedCostBasis || {};
     Object.entries(seized).forEach(([drugId, qty]) => {
         state.inventory[drugId] = (state.inventory[drugId] ?? 0) + qty;
+        const keptBasis = Number.isFinite(priorBasis[drugId]) ? priorBasis[drugId] : 0;
+        state.costBasis[drugId] = (state.costBasis[drugId] ?? 0) + keptBasis + lineCosts[drugId];
     });
     state.seizedInventory = null;
+    state.seizedCostBasis = null;
     closeBuybackModal();
     playGameSound('buy');
     updateUI();
@@ -5957,6 +6006,7 @@ function buybackStash() {
 
 function declineBuyback() {
     state.seizedInventory = null;
+    state.seizedCostBasis = null;
     closeBuybackModal();
     updateUI();
     saveGame();
