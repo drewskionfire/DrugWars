@@ -28,6 +28,11 @@ const SCENT_SPRAY_UNITS_COVERED = 50;
 const LARGE_LOAD_UNITS = 50;
 // Shipping fees per cross-state trip. Ship by Boat and Aircraft Delivery are free.
 const SHIPPING_COSTS = { courier: 200, stealth: 500, boat: 0, aircraft: 0 };
+// City drug stock for sale. Each city keeps its own stock, and it refreshes
+// when prices are generated. Gifted or mission drugs do not use this stock.
+const CITY_INVENTORY_MIN = 10;
+const CITY_INVENTORY_MAX = 200;
+const PURCHASED_INVENTORY_BASE = 200;
 const BASE_MAX_HEALTH = 100;
 const ARMOR_COST = 1500;
 const ARMOR_HEALTH_BONUS = 50;
@@ -456,6 +461,8 @@ const state = {
     respect: 0,
     costBasis: {},
     inventory: {},
+    purchasedInventory: {},
+    cityInventory: {},
     prices: {},
     locationPrices: {},
     priceNotebook: {},
@@ -1774,6 +1781,8 @@ function getSaveSnapshot() {
         weapon: state.weapon,
         coatMax: state.coatMax,
         inventory: { ...state.inventory },
+        purchasedInventory: { ...state.purchasedInventory },
+        cityInventory: state.cityInventory,
         locationPrices: state.locationPrices,
         priceNotebook: Object.fromEntries(Object.entries(state.priceNotebook).map(([loc, entry]) => [loc, { day: entry.day, prices: { ...entry.prices }, sellPrices: { ...entry.sellPrices }, sellPricesBase: entry.sellPricesBase === true }])),
         priceWatch: (state.priceWatch || []).map(watch => ({ drugId: watch.drugId, city: watch.city, target: watch.target, metDay: watch.metDay ?? null })),
@@ -2753,6 +2762,16 @@ function parseSavedGame(raw) {
         if (!Number.isInteger(amount) || amount < 0) return null;
         inventory[drug.id] = amount;
     }
+    if (data.purchasedInventory !== undefined && (!data.purchasedInventory || typeof data.purchasedInventory !== 'object' || Array.isArray(data.purchasedInventory))) return null;
+    const purchasedInventory = {};
+    for (const drug of getAllDrugs()) {
+        const amount = data.purchasedInventory?.[drug.id] ?? 0;
+        if (!Number.isInteger(amount) || amount < 0) return null;
+        purchasedInventory[drug.id] = amount;
+    }
+    const cityInventory = (data.cityInventory && typeof data.cityInventory === 'object' && !Array.isArray(data.cityInventory))
+        ? data.cityInventory
+        : {};
     if (!data.locationPrices || typeof data.locationPrices !== 'object') return null;
     const locationPrices = {};
     for (const loc of LOCATION_NAMES) {
@@ -3125,6 +3144,8 @@ function parseSavedGame(raw) {
         weapon: savedWeapon,
         coatMax: data.coatMax,
         inventory,
+        purchasedInventory,
+        cityInventory,
         locationPrices,
         priceNotebook,
         priceWatch,
@@ -3209,6 +3230,8 @@ function resumeSavedGame() {
     state.weapon = saved.weapon;
     state.coatMax = saved.coatMax;
     state.inventory = saved.inventory;
+    state.purchasedInventory = saved.purchasedInventory;
+    state.cityInventory = saved.cityInventory;
     state.locationPrices = saved.locationPrices;
     state.priceNotebook = saved.priceNotebook;
     state.priceWatch = saved.priceWatch || [];
@@ -3297,6 +3320,8 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     state.respect = 0;
     state.costBasis = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
     state.inventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
+    state.purchasedInventory = Object.fromEntries(getAllDrugs().map(d => [d.id, 0]));
+    state.cityInventory = {};
     state.prices = {};
     state.locationPrices = {};
     state.priceNotebook = {};
@@ -3373,6 +3398,7 @@ function generateBaseLocationPrices(loc) {
 function generatePrices() {
     state.currentEvent = null;
     state.locationPrices = {};
+    state.cityInventory = {};
     const chosenEvent = gameRandom() < 0.4 ? EVENTS[Math.floor(gameRandom() * EVENTS.length)] : null;
     const swing = getPriceSwing();
     let eventApplied = false;
@@ -3405,6 +3431,13 @@ function generatePrices() {
 
     state.rumors = generateDailyRumors();
     updateTicker();
+
+    LOCATION_NAMES.forEach(loc => {
+        state.cityInventory[loc] = {};
+        DRUG_DATA.forEach(d => {
+            state.cityInventory[loc][d.id] = generateCityStock();
+        });
+    });
 }
 
 // Cities that sell a drug, split into the day's lowest (or highest) price
@@ -4853,6 +4886,24 @@ function getUsedSlots() {
     return Object.values(state.inventory).reduce((total, amount) => total + amount, 0);
 }
 
+function getMaxPurchasedInventory() {
+    const level = clamp(getRespectRankIndex() + 1, 1, RESPECT_RANKS.length);
+    return PURCHASED_INVENTORY_BASE + (level - 1) * 50 + Math.floor(Math.max(0, state.cash) / 5000);
+}
+
+function getCityInventory(loc = state.location, drugId = null) {
+    if (!state.cityInventory || !state.cityInventory[loc]) return drugId ? Infinity : {};
+    if (drugId) return Number.isInteger(state.cityInventory[loc][drugId]) ? state.cityInventory[loc][drugId] : Infinity;
+    return state.cityInventory[loc];
+}
+
+function generateCityStock() {
+    const base = CITY_INVENTORY_MIN + Math.floor(gameRandom() * (CITY_INVENTORY_MAX - CITY_INVENTORY_MIN + 1));
+    const level = clamp(getRespectRankIndex() + 1, 1, RESPECT_RANKS.length);
+    const scale = 1 + (level - 1) * 0.15 + Math.max(0, state.cash - 10000) / 100000;
+    return Math.max(CITY_INVENTORY_MIN, Math.round(base * scale));
+}
+
 function openPriceComparisonModal() {
     hideAllPopups();
     document.getElementById('price-compare-modal').classList.remove('hidden');
@@ -4923,6 +4974,9 @@ function updateTradeModalUI(preserveQtyInput = false) {
     const price = isBuy ? (buyPrice ?? 0) : getSellPrice(basePrice, state.location, getHighModifiers(), drug.id);
     const owned = state.inventory[drug.id] ?? 0;
     const freeSlots = Math.max(0, state.coatMax - getUsedSlots());
+    const cityStock = isBuy ? getCityInventory(state.location, drug.id) : Infinity;
+    const purchasedOwned = state.purchasedInventory?.[drug.id] ?? 0;
+    const purchasedRoom = isBuy ? Math.max(0, getMaxPurchasedInventory() - purchasedOwned) : Infinity;
 
     const tabBuy = document.getElementById('tab-buy');
     const tabSell = document.getElementById('tab-sell');
@@ -4935,7 +4989,7 @@ function updateTradeModalUI(preserveQtyInput = false) {
     const actionLabel = isBuy ? "CONFIRM PURCHASE" : "CONFIRM SALE";
     if (actionBtn.textContent !== actionLabel) actionBtn.textContent = actionLabel;
     actionBtn.className = `btn-3d w-full py-3.5 font-black rounded-2xl text-sm tracking-wider flex justify-center items-center gap-2 ${isBuy ? 'btn-3d-emerald text-slate-950' : 'btn-3d-rose text-white'}`;
-    state.maxTrade = isBuy ? (price > 0 ? Math.min(Math.floor(state.cash / price), freeSlots) : 0) : owned;
+    state.maxTrade = isBuy ? (price > 0 ? Math.min(Math.floor(state.cash / price), freeSlots, cityStock, purchasedRoom) : 0) : owned;
 
     state.tradeQty = normalizeQuantity(state.tradeQty, state.maxTrade);
 
@@ -5197,8 +5251,22 @@ function executeTrade() {
             showGameMessage("Not enough trenchcoat space!", 'danger');
             return;
         }
+        const availableStock = getCityInventory(state.location, drug.id);
+        if (qty > availableStock) {
+            showGameMessage(`Only ${availableStock} units available here.`, 'danger');
+            return;
+        }
+        const purchasedOwned = state.purchasedInventory[drug.id] ?? 0;
+        if (purchasedOwned + qty > getMaxPurchasedInventory()) {
+            showGameMessage(`You can only hold ${getMaxPurchasedInventory()} purchased units of ${drug.name}.`, 'danger');
+            return;
+        }
         state.cash -= total;
         state.inventory[drug.id] += qty;
+        state.purchasedInventory[drug.id] = purchasedOwned + qty;
+        if (availableStock !== Infinity) {
+            state.cityInventory[state.location][drug.id] = availableStock - qty;
+        }
         state.costBasis[drug.id] = (state.costBasis[drug.id] ?? 0) + total;
         // A sale-price high must not let a player buy and resell in this city.
         if (getHighModifiers().sellMult > 1) {
@@ -5220,6 +5288,9 @@ function executeTrade() {
         const costRemoved = ownedBefore > 0 ? Math.round((basisBefore * qty) / ownedBefore) : 0;
         state.cash += total;
         state.inventory[drug.id] -= qty;
+        const purchasedOwned = state.purchasedInventory[drug.id] ?? 0;
+        // Sell gifted units first. Purchased slots free only after owned units drop below the purchased count.
+        state.purchasedInventory[drug.id] = Math.min(purchasedOwned, state.inventory[drug.id]);
         state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
         // The first sale in a dangerous city each day uses up the danger bonus.
         if (isDangerousLocation(state.location)) state.dangerSaleUsed = true;
@@ -6079,6 +6150,8 @@ function loseHalfInventory() {
         const basis = state.costBasis[d.id] ?? 0;
         state.costBasis[d.id] = owned > 0 ? Math.round((basis * remaining) / owned) : 0;
         state.inventory[d.id] = remaining;
+        const purchasedOwned = state.purchasedInventory[d.id] ?? 0;
+        state.purchasedInventory[d.id] = owned > 0 ? Math.floor((purchasedOwned * remaining) / owned) : 0;
     });
 }
 
