@@ -175,6 +175,7 @@ const SOUND_MUTED_STORAGE_KEY = 'drugWarsSoundMuted';
 const LARGE_TEXT_STORAGE_KEY = 'drugWarsLargeText';
 const REDUCED_MOTION_STORAGE_KEY = 'drugWarsReducedMotion';
 const SEEN_POSTCARDS_STORAGE_KEY = 'drugWarsSeenPostcards';
+const FIRST_USE_HINTS_STORAGE_KEY = 'drugWarsFirstUseHints';
 const GUIDE_FOLDED_STORAGE_KEY = 'drugWarsGuideFolded';
 const RUN_HISTORY_STORAGE_KEY = 'drugWarsRunHistory';
 const RUN_HISTORY_VERSION = 2;
@@ -3623,6 +3624,64 @@ function renderFirstDayTutorialHints() {
     setHint('tutorial-travel-hint', tutorial ? getFirstDayTutorialHintText('travel', active) : '');
 }
 
+// One-time hint bars on mid-game screens. Each bar shows the first time its
+// screen opens (or heat first rises above zero) and stays gone after that.
+const FIRST_USE_HINT_IDS = ['heat', 'factions', 'trap-house', 'loan-shark', 'gun-shop'];
+const activeFirstUseHints = new Set();
+
+function loadSeenFirstUseHints() {
+    try {
+        const list = JSON.parse(localStorage.getItem(FIRST_USE_HINTS_STORAGE_KEY) || '[]');
+        return Array.isArray(list) ? list.filter(id => FIRST_USE_HINT_IDS.includes(id)) : [];
+    } catch {
+        return [];
+    }
+}
+
+function hasSeenFirstUseHint(id) {
+    return loadSeenFirstUseHints().includes(id);
+}
+
+function markFirstUseHintSeen(id) {
+    const seen = loadSeenFirstUseHints();
+    if (seen.includes(id)) return;
+    seen.push(id);
+    try {
+        localStorage.setItem(FIRST_USE_HINTS_STORAGE_KEY, JSON.stringify(seen));
+    } catch {}
+}
+
+function getFirstUseHintEl(id) {
+    return document.getElementById(`first-use-${id}-hint`);
+}
+
+function showFirstUseHintOnce(id) {
+    const el = getFirstUseHintEl(id);
+    if (!el) return;
+    if (activeFirstUseHints.has(id)) return;
+    if (hasSeenFirstUseHint(id)) {
+        el.classList.add('hidden');
+        return;
+    }
+    el.classList.remove('hidden');
+    activeFirstUseHints.add(id);
+    markFirstUseHintSeen(id);
+}
+
+function hideFirstUseHint(id) {
+    activeFirstUseHints.delete(id);
+    getFirstUseHintEl(id)?.classList.add('hidden');
+}
+
+function dismissFirstUseHint(id) {
+    hideFirstUseHint(id);
+    markFirstUseHintSeen(id);
+}
+
+function hideModalFirstUseHints() {
+    ['factions', 'trap-house', 'loan-shark', 'gun-shop'].forEach(hideFirstUseHint);
+}
+
 function getFirstRunGuideGoals() {
     const guide = state.guide;
     if (!guide) return [];
@@ -4433,6 +4492,7 @@ function renderHeatState() {
     setText('stat-heat-effects', heat > 0
         ? `+${Math.round(heat * HEAT_RAID_PER_LEVEL * 100)}% police raid chance here. Travel to another state to cool it.`
         : 'No extra police raid chance here. Crimes in this state raise heat.');
+    if (heat > 0) showFirstUseHintOnce('heat');
 }
 
 function renderMarketList() {
@@ -6165,6 +6225,7 @@ function bankTransaction(type) {
 function openLoanSharkModal() {
     hideAllPopups();
     document.getElementById('shark-modal').classList.remove('hidden');
+    showFirstUseHintOnce('loan-shark');
     document.getElementById('shark-debt-display').textContent = formatMoney(state.debt);
     document.getElementById('shark-cash-display').textContent = formatMoney(state.cash);
     highlightNav('shark');
@@ -6188,6 +6249,7 @@ function validateSharkAmount() {
 }
 
 function closeLoanSharkModal() {
+    dismissFirstUseHint('loan-shark');
     document.getElementById('shark-modal').classList.add('hidden');
     highlightNav('market');
 }
@@ -6714,11 +6776,13 @@ function chooseRehabOption(optionId) {
 function openGunShopModal() {
     hideAllPopups();
     document.getElementById('gun-modal').classList.remove('hidden');
+    showFirstUseHintOnce('gun-shop');
     highlightNav('guns');
     renderWeaponShopState();
 }
 
 function closeGunShopModal() {
+    dismissFirstUseHint('gun-shop');
     document.getElementById('gun-modal').classList.add('hidden');
     highlightNav('market');
 }
@@ -6876,6 +6940,7 @@ function hideAllPopups() {
     MODAL_IDS.forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
+    hideModalFirstUseHints();
     clearStreetEncounter();
     resetSantaEventOverlays();
     syncAddictionPauseState();
@@ -7165,10 +7230,12 @@ function renderFactionState() {
 function openFactionModal() {
     hideAllPopups();
     document.getElementById('faction-modal').classList.remove('hidden');
+    showFirstUseHintOnce('factions');
     updateUI();
 }
 
 function closeFactionModal() {
+    dismissFirstUseHint('factions');
     document.getElementById('faction-modal').classList.add('hidden');
     highlightNav('market');
 }
@@ -7178,11 +7245,13 @@ function openTrapHouseModal() {
     stashTesterOpen = false;
     santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.remove('hidden');
+    showFirstUseHintOnce('trap-house');
     highlightNav('market');
     updateUI();
 }
 
 function closeTrapHouseModal() {
+    dismissFirstUseHint('trap-house');
     stashTesterOpen = false;
     santaGiftPositioned = false;
     document.getElementById('trap-house-modal').classList.add('hidden');

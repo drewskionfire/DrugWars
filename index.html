@@ -331,6 +331,12 @@
                     <div id="heat-progress-bar" class="bg-gradient-to-r from-amber-500 to-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
                 </div>
                 <p id="stat-heat-effects" class="text-[9px] text-slate-400 mt-1">No extra police raid chance here. Crimes in this state raise heat.</p>
+                <div id="first-use-heat-hint" class="hidden mt-1.5">
+                    <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
+                        <span class="flex-1">Heat: Crimes raise heat in this state. Each level adds 5% to the police raid chance. Travel to another state to cool it.</span>
+                        <button type="button" onclick="dismissFirstUseHint('heat')" aria-label="Dismiss Heat hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
+                    </div>
+                </div>
             </div>
 
             <!-- Active Drug High Row -->
@@ -651,6 +657,13 @@
 
             <img id="shark-header-image" src="./assets/media/moe-loan-shark-header.jpg" width="1200" height="800" alt="Moe, an older man in a blue cardigan and glasses, rests his chin on his hand at a green newsstand window" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
 
+            <div id="first-use-loan-shark-hint" class="hidden">
+                <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
+                    <span class="flex-1">Loan Shark: Debt grows 10% each day. Pay Moe to lower it. You can borrow up to your limit, and the limit grows with your cash and bank.</span>
+                    <button type="button" onclick="dismissFirstUseHint('loan-shark')" aria-label="Dismiss Loan Shark hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
+                </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-3 card-3d p-3 rounded-xl">
                 <div class="text-center">
                     <p class="text-[10px] text-slate-400">CURRENT DEBT</p>
@@ -861,6 +874,13 @@
                 </button>
             </div>
 
+            <div id="first-use-gun-shop-hint" class="hidden shrink-0 mb-2">
+                <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
+                    <span class="flex-1">Gun Shop: A better weapon raises your fight odds. Body armor adds +50 max HP once. A bigger gun covers more drug units in transit.</span>
+                    <button type="button" onclick="dismissFirstUseHint('gun-shop')" aria-label="Dismiss Gun Shop hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
+                </div>
+            </div>
+
             <div class="flex-1 space-y-3 overflow-y-auto custom-scroll pr-1">
                 <img id="gun-shop-banner" src="./assets/media/gun-shop.jpg" width="1200" height="800" alt="Gun shop with rifles, handguns, and body armor" draggable="false" class="w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
                 <div class="card-3d p-3 rounded-xl flex justify-between items-center gap-3">
@@ -1030,6 +1050,13 @@
                 </button>
             </div>
 
+            <div id="first-use-factions-hint" class="hidden shrink-0 mb-2">
+                <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
+                    <span class="flex-1">Faction: Pay tribute to earn reputation. Friendly factions skip arrival checks and cut prices by 50% here. Defy to lose reputation.</span>
+                    <button type="button" onclick="dismissFirstUseHint('factions')" aria-label="Dismiss Faction hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
+                </div>
+            </div>
+
             <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
                 <img id="faction-header-image" width="1200" height="800" alt="" draggable="false" class="hidden w-full h-auto rounded-2xl border-2 border-amber-400/40 shadow-lg">
                 <div class="card-3d rounded-xl p-3.5">
@@ -1148,6 +1175,13 @@
                 <button onclick="closeTrapHouseModal()" aria-label="Close Trap House" class="btn-3d btn-3d-slate p-2.5 rounded-xl text-slate-300 hover:text-white">
                     <svg class="icon w-4 h-4" aria-hidden="true"><use href="#i-x"></use></svg>
                 </button>
+            </div>
+
+            <div id="first-use-trap-house-hint" class="hidden shrink-0 mb-2">
+                <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
+                    <span class="flex-1">Trap House: Test your stash to start a high. Each high gives a bonus and a downside. Your level rises with your respect rank.</span>
+                    <button type="button" onclick="dismissFirstUseHint('trap-house')" aria-label="Dismiss Trap House hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
+                </div>
             </div>
 
             <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
