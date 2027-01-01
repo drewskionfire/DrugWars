@@ -114,6 +114,14 @@ js = replaceOnce(
     'Ward Clan faction header image in game.js'
 );
 
+const newYearSplashDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/newyear-splash.jpg')}`;
+js = replaceOnce(
+    js,
+    "'./assets/media/newyear-splash.jpg'",
+    `'${newYearSplashDataUrl}'`,
+    'New Year splash image in game.js'
+);
+
 const sharkHeaderDataUrl = `data:image/jpeg;base64,${readBase64('assets/media/moe-loan-shark-header.jpg')}`;
 html = replaceOnce(
     html,
