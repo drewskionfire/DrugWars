@@ -83,8 +83,12 @@ try {
         }
 
         const realRandom = Math.random;
+        const DEBT_PAYOFF_RESERVE = 10000;
+        const CLINIC_HEALTH_THRESHOLD = 0.5;
         const totals = {
             runs: 0,
+            clinicVisits: 0,
+            debtPaid: 0,
             survived: 0,
             died: 0,
             endDayTotal: 0,
@@ -98,6 +102,7 @@ try {
             bestTrade: -Infinity,
             worstTrade: Infinity,
             positiveNetWorth: 0,
+            debtFreeRuns: 0,
             arrivalsWithDrugs: 0,
             raids: 0,
             dangerRaids: 0,
@@ -181,6 +186,12 @@ try {
                 bestTrade = Math.max(bestTrade, profit);
                 worstTrade = Math.min(worstTrade, profit);
                 if (profit > 0) state.respect += Math.floor(profit / RESPECT_PER_PROFIT);
+                // Pay off all debt once cash keeps a $10,000 trading cushion above it.
+                if (state.debt > 0 && state.cash >= state.debt + DEBT_PAYOFF_RESERVE) {
+                    state.cash -= state.debt;
+                    totals.debtPaid += state.debt;
+                    state.debt = 0;
+                }
                 if (isDangerousLocation(loc)) state.dangerSaleUsed = true;
                 state.costBasis[cargo.drugId] = Math.max(0, (state.costBasis[cargo.drugId] || 0) - cargo.cost);
                 cargo = null;
@@ -291,6 +302,16 @@ try {
                 sellCargoAt(state.location);
                 cashPeak = Math.max(cashPeak, state.cash);
 
+                // A clinic visit costs one day, heals to max health, and rolls new prices.
+                if (state.health <= state.maxHealth * CLINIC_HEALTH_THRESHOLD && state.cash >= CLINIC_COST) {
+                    state.cash -= CLINIC_COST;
+                    totals.clinicVisits += 1;
+                    advanceDay();
+                    state.health = state.maxHealth;
+                    if (isPastLastRunDay()) break;
+                    generatePrices();
+                }
+
                 cargo = planBuy(state.location);
                 targetDest = cargo ? cargo.dest : LOCATION_NAMES.find(loc => loc !== state.location);
             }
@@ -303,6 +324,7 @@ try {
             totals.finalDebt += state.debt;
             totals.netWorth += state.cash + state.bank - state.debt;
             if (state.cash + state.bank - state.debt > 0) totals.positiveNetWorth += 1;
+            if (state.debt === 0) totals.debtFreeRuns += 1;
             totals.cashPeak += cashPeak;
             totals.respect += state.respect;
             totals.tradeProfit += tradeProfit;
@@ -324,19 +346,23 @@ try {
     const avg = value => value / n;
     console.log('Drug Wars balance check');
     console.log(`Runs: ${n} | Days per run: ${days} | Seed: ${seed}`);
-    console.log('Policy: Classic mode. Neutral factions. No highs, jobs, healing, gear, debt payments, or faction attacks.');
+    console.log('Policy: Classic mode. Neutral factions. No highs, jobs, gear, or faction attacks.');
     console.log('        Uses every city price each day. Bribes when affordable, else runs.');
     console.log('        Aircraft for 50+ loads. Stealth when expected courier loss is above the extra stealth fee. Else courier.');
     console.log('        Sells locally if shipping is unaffordable.');
+    console.log('        Pays off all debt once cash is at least $10,000 above the debt.');
+    console.log('        Visits the clinic when health is 50% or lower and cash is at least $1,500.');
     console.log('');
     console.log('Profit');
     console.log(`  Average final score: ${formatMoney(avg(result.netWorth))} (cash + bank - debt, same as the game)`);
     console.log(`  Average final cash: ${formatMoney(avg(result.finalCash))} | Average debt: ${formatMoney(avg(result.finalDebt))}`);
+    console.log(`  Debt paid: ${formatMoney(result.debtPaid)} (avg ${formatMoney(avg(result.debtPaid))} per run)`);
+    console.log(`  Clinic visits: ${result.clinicVisits} (avg ${avg(result.clinicVisits).toFixed(1)} per run)`);
     console.log(`  Average trading profit (sum of sales): ${formatMoney(avg(result.tradeProfit))}`);
     console.log(`  Average trades per run: ${(result.trades / n).toFixed(1)} | Best trade: ${formatMoney(result.bestTrade)} | Worst trade: ${formatMoney(result.worstTrade)}`);
     console.log(`  Average cash peak: ${formatMoney(avg(result.cashPeak))} | Average respect: ${avg(result.respect).toFixed(1)}`);
     console.log(`  Survived day ${days}: ${formatPct(result.survived / n)} | Died: ${formatPct(result.died / n)} | Average end day: ${avg(result.endDayTotal).toFixed(1)}`);
-    console.log(`  Runs with positive net worth: ${formatPct(result.positiveNetWorth / n)}`);
+    console.log(`  Runs with positive net worth: ${formatPct(result.positiveNetWorth / n)} | Runs that ended debt-free: ${formatPct(result.debtFreeRuns / n)}`);
     console.log('');
     console.log('Raids');
     console.log(`  Arrivals with drugs: ${result.arrivalsWithDrugs} (${(result.arrivalsWithDrugs / n).toFixed(1)} per run)`);
