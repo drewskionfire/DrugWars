@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drug-wars-v3.26.53';
+const CACHE_NAME = 'drug-wars-v3.26.54';
 
 const CORE_ASSETS = [
     './',
@@ -71,7 +71,8 @@ const CORE_ASSETS = [
     './assets/media/santa-naughty.gif',
     './assets/media/santa-naughty-end.jpg',
     './assets/media/santa-claus-loop.mp3',
-    './assets/media/jingle-bells-loop.mp3'
+    './assets/media/jingle-bells-loop.mp3',
+    './assets/media/newyear-splash.jpg'
 ];
 
 self.addEventListener('install', event => {

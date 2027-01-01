@@ -3419,6 +3419,7 @@ function initGame(modeId = DEFAULT_RUN_MODE) {
     } else {
         openHowToPlay();
     }
+    scheduleNewYearAutoGreeting();
 }
 
 function getStartingPrice(loc, drugId) {
@@ -9136,6 +9137,7 @@ function enterMiami() {
     menuEntered = true;
     if (!resumeSavedGame()) initGame();
     updateChristmasTheme();
+    scheduleNewYearAutoGreeting();
 }
 
 // ---------- One-time Christmas event ----------
@@ -9549,22 +9551,72 @@ function ensureNewYearModals() {
         if (document.getElementById(variant.modal)) return;
         const modal = document.createElement('div');
         modal.id = variant.modal;
-        modal.className = 'hidden absolute inset-0 z-[65] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4';
+        modal.className = 'hidden absolute inset-0 z-[65] bg-[#060913]/85 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-none';
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
         modal.innerHTML = `
-            <div class="relative w-full max-w-sm card-3d rounded-2xl p-4 space-y-3 border-amber-500/60">
-                <img id="${variant.splash}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Happy New Year" width="512" height="512" draggable="false" class="w-full h-auto rounded-xl">
+            <div class="relative w-full max-w-sm card-3d rounded-2xl p-4 space-y-3 border-amber-500/60 pointer-events-none">
+                <img id="${variant.splash}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Happy New Year" width="512" height="512" draggable="false" class="w-full h-auto rounded-xl pointer-events-none">
                 <h3 id="${variant.title}" class="text-base font-extrabold text-slate-100 leading-tight">Happy New Year!</h3>
                 <p id="${variant.text}" class="text-[11px] text-slate-200 leading-snug"></p>
-                <button id="${variant.btn}" type="button" onclick="claimNewYearGift()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase">Claim</button>
+                <button id="${variant.btn}" type="button" onclick="claimNewYearGift()" class="btn-3d btn-3d-amber w-full py-3 rounded-xl text-slate-950 font-black text-xs tracking-wider uppercase pointer-events-auto">Claim</button>
             </div>
         `;
         host.appendChild(modal);
     });
 }
 
+let newYearAutoGreetTimer = null;
+let newYearAutoGreetVisible = false;
+let newYearAutoGreetBound = false;
+
+function cancelNewYearAutoGreeting() {
+    if (newYearAutoGreetTimer !== null) {
+        clearTimeout(newYearAutoGreetTimer);
+        newYearAutoGreetTimer = null;
+    }
+}
+
+function hideNewYearAutoGreeting() {
+    if (!newYearAutoGreetVisible) return;
+    newYearAutoGreetVisible = false;
+    setNewYearModalsVisible(false);
+}
+
+function bindNewYearAutoGreetingDismiss() {
+    if (newYearAutoGreetBound) return;
+    newYearAutoGreetBound = true;
+    const onInteract = event => {
+        cancelNewYearAutoGreeting();
+        if (!newYearAutoGreetVisible) return;
+        const target = event.target;
+        if (target && typeof target.closest === 'function' && target.closest('#newyear-claim-btn')) return;
+        hideNewYearAutoGreeting();
+    };
+    document.addEventListener('pointerdown', onInteract, true);
+    document.addEventListener('keydown', onInteract, true);
+}
+
+function scheduleNewYearAutoGreeting() {
+    bindNewYearAutoGreetingDismiss();
+    cancelNewYearAutoGreeting();
+    if (!isNewYearEventActive()) return;
+    if (state.newYearClaim || state.newYearClaimed) return;
+    if (!hasSeenHowToPlay()) return;
+    newYearAutoGreetTimer = setTimeout(() => {
+        newYearAutoGreetTimer = null;
+        if (!isNewYearEventActive()) return;
+        if (state.newYearClaim || state.newYearClaimed) return;
+        if (document.hidden) return;
+        if (!hasSeenHowToPlay()) return;
+        const howto = document.getElementById('howto-modal');
+        if (howto && !howto.classList.contains('hidden')) return;
+        showNewYearGift({ autoGreeting: true });
+    }, 1500);
+}
+
 function setNewYearModalsVisible(show) {
+    if (!show) newYearAutoGreetVisible = false;
     NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
         document.getElementById(variant.modal)?.classList.toggle('hidden', !show);
     });
@@ -9578,7 +9630,7 @@ function getNewYearPrizeText(prize) {
     return 'Happy New Year!';
 }
 
-function showNewYearGift() {
+function showNewYearGift(options = {}) {
     ensureNewYearModals();
     if (!isNewYearEventActive()) return;
     if (state.newYearClaim || state.newYearClaimed) {
@@ -9599,14 +9651,20 @@ function showNewYearGift() {
         const el = document.getElementById(variant.text);
         if (el) el.textContent = text;
     });
+    const autoGreeting = Boolean(options && options.autoGreeting);
+    const splashSrc = autoGreeting
+        ? './assets/media/newyear-splash.jpg'
+        : 'https://imagetourl.cloud/x0nwrkgidnu0.jpg';
     NEW_YEAR_MODAL_VARIANTS.forEach(variant => {
         const img = document.getElementById(variant.splash);
-        if (img) img.src = 'https://imagetourl.cloud/x0nwrkgidnu0.jpg';
+        if (img) img.src = splashSrc;
     });
+    newYearAutoGreetVisible = autoGreeting;
     setNewYearModalsVisible(true);
 }
 
 function claimNewYearGift() {
+    cancelNewYearAutoGreeting();
     ensureNewYearModals();
     if (!isNewYearEventActive()) {
         setNewYearModalsVisible(false);
@@ -9643,6 +9701,7 @@ function claimNewYearGift() {
 }
 
 function closeNewYearGiftModal() {
+    cancelNewYearAutoGreeting();
     setNewYearModalsVisible(false);
 }
 
