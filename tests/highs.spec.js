@@ -1332,6 +1332,41 @@ test('clinic cure: an active high is removed for cash only, with no day pass, no
   await closeClinic(page);
 });
 
+test('RESTART clears an active high, come-down, and addiction with no day pass or cash cost', async ({ page }) => {
+  await page.evaluate(() => {
+    state.cash = 50000;
+    state.day = 5;
+    state.inventory.restart = 5;
+    state.inventory.cocaine = 1;
+    state.high = { drugId: 'cocaine', remaining: 2, dose: 1, city: 'MIAMI' };
+    state.comeDown = 1;
+    state.addiction = { drugId: 'cocaine', lastReminderAt: Date.now(), outOfStockSince: null, lastSeenAt: null, lastAliveAt: Date.now() };
+    state.addictiveStreak = { drugId: 'cocaine', day: 5, streak: 3 };
+    updateUI();
+  });
+  await useStashDrug(page, 'RESTART');
+  const s = await readState(page);
+  expect(s).toMatchObject({
+    day: 5,
+    cash: 50000,
+    health: 100,
+    high: null,
+    comeDown: 0,
+    inventory: { restart: 4 },
+  });
+  const extra = await page.evaluate(() => ({
+    addiction: state.addiction,
+    streak: state.addictiveStreak,
+    sellHighLockedCities: state.sellHighLockedCities,
+  }));
+  expect(extra).toEqual({ addiction: null, streak: null, sellHighLockedCities: [] });
+  await expect(page.locator('#game-message-text')).toHaveText('Used 1 RESTART. Your high, come-down, and addiction are cleared.');
+  await expect(page.locator('#high-chip')).toBeHidden();
+  await expect(page.locator('#come-down-row')).toBeHidden();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+  expect(saved).toMatchObject({ day: 5, cash: 50000, high: null, comeDown: 0, addiction: null });
+});
+
 test('clinic cure: price varies by drug and level, and the cure is blocked without enough cash', async ({ page }) => {
   const baseCost = {
     cocaine: 2500, heroin: 1800, acid: 1200, weed: 400, speed: 300, ludes: 200,

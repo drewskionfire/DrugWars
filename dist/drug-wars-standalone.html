@@ -2168,7 +2168,8 @@ const CURE_BASE_COST = {
     syrup: 3500,
     redrock: 4500,
     moonshine: 4000,
-    sacrament: 4200
+    sacrament: 4200,
+    restart: 2500
 };
 const LOAN_AMOUNT = 2000;
 const BASE_LOAN_LIMIT = 25000;
@@ -9568,7 +9569,6 @@ function consumeStashDrugUnit(drug) {
     const costRemoved = Math.round(basisBefore / owned);
     state.inventory[drug.id] = owned - 1;
     state.costBasis[drug.id] = Math.max(0, basisBefore - costRemoved);
-    startDrugHigh(drug);
     return true;
 }
 
@@ -9580,6 +9580,7 @@ function takeAddictionDose() {
         showAddictionWarning(info.drug);
         return;
     }
+    startDrugHigh(info.drug);
     stashTesterOpen = false;
     clearAvatarReaction();
     updateUI();
@@ -9588,20 +9589,38 @@ function takeAddictionDose() {
     checkAddictionTimers();
 }
 
+// RESTART is an event-only drug. Using it clears the player's drug state
+// instead of starting a high.
+function applyRestartDrugEffect() {
+    state.high = null;
+    state.sellHighLockedCities = [];
+    state.comeDown = 0;
+    state.addiction = null;
+    state.addictiveStreak = null;
+    addictionPauseSavePending = false;
+    document.getElementById('addiction-reminder-modal')?.classList.add('hidden');
+    document.getElementById('addiction-warning-modal')?.classList.add('hidden');
+}
+
 function useStashDrug(drugId) {
     const drug = findDrug(drugId);
     if (!drug || !drug.high) return;
+    const isRestart = drug.id === 'restart';
     const wasAddicted = Boolean(state.addiction);
     if (!consumeStashDrugUnit(drug)) {
         showGameMessage(`You have no ${drug.name} to use.`, 'danger');
         renderTrapHouse();
         return;
     }
-    const nowAddicted = !wasAddicted && Boolean(state.addiction);
+    if (isRestart) applyRestartDrugEffect();
+    else startDrugHigh(drug);
+    const nowAddicted = !isRestart && !wasAddicted && Boolean(state.addiction);
     stashTesterOpen = false;
     clearAvatarReaction();
     updateUI();
-    if (nowAddicted) {
+    if (isRestart) {
+        showGameMessage('Used 1 RESTART. Your high, come-down, and addiction are cleared.', 'success');
+    } else if (nowAddicted) {
         showGameMessage(`Used 1 ${drug.name}. You are now ADDICTED to ${drug.name}!`, 'danger');
     } else {
         showGameMessage(`Used 1 ${drug.name}. High active for ${drug.high.days} ${drug.high.days === 1 ? 'day' : 'days'}.`, 'success');
@@ -9953,14 +9972,20 @@ function renderTrapHouse() {
                 top.append(name, count);
                 const days = document.createElement('p');
                 days.className = 'text-[10px] font-bold text-amber-300 mt-1 uppercase';
-                days.textContent = `${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} • Bonus: ${drug.high.bonus}`;
                 const downside = document.createElement('p');
                 downside.className = 'text-[10px] text-slate-400 leading-snug';
-                downside.textContent = `Downside: ${drug.high.downside}`;
-                const comeDownDays = getComeDownDays(drug);
                 const comeDown = document.createElement('p');
                 comeDown.className = 'text-[10px] font-bold text-rose-300 mt-0.5 uppercase';
-                comeDown.textContent = `Come-down: ${comeDownDays} ${comeDownDays === 1 ? 'DAY' : 'DAYS'}${isHighlyAddictiveDrug(drug) ? ' • HIGHLY ADDICTIVE' : ''}`;
+                if (drug.id === 'restart') {
+                    days.textContent = 'CLEARS HIGH, COME-DOWN, AND ADDICTION';
+                    downside.textContent = 'No day passes. No cash cost.';
+                    comeDown.classList.add('hidden');
+                } else {
+                    days.textContent = `${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} • Bonus: ${drug.high.bonus}`;
+                    downside.textContent = `Downside: ${drug.high.downside}`;
+                    const comeDownDays = getComeDownDays(drug);
+                    comeDown.textContent = `Come-down: ${comeDownDays} ${comeDownDays === 1 ? 'DAY' : 'DAYS'}${isHighlyAddictiveDrug(drug) ? ' • HIGHLY ADDICTIVE' : ''}`;
+                }
                 const useBtn = document.createElement('button');
                 useBtn.type = 'button';
                 useBtn.dataset.useDrug = drug.id;
