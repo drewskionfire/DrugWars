@@ -178,7 +178,7 @@ test('every drug has a high with a duration, a bonus, a downside, and active eff
   expect(drugs.map(drug => drug.id)).toEqual([
     'cocaine', 'heroin', 'acid', 'weed', 'speed', 'ludes', 'pcp', 'peyote',
     'painkillers', 'morphine', 'crystal-meth', 'flake', 'syrup', 'redrock', 'moonshine',
-    'sacrament',
+    'sacrament', 'restart',
   ]);
 
   for (const drug of drugs) {
@@ -1319,7 +1319,7 @@ test('clinic cure: an active high is removed for cash only, with no day pass, no
   await expect(page.locator('#clinic-cure-btn')).toBeDisabled();
   // The fee list shows every drug's cure fee even with no active high.
   await expect(page.locator('#clinic-cure-fees')).toBeVisible();
-  await expect(page.locator('#clinic-cure-fee-list > div')).toHaveCount(16);
+  await expect(page.locator('#clinic-cure-fee-list > div')).toHaveCount(17);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="cocaine"]')).toHaveText(/COCAINE\s*\$2,500/);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="weed"]')).toHaveText(/WEED\s*\$400/);
   await expect(page.locator('#clinic-cure-fee-list [data-drug-id="moonshine"]')).toHaveText(/MOONSHINE\s*\$4,000/);

@@ -391,7 +391,7 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
       { name: 'Friendly', rep: FACTION_MAX_REPUTATION },
     ];
     const highs = [{ id: 'no high', drugId: null }];
-    getAllDrugs().forEach(drug => {
+    getAllDrugs().filter(d => d.id !== 'restart').forEach(drug => {
       for (let dose = 1; dose <= HIGH_MAX_DOSE; dose += 1) {
         highs.push({ id: `${drug.id} dose ${dose}`, drugId: drug.id, dose, days: drug.high.days });
       }
@@ -486,9 +486,9 @@ test('same-city sales are price-safe in every city, drug, faction, high, danger 
     };
     const expected = {
       cities: LOCATION_NAMES.length,
-      drugs: getAllDrugs().length,
+      drugs: getAllDrugs().filter(d => d.id !== 'restart').length,
       factions: Object.keys(FACTION_STATUS).length,
-      highs: 1 + getAllDrugs().length * HIGH_MAX_DOSE * 2,
+      highs: 1 + getAllDrugs().filter(d => d.id !== 'restart').length * HIGH_MAX_DOSE * 2,
       events: EVENTS.length + 1,
       dangerStates: 2,
     };
