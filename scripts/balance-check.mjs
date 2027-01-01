@@ -84,12 +84,22 @@ try {
         const realRandom = Math.random;
         const DEBT_PAYOFF_RESERVE = 10000;
         const CLINIC_HEALTH_THRESHOLD = 0.5;
+        const GEAR_SPEND_FRACTION = 0.10;
+        const GEAR_GUN = WEAPONS.reduce((best, item) => weaponRank(item.name) > weaponRank(best.name) ? item : best);
+        const GEAR_COAT_UPGRADE_MAX = Math.ceil((MAX_COAT_CAPACITY - START_COAT_CAPACITY) / COAT_UPGRADE_AMOUNT);
         function isLowHealth() {
             return state.health <= state.maxHealth * CLINIC_HEALTH_THRESHOLD;
         }
         const totals = {
             runs: 0,
             clinicVisits: 0,
+            armorBought: 0,
+            coatUpgrades: 0,
+            gunsBought: 0,
+            gearSpent: 0,
+            fights: 0,
+            fightWins: 0,
+            fightLosses: 0,
             debtPaid: 0,
             survived: 0,
             died: 0,
@@ -127,7 +137,7 @@ try {
         function planBuy(fromLoc) {
             const prices = state.locationPrices;
             const mods = getHighModifiers();
-            const slots = START_COAT_CAPACITY;
+            const slots = state.coatMax;
             // Keep the clinic fee out of the cargo budget when health is low.
             const clinicReserve = isLowHealth() && state.cash >= CLINIC_COST ? CLINIC_COST : 0;
             const cashForCargo = Math.max(0, state.cash - clinicReserve);
@@ -168,6 +178,37 @@ try {
             return { drugId: best.drugId, qty: best.qty, cost, dest: best.dest, from: fromLoc };
         }
 
+        function buyGear() {
+            const clinicReserve = isLowHealth() && state.cash >= CLINIC_COST ? CLINIC_COST : 0;
+            let budget = Math.floor((state.cash - clinicReserve) * GEAR_SPEND_FRACTION);
+            const spend = cost => {
+                state.cash -= cost;
+                totals.gearSpent += cost;
+                budget -= cost;
+            };
+            if (!state.hasArmor && budget >= ARMOR_COST) {
+                const bonus = getArmorHealthBonus();
+                spend(ARMOR_COST);
+                state.hasArmor = true;
+                state.maxHealth += bonus;
+                state.health = Math.min(state.maxHealth, state.health + bonus);
+                totals.armorBought += 1;
+            }
+            while (state.coatMax < MAX_COAT_CAPACITY && budget >= COAT_UPGRADE_COST) {
+                spend(COAT_UPGRADE_COST);
+                state.coatMax = Math.min(MAX_COAT_CAPACITY, state.coatMax + COAT_UPGRADE_AMOUNT);
+                totals.coatUpgrades += 1;
+            }
+            if (weaponRank(state.weapon) < weaponRank(GEAR_GUN.name)) {
+                const cost = getWeaponCost(GEAR_GUN);
+                if (budget >= cost) {
+                    spend(cost);
+                    state.weapon = GEAR_GUN.name;
+                    totals.gunsBought += 1;
+                }
+            }
+        }
+
         function runOne(runIndex) {
             Math.random = mulberry32(seed + runIndex * 2654435761);
             initGame('classic');
@@ -202,6 +243,16 @@ try {
                 cargo = null;
             }
 
+            function loseHalfCargo() {
+                if (!cargo || cargo.qty <= 0) return;
+                const owned = cargo.qty;
+                const keep = Math.floor(owned / 2);
+                cargo.qty = keep;
+                cargo.cost = owned > 0 ? Math.round((cargo.cost * keep) / owned) : 0;
+                state.costBasis[cargo.drugId] = cargo.cost;
+                if (cargo.qty <= 0) cargo = null;
+            }
+
             function afterArrival() {
                 if (cargo && cargo.qty > 0) {
                     totals.arrivalsWithDrugs += 1;
@@ -211,9 +262,27 @@ try {
                         if (isDangerousLocation(state.location)) totals.dangerRaids += 1;
                         else totals.safeRaids += 1;
                         const bribeCost = getPoliceBribeCost(state.location);
+                        const fightDamage = getPoliceFightDamage(getHighModifiers());
                         if (state.cash >= bribeCost) {
                             state.cash -= bribeCost;
                             totals.bribes += 1;
+                        } else if (fightDamage >= 100) {
+                            totals.fights += 1;
+                            if (gameRandom() * 100 < fightDamage) {
+                                state.respect += POLICE_FIGHT_RESPECT;
+                                totals.fightWins += 1;
+                                addCrimeHeat(state.location);
+                            } else {
+                                totals.fightLosses += 1;
+                                const damage = Math.floor(gameRandom() * 40) + 20;
+                                state.health = Math.max(0, state.health - damage);
+                                const fine = Math.floor(state.cash * getPoliceFightFineRate(state.location) * getFineMultiplier());
+                                state.cash -= fine;
+                                totals.fines += fine;
+                                addCrimeHeat(state.location);
+                                loseHalfCargo();
+                                if (state.health <= 0) return false;
+                            }
                         } else if (gameRandom() < getPoliceEscapeChance(state.location, getHighModifiers())) {
                             totals.escapes += 1;
                         } else {
@@ -307,6 +376,8 @@ try {
                 sellCargoAt(state.location);
                 cashPeak = Math.max(cashPeak, state.cash);
 
+                // Gear is instant and does not spend a day.
+                buyGear();
                 cargo = planBuy(state.location);
                 targetDest = cargo ? cargo.dest : LOCATION_NAMES.find(loc => loc !== state.location);
 
@@ -349,6 +420,12 @@ try {
         totals.debtPayoffReserve = DEBT_PAYOFF_RESERVE;
         totals.clinicHealthThreshold = CLINIC_HEALTH_THRESHOLD;
         totals.clinicCost = CLINIC_COST;
+        totals.gearSpendFraction = GEAR_SPEND_FRACTION;
+        totals.armorCost = ARMOR_COST;
+        totals.coatUpgradeCost = COAT_UPGRADE_COST;
+        totals.coatUpgradeMax = GEAR_COAT_UPGRADE_MAX;
+        totals.gearGunLabel = GEAR_GUN.label;
+        totals.gearGunCost = getWeaponCost(GEAR_GUN);
         return totals;
     }, { runs, seed });
 
@@ -356,18 +433,20 @@ try {
     const avg = value => value / n;
     console.log('Drug Wars balance check');
     console.log(`Runs: ${n} | Days per run: ${result.maxDays} | Seed: ${seed}`);
-    console.log(`Policy: Classic mode (${result.maxDays} days). Neutral factions. No highs, jobs, gear, faction attacks, or faction reputation changes.`);
-    console.log('        Uses every city price each day. Bribes when affordable, else runs.');
+    console.log(`Policy: Classic mode (${result.maxDays} days). Neutral factions. No highs, jobs, faction attacks, or faction reputation changes.`);
+    console.log('        Uses every city price each day. Bribes when affordable. If not, fights when the fight is a guaranteed win; else runs.');
     console.log('        Aircraft for 50+ loads. Stealth when expected courier loss is above the extra stealth fee. Else courier.');
     console.log('        Sells locally if shipping is unaffordable.');
     console.log(`        Pays off all debt once cash is at least ${formatMoney(result.debtPayoffReserve)} above the debt.`);
     console.log(`        When health is ${Math.round(result.clinicHealthThreshold * 100)}% or lower and cash allows, reserves the ${formatMoney(result.clinicCost)} clinic fee before buying cargo, then visits the clinic.`);
+    console.log(`        Spends at most ${Math.round(result.gearSpendFraction * 100)}% of cash (after keeping the clinic fee) on gear each stop, in this order: armor (${formatMoney(result.armorCost)}), coat upgrades (${formatMoney(result.coatUpgradeCost)} each, max ${result.coatUpgradeMax}), then the ${result.gearGunLabel} (${formatMoney(result.gearGunCost)}).`);
     console.log('');
     console.log('Profit');
     console.log(`  Average final score: ${formatMoney(avg(result.netWorth))} (cash + bank - debt, same as the game)`);
     console.log(`  Average final cash: ${formatMoney(avg(result.finalCash))} | Average debt: ${formatMoney(avg(result.finalDebt))}`);
     console.log(`  Debt paid: ${formatMoney(result.debtPaid)} (avg ${formatMoney(avg(result.debtPaid))} per run)`);
     console.log(`  Clinic visits: ${result.clinicVisits} (avg ${avg(result.clinicVisits).toFixed(1)} per run)`);
+    console.log(`  Gear bought: armor ${result.armorBought} | coat upgrades ${result.coatUpgrades} | ${result.gearGunLabel} ${result.gunsBought} | spent ${formatMoney(result.gearSpent)} (avg ${formatMoney(avg(result.gearSpent))} per run)`);
     console.log(`  Average trading profit (sum of sales): ${formatMoney(avg(result.tradeProfit))}`);
     console.log(`  Average trades per run: ${(result.trades / n).toFixed(1)} | Best trade: ${formatMoney(result.bestTrade)} | Worst trade: ${formatMoney(result.worstTrade)}`);
     console.log(`  Average cash peak: ${formatMoney(avg(result.cashPeak))} | Average respect: ${avg(result.respect).toFixed(1)}`);
@@ -378,8 +457,9 @@ try {
     console.log(`  Arrivals with drugs: ${result.arrivalsWithDrugs} (${(result.arrivalsWithDrugs / n).toFixed(1)} per run)`);
     console.log(`  Raids started: ${result.raids} (${formatPct(result.arrivalsWithDrugs ? result.raids / result.arrivalsWithDrugs : 0)} of such arrivals, ${(result.raids / n).toFixed(1)} per run)`);
     console.log(`  Dangerous city raids: ${result.dangerRaids} | Safe city raids: ${result.safeRaids}`);
-    const raidActions = result.bribes + result.escapes + result.caught;
-    console.log(`  Bribed: ${formatPct(result.bribes / (raidActions || 1))} | Escaped: ${formatPct(result.escapes / (raidActions || 1))} | Caught: ${formatPct(result.caught / (raidActions || 1))}`);
+    const raidActions = result.bribes + result.escapes + result.caught + result.fights;
+    console.log(`  Bribed: ${formatPct(result.bribes / (raidActions || 1))} | Escaped: ${formatPct(result.escapes / (raidActions || 1))} | Caught on run: ${formatPct(result.caught / (raidActions || 1))} | Fought: ${formatPct(result.fights / (raidActions || 1))}`);
+    console.log(`  Fight results: won ${result.fightWins} | lost ${result.fightLosses}`);
     console.log(`  Total fines paid: ${formatMoney(result.fines)} (avg ${formatMoney(result.fines / n)} per run)`);
     console.log('');
     console.log('Shipping');
