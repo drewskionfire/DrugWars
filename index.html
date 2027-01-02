@@ -985,6 +985,7 @@
                         <h4 class="font-bold text-slate-200 text-sm">Scent Spray</h4>
                         <p class="text-xs text-slate-400">1 unit covers 50 drug units in transit</p>
                         <p id="scent-spray-price" class="text-xs text-amber-400 font-bold mt-1">$100</p>
+                        <p id="scent-spray-stock" class="text-xs text-emerald-300 font-bold mt-1">You have: 0 units.</p>
                     </div>
                     <button id="scent-spray-btn" onclick="buyScentSpray(1)" class="btn-3d btn-3d-cyan px-4 py-2.5 text-slate-950 font-extrabold rounded-xl text-xs shrink-0 whitespace-nowrap">BUY 1</button>
                 </div>
@@ -1184,7 +1185,7 @@
                 </div>
             </div>
 
-            <div class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-1">
+            <div id="trap-house-scroll" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-3 pr-1">
                 <div class="card-3d rounded-xl p-3.5 flex items-center gap-3.5">
                     <span class="relative inline-flex shrink-0 select-none">
                         <span class="avatar-frame w-16 h-16 rounded-xl border border-slate-700/90 shadow-inner select-none">
@@ -1242,6 +1243,10 @@
                         <div>
                             <p class="text-[10px] text-slate-400">Armor</p>
                             <p id="trap-armor" class="font-bold text-slate-100">None</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400">Scent Spray</p>
+                            <p id="trap-scent-spray" class="font-bold text-slate-100">0 units</p>
                         </div>
                     </div>
                 </div>
@@ -1498,6 +1503,7 @@
                 <div class="card-3d p-3 rounded-xl space-y-2">
                     <h4 class="font-bold text-slate-200 text-sm">SCENT SPRAY</h4>
                     <p class="text-xs text-slate-400">Cover your scent before shipping. 1 unit covers 50 drug units. A 100-slot coat needs 2 units; a 150-slot coat needs 3.</p>
+                    <p id="transit-scent-stock" class="text-xs text-emerald-300 font-bold">You have: 0 units.</p>
                     <button id="transit-scent-btn" onclick="useScentSpray()" class="btn-3d btn-3d-amber w-full py-3 text-slate-950 font-black rounded-xl text-xs tracking-wider uppercase">
                         USE SCENT SPRAY
                     </button>

@@ -169,9 +169,11 @@ test('scent spray can be bought in the gun shop', async ({ page }) => {
   await page.locator('#nav-guns').click();
   await expect(page.locator('#gun-modal')).toBeVisible();
   await expect(page.locator('#gun-modal')).toContainText('1 unit covers 50 drug units in transit');
+  await expect(page.locator('#scent-spray-stock')).toHaveText('You have: 0 units.');
   await page.locator('#scent-spray-btn').click();
   const spray = await page.evaluate(() => state.scentSpray);
   expect(spray).toBe(1);
+  await expect(page.locator('#scent-spray-stock')).toHaveText('You have: 1 unit (covers 50 drug units).');
 });
 
 test('courier failure lets rivals steal part of the stash', async ({ page }) => {
@@ -428,6 +430,7 @@ test('scent spray covers 50 drug units, so a full coat needs 2 or 3 units', asyn
   await openTransitToAtlanta(page);
   await expect(page.locator('#transit-modal')).toContainText('1 unit covers 50 drug units. A 100-slot coat needs 2 units; a 150-slot coat needs 3.');
   await expect(page.locator('#transit-inventory-summary')).toHaveText('Carrying 150 drug units. Scent spray needed: 3 unit(s) (50 drug units each). You have 2.');
+  await expect(page.locator('#transit-scent-stock')).toHaveText('You have: 2 units (covers 100 drug units).');
   await expect(page.locator('#transit-scent-btn')).toBeDisabled();
   await page.locator('#transit-modal [aria-label="Cancel Transit"]').click();
   await expect(page.locator('#transit-modal')).toBeHidden();
@@ -440,6 +443,7 @@ test('scent spray covers 50 drug units, so a full coat needs 2 or 3 units', asyn
   await scentBtn.click();
   await expect(scentBtn).toBeDisabled();
   await expect(page.locator('#transit-inventory-summary')).toHaveText('Carrying 150 drug units. Scent spray needed: 3 unit(s) (50 drug units each). You have 0.');
+  await expect(page.locator('#transit-scent-stock')).toHaveText('You have: 0 units.');
   expect(await page.evaluate(() => state.scentSpray)).toBe(0);
 });
 

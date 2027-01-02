@@ -908,6 +908,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-days-left')).toHaveText('30');
   await expect(page.locator('#trap-weapon')).toHaveText('No Weapon');
   await expect(page.locator('#trap-armor')).toHaveText('None');
+  await expect(page.locator('#trap-scent-spray')).toHaveText('0 units');
   await expect(page.locator('#trap-health')).toHaveText('100/100');
   await expect(page.locator('#trap-coat')).toHaveText('0 / 100');
   await expect(page.locator('#trap-day')).toHaveText('1 / 30');
@@ -943,6 +944,7 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
     state.health = 20;
     state.day = 5;
     state.respect = 25;
+    state.scentSpray = 2;
     updateUI();
   });
   await expect(page.locator('#trap-house-level-badge')).toHaveText('LV 2');
@@ -959,12 +961,38 @@ test('trap house: modal shows avatar, status, level, money, loadout, inventory, 
   await expect(page.locator('#trap-days-left')).toHaveText('26');
   await expect(page.locator('#trap-weapon')).toHaveText('9mm Handgun');
   await expect(page.locator('#trap-armor')).toHaveText('Kevlar Body Armor');
+  await expect(page.locator('#trap-scent-spray')).toHaveText('2 units');
   await expect(page.locator('#trap-health')).toHaveText('20/150');
   await expect(page.locator('#trap-coat')).toHaveText('3 / 100');
   await expect(page.locator('#trap-inventory > div').filter({ hasText: 'WEED' })).toContainText('x3');
   await expect(page.locator('#trap-factions')).toContainText('Reputation: 0');
   await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
   await expect(page.locator('#trap-house-modal')).toBeHidden();
+});
+
+test('trap house scrolls far enough to reach the Save Backup button', async ({ page }) => {
+  await restartWithRandom(page, 0.5);
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+
+  const layout = await page.evaluate(() => {
+    const scroll = document.getElementById('trap-house-scroll');
+    scroll.scrollTop = scroll.scrollHeight;
+    const btn = document.getElementById('open-backup-btn');
+    const btnRect = btn.getBoundingClientRect();
+    const scrollRect = scroll.getBoundingClientRect();
+    return {
+      scrollTop: scroll.scrollTop,
+      maxScroll: scroll.scrollHeight - scroll.clientHeight,
+      btnBottom: btnRect.bottom,
+      scrollBottom: scrollRect.bottom,
+      spaceBelowBtn: scrollRect.bottom - btnRect.bottom,
+    };
+  });
+  expect(layout.scrollTop).toBe(layout.maxScroll);
+  expect(layout.btnBottom).toBeLessThanOrEqual(layout.scrollBottom);
+  // Extra room below the card keeps the button clear of the bottom edge and home bar.
+  expect(layout.spaceBelowBtn).toBeGreaterThanOrEqual(48);
 });
 
 test('factions: friendly status removes attacks, halves local buy and sell prices, and discounts the exclusive drug', async ({ page }) => {
