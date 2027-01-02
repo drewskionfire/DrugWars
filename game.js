@@ -5848,6 +5848,13 @@ function getTransitScentSummary(needed) {
     return `Carrying ${getTotalDrugUnits()} drug units. Scent spray needed: ${needed} unit(s) (${SCENT_SPRAY_UNITS_COVERED} drug units each). You have ${state.scentSpray}.`;
 }
 
+function getScentSprayStockText() {
+    const units = state.scentSpray;
+    const unitLabel = units === 1 ? 'unit' : 'units';
+    if (units <= 0) return 'You have: 0 units.';
+    return `You have: ${units} ${unitLabel} (covers ${units * SCENT_SPRAY_UNITS_COVERED} drug units).`;
+}
+
 function getLocationStateCode(loc) {
     const entry = LOCATIONS.find(item => item.name === loc);
     return entry ? entry.state : null;
@@ -6061,6 +6068,8 @@ function openTransitModal(dest) {
     }
     const scentStatus = document.getElementById('transit-scent-status');
     if (scentStatus) scentStatus.textContent = state.transitScentApplied ? 'Scent spray applied.' : 'No scent spray applied.';
+    const scentStock = document.getElementById('transit-scent-stock');
+    if (scentStock) scentStock.textContent = getScentSprayStockText();
     const scentBtn = document.getElementById('transit-scent-btn');
     if (scentBtn) {
         scentBtn.disabled = state.scentSpray < needed;
@@ -6131,6 +6140,8 @@ function useScentSpray() {
     state.transitScentApplied = true;
     const scentStatus = document.getElementById('transit-scent-status');
     if (scentStatus) scentStatus.textContent = 'Scent spray applied.';
+    const scentStock = document.getElementById('transit-scent-stock');
+    if (scentStock) scentStock.textContent = getScentSprayStockText();
     const scentBtn = document.getElementById('transit-scent-btn');
     if (scentBtn) {
         scentBtn.disabled = true;
@@ -7113,6 +7124,9 @@ function renderWeaponShopState() {
         coatBtn.disabled = coatMaxed || !canAffordCoat;
     }
 
+    const scentStock = document.getElementById('scent-spray-stock');
+    if (scentStock) scentStock.textContent = getScentSprayStockText();
+
     const scentBtn = document.getElementById('scent-spray-btn');
     if (scentBtn) {
         const canAffordScent = state.cash >= SCENT_SPRAY_COST;
@@ -7941,9 +7955,18 @@ function renderTrapHouse() {
                 label.textContent = drug.name;
                 name.append(icon, label);
                 const count = document.createElement('span');
-                count.className = 'text-xs font-extrabold text-accentCyan';
+                count.className = `text-xs font-extrabold ${drug.id === 'restart' ? 'text-amber-300' : 'text-accentCyan'}`;
                 count.textContent = `x${amount}`;
-                top.append(name, count);
+                const right = document.createElement('span');
+                right.className = 'flex items-center gap-1.5 shrink-0';
+                if (drug.id === 'restart') {
+                    const badge = document.createElement('span');
+                    badge.className = 'rounded-full border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-200';
+                    badge.textContent = 'EVENT PRIZE';
+                    right.appendChild(badge);
+                }
+                right.appendChild(count);
+                top.append(name, right);
                 const days = document.createElement('p');
                 days.className = 'text-[10px] font-bold text-amber-300 mt-1 uppercase';
                 const downside = document.createElement('p');
@@ -7951,8 +7974,9 @@ function renderTrapHouse() {
                 const comeDown = document.createElement('p');
                 comeDown.className = 'text-[10px] font-bold text-rose-300 mt-0.5 uppercase';
                 if (drug.id === 'restart') {
+                    row.classList.add('border-amber-500/60', 'bg-amber-950/40');
                     days.textContent = 'CLEARS HIGH, COME-DOWN, AND ADDICTION';
-                    downside.textContent = 'No day passes. No cash cost.';
+                    downside.textContent = 'Event prize. No day passes. No cash cost.';
                     comeDown.classList.add('hidden');
                 } else {
                     days.textContent = `${drug.high.days} ${drug.high.days === 1 ? 'DAY' : 'DAYS'} • Bonus: ${drug.high.bonus}`;
@@ -7983,6 +8007,7 @@ function renderTrapHouse() {
     setText('trap-coat', `${getUsedSlots()} / ${state.coatMax}`);
     setText('trap-day', dayText);
     setText('trap-location-stat', state.location);
+    setText('trap-scent-spray', `${state.scentSpray} ${state.scentSpray === 1 ? 'unit' : 'units'}`);
     setText('trap-respect', nextRank ? `${state.respect} / ${nextRank.threshold}` : `${state.respect} (MAX)`);
     setText('trap-perk', rank.perk);
     setText('trap-net-worth', formatMoney(state.cash + state.bank - state.debt));
@@ -7993,10 +8018,14 @@ function renderTrapHouse() {
         inventory.replaceChildren();
         getAllDrugs().forEach(drug => {
             const amount = state.inventory[drug.id] ?? 0;
+            const isEventPrize = drug.id === 'restart';
             const row = document.createElement('div');
-            row.className = `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${amount > 0 ? 'bg-slate-950/85 border-slate-700/80' : 'bg-slate-950/40 border-slate-800/60 opacity-60'}`;
+            if (isEventPrize) row.id = 'trap-inventory-restart';
+            row.className = `rounded-lg border px-2.5 py-1.5 ${amount > 0 ? (isEventPrize ? 'bg-amber-950/60 border-amber-500/60' : 'bg-slate-950/85 border-slate-700/80') : 'bg-slate-950/40 border-slate-800/60 opacity-60'}`;
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between gap-2';
             const name = document.createElement('span');
-            name.className = 'flex items-center gap-2 min-w-0 text-xs font-bold text-slate-100';
+            name.className = `flex items-center gap-2 min-w-0 text-xs font-bold ${isEventPrize && amount > 0 ? 'text-amber-100' : 'text-slate-100'}`;
             const icon = document.createElement('span');
             icon.className = 'inline-flex items-center';
             icon.innerHTML = getDrugIconMarkup(drug, 'w-5 h-5');
@@ -8005,9 +8034,27 @@ function renderTrapHouse() {
             label.textContent = drug.name;
             name.append(icon, label);
             const count = document.createElement('span');
-            count.className = `text-xs font-extrabold ${amount > 0 ? 'text-accentCyan' : 'text-slate-500'}`;
+            count.className = `text-xs font-extrabold ${amount > 0 ? (isEventPrize ? 'text-amber-300' : 'text-accentCyan') : 'text-slate-500'}`;
             count.textContent = `x${amount}`;
-            row.append(name, count);
+            const right = document.createElement('span');
+            right.className = 'flex items-center gap-1.5 shrink-0';
+            if (isEventPrize) {
+                const badge = document.createElement('span');
+                badge.className = 'rounded-full border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-200';
+                badge.textContent = 'EVENT PRIZE';
+                right.appendChild(badge);
+            }
+            right.appendChild(count);
+            top.append(name, right);
+            row.appendChild(top);
+            if (isEventPrize) {
+                const note = document.createElement('p');
+                note.className = `text-[10px] leading-snug mt-1 ${amount > 0 ? 'text-amber-200/90' : 'text-slate-500'}`;
+                note.textContent = amount > 0
+                    ? 'Event prize from a holiday gift. Use TEST YOUR STASH to clear your high, come-down, and addiction. Counts in coat slots.'
+                    : 'Event prize. Win it in a holiday gift.';
+                row.appendChild(note);
+            }
             inventory.appendChild(row);
         });
         if (state.coal) {
@@ -8029,8 +8076,8 @@ function renderTrapHouse() {
             coalLabel.textContent = 'COAL';
             coalName.append(coalIcon, coalLabel);
             const coalCount = document.createElement('span');
-            coalCount.className = 'text-xs font-extrabold text-amber-300';
-            coalCount.textContent = 'ITEM';
+            coalCount.className = 'rounded-full border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-amber-200 shrink-0';
+            coalCount.textContent = 'EVENT PRIZE';
             coalTop.append(coalName, coalCount);
             const coalNote = document.createElement('p');
             coalNote.className = 'text-[10px] text-amber-200/90 leading-snug mt-1';

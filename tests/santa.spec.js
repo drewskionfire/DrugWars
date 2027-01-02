@@ -537,6 +537,34 @@ test('New Year gift unlocks "New Year, Same Hustle" and gives 100 scent sprays o
   }))).toEqual({ scentSpray: 0, badge: true });
 });
 
+test('RESTART shows as an event prize with a description in the Trap House stash', async ({ page }) => {
+  // Jan 2, 2027 10:00 AM EST. Math.random = 0.6 picks the RESTART prize.
+  await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true, random: 0.6 });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await page.evaluate(() => showNewYearGift());
+  await expect(page.locator('#newyear-gift-modal')).toBeVisible();
+  await expect(page.locator('#newyear-gift-text')).toContainText('5,000 grams of RESTART');
+  await page.locator('#newyear-claim-btn').click();
+  await expect(page.locator('#newyear-gift-modal')).toBeHidden();
+
+  // The Trap House inventory marks RESTART as an event prize and explains it.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  const restartRow = page.locator('#trap-inventory-restart');
+  await expect(restartRow).toContainText('RESTART');
+  await expect(restartRow).toContainText('x5000');
+  await expect(restartRow).toContainText('EVENT PRIZE');
+  await expect(restartRow).toContainText('Use TEST YOUR STASH to clear your high, come-down, and addiction.');
+
+  // TEST YOUR STASH shows the same badge and use text.
+  await page.locator('#test-stash-btn').click();
+  const testerRow = page.locator('#stash-tester [data-stash-drug="restart"]');
+  await expect(testerRow).toBeVisible();
+  await expect(testerRow).toContainText('EVENT PRIZE');
+  await expect(testerRow).toContainText('Event prize. No day passes. No cash cost.');
+});
+
 test('New Year event is off before Jan 2, active on Jan 2, and ended on Jan 3', async ({ page }) => {
   await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true });
   await page.goto('/');
