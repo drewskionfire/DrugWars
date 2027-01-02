@@ -11,9 +11,9 @@ const CLOCK_ISO = {
   santaNaughty: '2026-12-26T03:30:00Z', // Dec 25, 2026 10:30 PM EST
   santaChristmas: '2026-12-26T14:00:00Z', // Dec 26, 2026 9:00 AM EST
   santaEnded: '2026-12-27T17:30:00Z', // Dec 27, 2026 12:30 PM EST
-  newYearEve: '2027-01-01T04:30:00Z', // Dec 31, 2026 11:30 PM EST
-  newYearActive: '2027-01-01T15:00:00Z', // Jan 1, 2027 10:00 AM EST
-  newYearEnded: '2027-01-02T05:30:00Z', // Jan 2, 2027 12:30 AM EST
+  newYearEve: '2027-01-02T04:30:00Z', // Jan 1, 2027 11:30 PM EST
+  newYearActive: '2027-01-02T15:00:00Z', // Jan 2, 2027 10:00 AM EST
+  newYearEnded: '2027-01-03T05:30:00Z', // Jan 3, 2027 12:30 AM EST
 };
 
 // Put the browser clock on one fixed time. Call it again before page.goto to
