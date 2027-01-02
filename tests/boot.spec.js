@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/clock');
 
 test('intro credits type and fade, splash loads for about 5 seconds, then Enter Miami 1986 opens the game', async ({ page, baseURL }) => {
   test.setTimeout(45_000);

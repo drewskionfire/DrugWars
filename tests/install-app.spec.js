@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/clock');
 
 const swSource = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 const cacheName = swSource.match(/const CACHE_NAME = ['"]([^'"]+)['"];/)[1];

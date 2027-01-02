@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, freezeClock } = require('./helpers/clock');
 
 const BASE_URL = 'http://127.0.0.1:4173';
 const SAVE_KEY = 'drugWarsSave';
@@ -27,23 +27,14 @@ function expectClean(diagnostics) {
 async function openPage(context, { iso = '2026-12-20T12:00:00Z', howToSeen = true, roll = 0.99 } = {}) {
   const page = await context.newPage();
   const diagnostics = watchPage(page);
-  await page.addInitScript(({ fixedIso, seen, randomRoll }) => {
-    const RealDate = Date;
-    const fixedTime = new RealDate(fixedIso).getTime();
-    class FixedDate extends RealDate {
-      constructor(...args) {
-        if (args.length === 0) super(fixedTime);
-        else super(...args);
-      }
-      static now() { return fixedTime; }
-    }
-    window.Date = FixedDate;
+  await freezeClock(page, iso);
+  await page.addInitScript(({ seen, randomRoll }) => {
     Math.random = () => randomRoll;
     try {
       sessionStorage.setItem('drugWarsBootSkipped', '1');
       if (seen) localStorage.setItem('drugWarsHowToSeen', '1');
     } catch {}
-  }, { fixedIso: iso, seen: howToSeen, randomRoll: roll });
+  }, { seen: howToSeen, randomRoll: roll });
   await page.goto(`${BASE_URL}/`);
   await expect(page.locator('#boot-screen')).toBeHidden();
   return { page, diagnostics };

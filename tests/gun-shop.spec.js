@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/clock');
 
 async function expectGameMessage(page, expected, type = null) {
   await expect(page.locator('#game-message-card')).toBeVisible();
