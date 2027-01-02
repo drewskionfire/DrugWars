@@ -9,9 +9,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  test-shards:
+    name: Test shard ${{ matrix.shard }} of 4
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -22,6 +32,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Check service worker cache name
         env:
@@ -42,5 +53,14 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium webkit
 
-      - name: Run tests
-        run: npx playwright test --workers=1
+      - name: Run tests (shard ${{ matrix.shard }} of 4)
+        run: npx playwright test --workers=1 --shard=${{ matrix.shard }}/4
+
+  # Branch protection on main requires the check named "test". This job reports
+  # that check and passes only when every shard passes.
+  test:
+    runs-on: ubuntu-24.04
+    needs: test-shards
+    steps:
+      - name: All shards passed
+        run: echo "All 4 test shards passed."

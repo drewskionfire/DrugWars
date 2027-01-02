@@ -9,6 +9,7 @@
     "build:site": "node scripts/build-site.mjs",
     "build": "npm run build:css && npm run build:standalone && npm run build:site",
     "check:cache": "node scripts/check-cache-version.mjs",
+    "check:live-site": "node scripts/check-live-site.mjs",
     "balance": "node scripts/balance-check.mjs",
     "serve": "python3 -m http.server 3000 --bind 0.0.0.0",
     "test": "playwright test"
