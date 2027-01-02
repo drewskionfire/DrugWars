@@ -1052,7 +1052,7 @@
 
             <div id="first-use-factions-hint" class="hidden shrink-0 mb-2">
                 <div class="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-semibold text-emerald-200 leading-snug">
-                    <span class="flex-1">Faction: Pay tribute to earn reputation. Friendly factions skip arrival checks and cut prices by 50% here. Defy to lose reputation.</span>
+                    <span class="flex-1">Faction: Pay tribute to earn reputation. Friendly factions skip arrival checks, cut prices by 50% here, and unlock a faction benefit. Defy to lose reputation.</span>
                     <button type="button" onclick="dismissFirstUseHint('factions')" aria-label="Dismiss Faction hint" class="shrink-0 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">GOT IT</button>
                 </div>
             </div>
@@ -1109,6 +1109,11 @@
                 <div class="card-3d rounded-xl p-3.5">
                     <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Faction Favor</p>
                     <p id="faction-favor-text" class="text-xs text-slate-300 leading-snug">Reach Friendly status (+20 rep) to earn a hot price tip and a one-time favor job.</p>
+                </div>
+
+                <div class="card-3d rounded-xl p-3.5">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Friendly Benefit</p>
+                    <p id="faction-benefit-text" class="text-xs text-slate-300 leading-snug">Reach Friendly status (+20 rep) to earn this faction's benefit.</p>
                 </div>
 
                 <div class="space-y-2 pt-1">
@@ -1398,6 +1403,17 @@
                 <div class="card-3d rounded-xl p-3">
                     <h4 class="text-[10px] text-slate-400 font-bold uppercase mb-2">Badges</h4>
                     <div id="career-badge-list" class="space-y-1.5"></div>
+                </div>
+
+                <div class="card-3d rounded-xl p-3">
+                    <h4 class="text-[10px] text-slate-400 font-bold uppercase mb-1">Career Backup</h4>
+                    <p id="career-backup-summary" class="text-[10px] text-slate-300 leading-snug mb-2">Career only: 0 runs played • 0 / 14 badges. Import keeps your run and run history.</p>
+                    <textarea id="career-backup-code-output" readonly rows="3" aria-label="Career backup code" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-all"></textarea>
+                    <button id="copy-career-backup-btn" type="button" onclick="copyBackupCode('career-backup-code-output', 'copy-career-backup-btn', 'COPY CAREER CODE', 'career-backup-status')" class="btn-3d btn-3d-amber w-full py-2.5 rounded-xl text-slate-950 font-black text-[10px] tracking-wider uppercase">COPY CAREER CODE</button>
+                    <p class="text-[10px] text-slate-300 leading-snug mt-3 mb-1">Paste a career code. Only the career stats and badges change.</p>
+                    <textarea id="career-backup-code-input" rows="3" aria-label="Paste career backup code" placeholder="Paste your career backup code here" class="w-full rounded-lg border border-slate-700 bg-slate-950/80 p-2 font-mono text-[10px] text-slate-200 break-all resize-none select-text"></textarea>
+                    <button id="import-career-backup-btn" type="button" onclick="importCareerBackupCode()" class="btn-3d btn-3d-cyan-soft w-full py-2.5 rounded-xl text-cyan-100 font-black text-[10px] tracking-wider uppercase">RESTORE CAREER</button>
+                    <p id="career-backup-status" class="hidden text-[10px] leading-snug" role="status" aria-live="polite"></p>
                 </div>
             </div>
         </div>
@@ -1859,12 +1875,12 @@
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Factions</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, the NATIONALIST PATRIOT FRONT runs Alabama, and THE WARD CLAN FUNDAMENTALISTS run Utah. Each state has one faction and one exclusive drug. Each faction also has a perk and a cost that apply in its state, and the faction panel lists them. The Florida Cartel makes shipments sent from Florida arrive safely 10% more often (courier 70%, boat 85%), but shipping fees from Florida are 20% higher. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. But fines in Georgia are 20% higher. The Texas Outlaws cut fines in Texas by 25%, but police raids in Texas are 10% more likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. But sales in Alabama pay 8% less. The Ward Clan Fundamentalists sell regular goods in Utah for 8% less to buy, but sales in Utah pay 10% less. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Each faction has a reputation from -50 to +50, shown as a colored bar in the faction panel and Trap House. From -19 to +19 the faction is Neutral. At -20 or lower it is Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. At +20 or higher it is Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. You cannot defy a Friendly faction while you carry drugs in its state. Their exclusive drug is 25% off. Sell goods in other states for full price. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The FLORIDA CARTEL runs Florida, SUNSHINE HARVEST MINISTRIES runs Georgia, the TEXAS OUTLAWS run Texas, the NATIONALIST PATRIOT FRONT runs Alabama, and THE WARD CLAN FUNDAMENTALISTS run Utah. Each state has one faction and one exclusive drug. Each faction also has a perk and a cost that apply in its state, and the faction panel lists them. The Florida Cartel makes shipments sent from Florida arrive safely 10% more often (courier 70%, boat 85%), but shipping fees from Florida are 20% higher. Sunshine Harvest Ministries is a religious cult with South American drug sources and members on the police force. In Georgia, cocaine costs 20% less to buy and sells for 20% less, and police raids are 10% less likely. But fines in Georgia are 20% higher. The Texas Outlaws cut fines in Texas by 25%, but police raids in Texas are 10% more likely. Nationalist Patriot Front is a militant patriot group with cheap local speed labs and friends on the police force. In Alabama, speed costs 15% less to buy and sells for 15% less, and police raids are 10% less likely. But sales in Alabama pay 8% less. The Ward Clan Fundamentalists sell regular goods in Utah for 8% less to buy, but sales in Utah pay 10% less. Pay $1,000 tribute (+20 rep) or defy them (-20 rep). Each faction has a reputation from -50 to +50, shown as a colored bar in the faction panel and Trap House. From -19 to +19 the faction is Neutral. At -20 or lower it is Hostile: you cannot buy their exclusive drug, and they ambush you on every arrival in their state while you carry drugs. At +20 or higher it is Friendly: no police raids and no faction ambushes on arrival in their state, regular goods cost 50% less to buy and sell in their cities, so local sales pay the same low price as local buys. You cannot defy a Friendly faction while you carry drugs in its state. Their exclusive drug is 25% off. Sell goods in other states for full price. Friendly factions also give a hot price tip in their panel and one favor job per run: carry their exclusive drug to another state by the deadline for a large cash and respect reward. At Friendly status each faction also grants its own benefit in its state: the Florida Cartel cuts police bribes by 25%, Sunshine Harvest Ministries cuts fines by 25%, the Texas Outlaws add 10% to police escape chance, Nationalist Patriot Front cuts police raid chance by 10%, and The Ward Clan cuts shipping fees by 50%. In a Hostile ambush you can pay a $2,000 fine, run, or fight back.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
                         <h3 class="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Career Stats &amp; Badges</h3>
-                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 14 badges for milestones like finishing with $0 debt, going Friendly with all 5 factions, surviving Hard mode, or drying out at Celebrity Hangover Island. Open Trap House and tap VIEW BADGES &amp; STATS to see them.</p>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">The game keeps lifetime stats in this browser: runs played, total sale profit, best sale, biggest fine, and cities visited. Earn up to 14 badges for milestones like finishing with $0 debt, going Friendly with all 5 factions, surviving Hard mode, or drying out at Celebrity Hangover Island. Open Trap House and tap VIEW BADGES &amp; STATS to see them. The Career panel also has career backup: copy a career code to save your career stats and badges, or paste one to restore them. Restoring from the Career panel does not change your active run or run history.</p>
                     </section>
 
                     <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-2">
@@ -2087,6 +2103,16 @@
 
     </div>
 
-    <script src="./game.js"></script>
+    <script src="./js/data.js"></script>
+    <script src="./js/rules.js"></script>
+    <script src="./js/saves.js"></script>
+    <script src="./js/prices.js"></script>
+    <script src="./js/jobs.js"></script>
+    <script src="./js/market.js"></script>
+    <script src="./js/travel.js"></script>
+    <script src="./js/services.js"></script>
+    <script src="./js/factions.js"></script>
+    <script src="./js/traphouse.js"></script>
+    <script src="./js/boot.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Files that make up the site shell. The service worker cache name covers the
 // rest: a cached asset change must bump CACHE_NAME, and this check compares it.
-const SITE_FILES = ['index.html', 'styles.css', 'game.js', 'sw.js', 'manifest.webmanifest', 'favicon.svg'];
+const SITE_FILES = ['index.html', 'styles.css', ...['data','rules','saves','prices','jobs','market','travel','services','factions','traphouse','boot'].map(name => `js/${name}.js`), 'sw.js', 'manifest.webmanifest', 'favicon.svg'];
 
 function defaultSiteUrl() {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

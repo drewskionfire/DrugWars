@@ -182,3 +182,66 @@ test('a restore point keeps an older save format and can restore it', async ({ p
   expect(restored).toBe(true);
   expect(await readState(page)).toEqual(before);
 });
+
+test('a corrupt main save and a corrupt automatic backup start a fresh run without errors', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  await page.evaluate(() => {
+    localStorage.setItem('drugWarsSave', '{"version":3,"day":');
+    localStorage.setItem('drugWarsSaveBackup', 'not json at all');
+  });
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await expect(page.locator('#current-location')).toHaveText('MIAMI');
+  expect(await readState(page)).toEqual({ day: 1, location: 'MIAMI', cash: 2000 });
+});
+
+test('a save with valid JSON but invalid values falls back to the automatic backup', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  const backupCash = await page.evaluate(() => {
+    state.cash += 1000;
+    saveGame();
+    const first = JSON.parse(localStorage.getItem('drugWarsSave')).cash;
+    state.cash += 1000;
+    saveGame();
+    return first;
+  });
+
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('drugWarsSave'));
+    saved.cash = -5;
+    localStorage.setItem('drugWarsSave', JSON.stringify(saved));
+  });
+
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  expect((await readState(page)).cash).toBe(backupCash);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSave')).cash)).toBe(backupCash);
+});
+
+test('a corrupt backup or restore point cannot replace the current run', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  const before = await page.evaluate(() => {
+    state.cash += 1000;
+    saveGame();
+    state.cash += 1000;
+    saveGame();
+    localStorage.setItem('drugWarsSaveBackup', '{broken backup');
+    localStorage.setItem('drugWarsSaveRestorePoint', '{"version":99}');
+    return { day: state.day, location: state.location, cash: state.cash };
+  });
+
+  const results = await page.evaluate(() => ({
+    backup: restoreAutomaticSaveBackup(),
+    restorePoint: restoreSaveRestorePoint(),
+  }));
+  expect(results).toEqual({ backup: false, restorePoint: false });
+  expect(await readState(page)).toEqual(before);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('drugWarsSave')).cash)).toBe(before.cash);
+});

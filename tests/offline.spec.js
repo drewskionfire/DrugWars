@@ -140,7 +140,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
   expect(html).not.toContain('fonts.googleapis.com');
   expect(html).not.toContain('fonts.gstatic.com');
   expect(html).not.toContain('href="./styles.css"');
-  expect(html).not.toContain('src="./game.js"');
+  expect(html).not.toContain('src="./js/');
   expect(html).not.toContain('src="./assets/media/main-app-bg.jpg"');
   expect(html).not.toContain('src="./assets/media/splash-video.mp4"');
   expect(html).not.toContain('src="./assets/media/splash-music.mp3"');
@@ -227,7 +227,7 @@ test('single-file export works from file:// with no network and keeps gameplay w
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
   expectLocalFontsLoaded(await readFontStatuses(page));
 
-  // Regression: inlining game.js must keep the dollar sign in money formatting.
+  // Regression: inlining the game scripts must keep the dollar sign in money formatting.
   await expect(page.locator('#stat-cash')).toHaveText('$2,000');
   expect(await page.evaluate(() => formatMoney(5000))).toBe('$5,000');
 

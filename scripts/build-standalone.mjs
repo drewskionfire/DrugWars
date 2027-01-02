@@ -11,13 +11,14 @@ function replaceOnce(source, search, replacement, label) {
         throw new Error(`Could not find ${label}`);
     }
     // Use a function so `$` sequences in the replacement (such as `$$` in
-    // game.js money formatting) are inserted literally.
+    // game script money formatting) are inserted literally.
     return source.replace(search, () => replacement);
 }
 
 let html = readText('index.html');
 const css = readText('styles.css');
-let js = readText('game.js');
+const JS_FILES = ['data','rules','saves','prices','jobs','market','travel','services','factions','traphouse','boot'].map(name => `js/${name}.js`);
+let js = JS_FILES.map(readText).join('\n');
 
 const fontDataUrls = new Map();
 const inlinedCss = css.replace(/url\((['"]?)(\.\/)?fonts\/([^)'"]+)\1\)/g, (match, quote, dot, filename) => {
@@ -35,7 +36,7 @@ if (fontDataUrls.size === 0 || /url\([^)]*fonts\//.test(inlinedCss)) {
     throw new Error('Font URLs were not fully embedded from styles.css');
 }
 if (/<\/script/i.test(js)) {
-    throw new Error('game.js contains a closing script tag and cannot be inlined safely');
+    throw new Error('The game scripts contain a closing script tag and cannot be inlined safely');
 }
 
 const faviconDataUrl = `data:image/svg+xml;base64,${readBase64('favicon.svg')}`;
@@ -412,12 +413,12 @@ html = replaceOnce(
 );
 html = replaceOnce(
     html,
-    '<script src="./game.js"></script>',
+    `    <script src="./js/data.js"></script>\n    <script src="./js/rules.js"></script>\n    <script src="./js/saves.js"></script>\n    <script src="./js/prices.js"></script>\n    <script src="./js/jobs.js"></script>\n    <script src="./js/market.js"></script>\n    <script src="./js/travel.js"></script>\n    <script src="./js/services.js"></script>\n    <script src="./js/factions.js"></script>\n    <script src="./js/traphouse.js"></script>\n    <script src="./js/boot.js"></script>`,
     `<script>\n${js}\n</script>`,
-    'game.js script tag in index.html'
+    'game script tags in index.html'
 );
 
-for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./game.js"', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/media/gun-shop.jpg"', 'src="./assets/media/clinic.jpg"', 'src="./assets/media/moe-loan-shark-header.jpg"', 'src="./assets/media/bank.jpg"', 'src="./assets/media/market.jpg"', 'src="./assets/weapon-icons/38-special.png"', 'src="./assets/weapon-icons/9mm-handgun.png"', 'src="./assets/weapon-icons/uzi.png"', 'src="./assets/weapon-icons/mac-10.png"', 'src="./assets/weapon-icons/12-gauge-shotgun.png"', 'src="./assets/weapon-icons/sxp-20-gauge-tactical-shotgun.png"', 'src="./assets/weapon-icons/colt-m16-rifle.png"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/alabama-postcard.jpg', './assets/media/florida-postcard.jpg', './assets/media/georgia-postcard.jpg',     './assets/media/texas-postcard.jpg', './assets/media/patriot-front-header.jpg', './assets/media/florida-cartel-header.jpg', './assets/media/texas-outlaws-header.jpg', './assets/media/sunshine-harvest-header.jpg', './assets/media/ward-clan-header.jpg', './assets/media/utah-postcard.jpg', './assets/drug-icons/', './assets/rehab-icons/']) {
+for (const leftover of ['fonts.googleapis.com', 'fonts.gstatic.com', 'href="./styles.css"', 'src="./js/', 'href="./favicon.svg"', 'src="./assets/media/main-app-bg.jpg"', 'src="./assets/media/gun-shop.jpg"', 'src="./assets/media/clinic.jpg"', 'src="./assets/media/moe-loan-shark-header.jpg"', 'src="./assets/media/bank.jpg"', 'src="./assets/media/market.jpg"', 'src="./assets/weapon-icons/38-special.png"', 'src="./assets/weapon-icons/9mm-handgun.png"', 'src="./assets/weapon-icons/uzi.png"', 'src="./assets/weapon-icons/mac-10.png"', 'src="./assets/weapon-icons/12-gauge-shotgun.png"', 'src="./assets/weapon-icons/sxp-20-gauge-tactical-shotgun.png"', 'src="./assets/weapon-icons/colt-m16-rifle.png"', 'src="./assets/avatars/avatar-neutral-128.png"', './assets/avatars/avatar-neutral-128.png', './assets/avatars/avatar-happy-128.png', './assets/avatars/avatar-worried-128.png', './assets/avatars/avatar-angry-128.png', './assets/avatars/avatar-dead-128.png', './assets/avatars/avatar-stoned-128.png', './assets/avatars/avatar-sick-128.png', './assets/avatars/avatar-shot-128.png', 'src="./assets/media/splash-video.mp4"',     'src="./assets/media/splash-music.mp3"', './assets/media/alabama-postcard.jpg', './assets/media/florida-postcard.jpg', './assets/media/georgia-postcard.jpg',     './assets/media/texas-postcard.jpg', './assets/media/patriot-front-header.jpg', './assets/media/florida-cartel-header.jpg', './assets/media/texas-outlaws-header.jpg', './assets/media/sunshine-harvest-header.jpg', './assets/media/ward-clan-header.jpg', './assets/media/utah-postcard.jpg', './assets/drug-icons/', './assets/rehab-icons/']) {
     if (html.includes(leftover)) {
         throw new Error(`Standalone HTML still contains reference: ${leftover}`);
     }

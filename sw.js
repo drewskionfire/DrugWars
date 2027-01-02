@@ -1,10 +1,20 @@
-const CACHE_NAME = 'drug-wars-v3.26.55';
+const CACHE_NAME = 'drug-wars-v3.27.0';
 
 const CORE_ASSETS = [
     './',
     './index.html',
     './styles.css',
-    './game.js',
+    './js/data.js',
+    './js/rules.js',
+    './js/saves.js',
+    './js/prices.js',
+    './js/jobs.js',
+    './js/market.js',
+    './js/travel.js',
+    './js/services.js',
+    './js/factions.js',
+    './js/traphouse.js',
+    './js/boot.js',
     './manifest.webmanifest',
     './favicon.svg',
     './assets/icons/icon-192.png',

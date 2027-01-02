@@ -9,7 +9,7 @@ const outDir = path.join(root, 'site');
 const entries = [
     'index.html',
     'styles.css',
-    'game.js',
+    'js',
     'sw.js',
     'manifest.webmanifest',
     'favicon.svg',

@@ -349,3 +349,76 @@ test('career data stays out of the v3 run save and bad career data starts clean'
   await expect(page.locator('#career-badge-list > div')).toHaveCount(14);
   await expect(page.locator('#career-badge-list')).toContainText('LOCKED');
 });
+
+test('career backup code saves and restores career progress without changing the run or history', async ({ page }) => {
+  await openGame(page);
+  await travelTo(page, 'FT. LAUDERDALE');
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+
+  // Give the career some progress.
+  await page.evaluate(() => {
+    recordCareerCity('DALLAS');
+    recordCareerSale(1000);
+    unlockCareerBadge('first_run');
+  });
+  const runBefore = await page.evaluate(() => ({ day: state.day, location: state.location, cash: state.cash }));
+  const saveBefore = await page.evaluate(() => localStorage.getItem('drugWarsSave'));
+  const historyBefore = await page.evaluate(() => localStorage.getItem('drugWarsRunHistory'));
+  expect(historyBefore).toBeNull();
+
+  await openCareer(page);
+  await expect(page.locator('#career-backup-summary')).toHaveText('Career only: 0 runs played • 1 / 14 badges. Import keeps your run and run history.');
+  const code = await page.locator('#career-backup-code-output').inputValue();
+  expect(code.startsWith('DWB1.')).toBe(true);
+  const decoded = await page.evaluate(c => decodeBackupCode(c), code);
+  expect(decoded.save).toBeNull();
+  expect(decoded.history).toBeNull();
+  expect(decoded.career.stats.bestSale).toBe(1000);
+  expect(decoded.career.badges).toEqual({ first_run: true });
+
+  // Lose the career data, then restore it from the career code.
+  await page.evaluate(() => localStorage.removeItem('drugWarsCareer'));
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 2 / 30');
+  await expect(page.locator('#current-location')).toHaveText('FT. LAUDERDALE');
+  await openCareer(page);
+  await expect(page.locator('#career-runs')).toHaveText('0');
+  await expect(page.locator('#career-badge-count')).toHaveText('0 / 14');
+  await page.locator('#career-backup-code-input').fill(code);
+  await page.locator('#import-career-backup-btn').click();
+  await expect(page.locator('#career-backup-status')).toHaveText('Career progress restored: 0 runs played, 1 / 14 badges.');
+  await expect(page.locator('#career-best-sale')).toHaveText(money(1000));
+  await expect(page.locator('#career-cities')).toHaveText('3 / 30');
+  await expect(page.locator('#career-badge-count')).toHaveText('1 / 14');
+  await expect(page.locator('#career-badge-list [data-badge="first_run"]')).toContainText('UNLOCKED');
+  await expect(page.locator('#career-backup-code-input')).toHaveValue('');
+
+  // The run and run history stay unchanged.
+  expect(await page.evaluate(() => ({ day: state.day, location: state.location, cash: state.cash }))).toEqual(runBefore);
+  expect(await page.evaluate(() => localStorage.getItem('drugWarsSave'))).toBe(saveBefore);
+  expect(await page.evaluate(() => localStorage.getItem('drugWarsRunHistory'))).toBeNull();
+
+  // Bad codes and full backup codes are rejected and leave the career data alone.
+  const careerBefore = await readCareer(page);
+  await page.locator('#import-career-backup-btn').click();
+  await expect(page.locator('#career-backup-status')).toHaveText('Paste a career backup code first.');
+  await page.locator('#career-backup-code-input').fill('DWB1.not-base64!!');
+  await page.locator('#import-career-backup-btn').click();
+  await expect(page.locator('#career-backup-status')).toHaveText('That backup code is not valid.');
+  const fullCode = await page.evaluate(() => encodeBackupCode({
+    app: 'drugwars-backup',
+    version: 1,
+    save: JSON.parse(localStorage.getItem('drugWarsSave')),
+    history: null,
+    career: {
+      version: 1,
+      stats: { runsPlayed: 7, totalProfit: 99000, bestSale: 50000, biggestFine: 6000, citiesVisited: ['MIAMI'] },
+      badges: { first_run: true, corner_boss: true },
+    },
+  }));
+  await page.locator('#career-backup-code-input').fill(fullCode);
+  await page.locator('#import-career-backup-btn').click();
+  await expect(page.locator('#career-backup-status')).toHaveText('That is a full backup code. Use SAVE BACKUP to restore it.');
+  expect(await readCareer(page)).toEqual(careerBefore);
+});

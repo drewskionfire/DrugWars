@@ -165,3 +165,74 @@ test('Florida shipping shows the higher fee and success chance, and a courier ar
   const s = await page.evaluate(() => ({ location: state.location, cash: state.cash, cocaine: state.inventory.cocaine }));
   expect(s).toEqual({ location: 'ATLANTA', cash: 1760, cocaine: 5 });
 });
+
+test('each faction grants one extra benefit only at Friendly status and shows its terms in the panel', async ({ page }) => {
+  const info = await page.evaluate(() => {
+    const cities = { FL: 'MIAMI', GA: 'ATLANTA', TX: 'DALLAS', AL: 'HUNTSVILLE', UT: 'SALT LAKE CITY' };
+    const result = {};
+    for (const [stateCode, loc] of Object.entries(cities)) {
+      state.reputation[stateCode] = 0;
+      const neutral = {
+        bribe: stateCode === 'FL' ? getPoliceBribeCost(loc) : null,
+        fine: stateCode === 'GA' ? getFineMultiplier(getHighModifiers(), loc) : null,
+        escape: stateCode === 'TX' ? getPoliceEscapeChance(loc) : null,
+        raid: stateCode === 'AL' ? getPoliceRaidChance(loc) : null,
+        shipping: stateCode === 'UT' ? getShippingFee('courier', loc) : null,
+      };
+      state.reputation[stateCode] = FACTION_FRIENDLY_THRESHOLD;
+      const friendly = {
+        bribe: stateCode === 'FL' ? getPoliceBribeCost(loc) : null,
+        fine: stateCode === 'GA' ? getFineMultiplier(getHighModifiers(), loc) : null,
+        escape: stateCode === 'TX' ? getPoliceEscapeChance(loc) : null,
+        raid: stateCode === 'AL' ? getPoliceRaidChance(loc) : null,
+        shipping: stateCode === 'UT' ? getShippingFee('courier', loc) : null,
+      };
+      state.location = loc;
+      renderFactionState();
+      result[stateCode] = {
+        neutral,
+        friendly,
+        text: document.getElementById('faction-benefit-text').textContent,
+      };
+    }
+    state.reputation = {};
+    state.location = 'MIAMI';
+    updateUI();
+    return result;
+  });
+
+  // Florida Cartel: police bribes cost 25% less in Florida.
+  expect(info.FL.neutral.bribe).toBe(2500);
+  expect(info.FL.friendly.bribe).toBe(1875);
+  expect(info.FL.text).toBe('Earned: Cartel protection: police bribes cost 25% less here.');
+
+  // Sunshine Harvest Ministries: fines are 25% lower in Georgia.
+  expect(info.GA.neutral.fine).toBeCloseTo(1.20, 5);
+  expect(info.GA.friendly.fine).toBeCloseTo(0.90, 5);
+  expect(info.GA.text).toBe('Earned: Cult sway: fines are 25% lower here.');
+
+  // Texas Outlaws: running from police is 10% more likely in Texas.
+  expect(info.TX.neutral.escape).toBeCloseTo(0.45, 5);
+  expect(info.TX.friendly.escape).toBeCloseTo(0.55, 5);
+  expect(info.TX.text).toBe('Earned: Outlaw backup: running from police succeeds 10% more often here.');
+
+  // Nationalist Patriot Front: police raids are 10% less likely in Alabama.
+  expect(info.AL.neutral.raid).toBeCloseTo(0.15, 5);
+  expect(info.AL.friendly.raid).toBeCloseTo(0.05, 5);
+  expect(info.AL.text).toBe('Earned: Patriot lookouts: police raids are 10% less likely here.');
+
+  // The Ward Clan: shipping fees from Utah are 50% lower.
+  expect(info.UT.neutral.shipping).toBe(200);
+  expect(info.UT.friendly.shipping).toBe(100);
+  expect(info.UT.text).toBe('Earned: Clan routes: shipping fees from this state are 50% lower.');
+});
+
+test('friendly benefit text shows the unlock condition before Friendly status', async ({ page }) => {
+  const line = await page.evaluate(() => {
+    state.reputation = {};
+    state.location = 'MIAMI';
+    renderFactionState();
+    return document.getElementById('faction-benefit-text').textContent;
+  });
+  expect(line).toBe('Reach Friendly status (+20 rep) to earn: Cartel protection: police bribes cost 25% less here.');
+});
