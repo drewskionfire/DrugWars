@@ -469,7 +469,7 @@ test('New Year greeting appears after login and hides on input without claiming'
 });
 
 test('New Year gift unlocks "New Year, Same Hustle" and gives 100 scent sprays once', async ({ page }) => {
-  // Jan 1, 2027 10:00 AM EST. Math.random = 0 picks the COCAINE prize.
+  // Jan 2, 2027 10:00 AM EST. Math.random = 0 picks the COCAINE prize.
   await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true, random: 0 });
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -537,15 +537,15 @@ test('New Year gift unlocks "New Year, Same Hustle" and gives 100 scent sprays o
   }))).toEqual({ scentSpray: 0, badge: true });
 });
 
-test('New Year event is off before Jan 1, active on Jan 1, and ended on Jan 2', async ({ page }) => {
+test('New Year event is off before Jan 2, active on Jan 2, and ended on Jan 3', async ({ page }) => {
   await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true });
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   const phases = await page.evaluate(() => ({
-    beforeStart: getNewYearEventPhase(Date.UTC(2027, 0, 1, 4, 59, 59)), // 11:59:59 PM EST Dec 31
-    atStart: getNewYearEventPhase(Date.UTC(2027, 0, 1, 5, 0, 0)), // 12:00 AM EST Jan 1
-    beforeEnd: getNewYearEventPhase(Date.UTC(2027, 0, 2, 4, 59, 59)), // 11:59:59 PM EST Jan 1
-    atEnd: getNewYearEventPhase(Date.UTC(2027, 0, 2, 5, 0, 0)), // 12:00 AM EST Jan 2
+    beforeStart: getNewYearEventPhase(Date.UTC(2027, 0, 2, 4, 59, 59)), // 11:59:59 PM EST Jan 1
+    atStart: getNewYearEventPhase(Date.UTC(2027, 0, 2, 5, 0, 0)), // 12:00 AM EST Jan 2
+    beforeEnd: getNewYearEventPhase(Date.UTC(2027, 0, 3, 4, 59, 59)), // 11:59:59 PM EST Jan 2
+    atEnd: getNewYearEventPhase(Date.UTC(2027, 0, 3, 5, 0, 0)), // 12:00 AM EST Jan 3
   }));
   expect(phases).toEqual({ beforeStart: 'off', atStart: 'active', beforeEnd: 'active', atEnd: 'ended' });
 });
@@ -574,11 +574,11 @@ test('both holidays run on the shared event registry and report the active event
   const info = await page.evaluate(() => ({
     ids: getHolidayEventIds(),
     santaActive: getActiveHolidayEvent(Date.UTC(2026, 11, 26, 14, 0, 0)),
-    newYearActive: getActiveHolidayEvent(Date.UTC(2027, 0, 1, 15, 0, 0)),
+    newYearActive: getActiveHolidayEvent(Date.UTC(2027, 0, 2, 15, 0, 0)),
     noneActive: getActiveHolidayEvent(Date.UTC(2026, 5, 15, 12, 0, 0)),
     santaPhases: getHolidayEvent('santa').phases.map(phase => phase.id),
     newYearPhases: getHolidayEvent('newYear').phases.map(phase => phase.id),
-    newYearBefore: getHolidayEventPhase('newYear', Date.UTC(2027, 0, 1, 4, 59, 59)),
+    newYearBefore: getHolidayEventPhase('newYear', Date.UTC(2027, 0, 2, 4, 59, 59)),
   }));
   expect(info).toEqual({
     ids: ['santa', 'newYear'],
