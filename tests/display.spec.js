@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/clock');
 
 const SAVE_KEY = 'drugWarsSave';
 const LARGE_TEXT_KEY = 'drugWarsLargeText';

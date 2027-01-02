@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, advanceClock } = require('./helpers/clock');
 
 const SAVE_KEY = 'drugWarsSave';
 
@@ -1682,6 +1682,8 @@ test('addiction: a reminder comes every 20 minutes, TAKE 1 uses a unit, and the 
   await expect(page.locator('#addiction-reminder-text')).toHaveText('You are addicted to HEROIN. Take more now to hold off the craving.');
   await expect(page.locator('#addiction-take-btn')).toHaveText('TAKE 1 HEROIN');
 
+  // Move the fixed clock so the new reminder time is later than the old one.
+  await advanceClock(page, start.reminderMs);
   await page.locator('#addiction-take-btn').click();
   await expect(page.locator('#addiction-reminder-modal')).toBeHidden();
   const after = await page.evaluate(() => ({
@@ -2107,7 +2109,7 @@ test('addiction: Celebrity Hangover Island costs $10,000, passes 5 days, heals t
   if (await dismiss.isVisible()) await dismiss.click();
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
-  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 14 BADGES');
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 15 BADGES');
   await page.locator('#open-career-btn').click();
   const badgeRow = page.locator('#career-badge-list [data-badge="rehab_rich_famous"]');
   await expect(badgeRow).toContainText('UNLOCKED');

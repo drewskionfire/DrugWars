@@ -1,27 +1,10 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, freezeClock, CLOCK_ISO } = require('./helpers/clock');
 
 const SAVE_KEY = 'drugWarsSave';
 const CAREER_KEY = 'drugWarsCareer';
 
-async function freezeDate(page, iso) {
-  await page.addInitScript(({ fixed }) => {
-    const RealDate = Date;
-    const fixedMs = new RealDate(fixed).getTime();
-    class FixedDate extends RealDate {
-      constructor(...args) {
-        if (args.length === 0) super(fixedMs);
-        else super(...args);
-      }
-      static now() {
-        return fixedMs;
-      }
-    }
-    window.Date = FixedDate;
-  }, { fixed: iso });
-}
-
 async function prepareMenu(page, iso, { skipBoot = true, random = 0.99 } = {}) {
-  await freezeDate(page, iso);
+  await freezeClock(page, iso);
   await page.addInitScript(({ skip, roll }) => {
     Math.random = () => roll;
     try {
@@ -56,7 +39,7 @@ function isJinglePaused(page) {
 
 test('before the event starts the snow and Santa hats show, but event music, labels, and gift stay off', async ({ page }) => {
   // Dec 24, 2026 11:30 PM EST.
-  await prepareMenu(page, '2026-12-25T04:30:00Z', { skipBoot: true });
+  await prepareMenu(page, CLOCK_ISO.santaBefore, { skipBoot: true });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -82,7 +65,7 @@ test('before the event starts the snow and Santa hats show, but event music, lab
 test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all of Dec 25 until 10:00 PM EST', async ({ page }) => {
   test.setTimeout(45_000);
   // Dec 25, 2026 9:00 PM EST.
-  await prepareMenu(page, '2026-12-26T02:00:00Z', { skipBoot: false });
+  await prepareMenu(page, CLOCK_ISO.santaTeaser, { skipBoot: false });
 
   await page.goto('/');
   await expect(page.locator('#enter-miami-btn')).toBeVisible({ timeout: 25_000 });
@@ -136,7 +119,7 @@ test('teaser phase: Enter Miami shows the Santa teaser with jingle bells for all
 test('naughty phase: the Trap House gift plays the GIF, freezes on its last frame, asks "Did I dream that?", then awards Coal, $5,000, and the achievement', async ({ page }) => {
   test.setTimeout(45_000);
   // Dec 25, 2026 10:30 PM EST.
-  await prepareMenu(page, '2026-12-26T03:30:00Z', { skipBoot: true });
+  await prepareMenu(page, CLOCK_ISO.santaNaughty, { skipBoot: true });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -227,7 +210,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
   await expect(page.locator('#trap-inventory-coal')).toContainText('COAL');
   await expect(page.locator('#trap-inventory-coal')).toContainText('You\'re a bad, bad man');
   await expect(page.locator('#trap-coat')).toHaveText('0 / 100');
-  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 14 BADGES');
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 15 BADGES');
   await page.locator('#open-career-btn').click();
   await expect(page.locator('#career-modal')).toBeVisible();
   const badgeRow = page.locator('#career-badge-list [data-badge="bad_bad_man"]');
@@ -291,7 +274,7 @@ test('naughty phase: the Trap House gift plays the GIF, freezes on its last fram
 test('Coal bonus is granted once per player: reload, loaded save, backup import, and new run cannot grant it again', async ({ page }) => {
   test.setTimeout(75_000);
   // Dec 25, 2026 10:30 PM EST (naughty phase).
-  await prepareMenu(page, '2026-12-26T03:30:00Z', { skipBoot: true });
+  await prepareMenu(page, CLOCK_ISO.santaNaughty, { skipBoot: true });
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
@@ -394,7 +377,7 @@ test('Coal bonus is granted once per player: reload, loaded save, backup import,
 
 test('Christmas phase: Trap House says "See what Santa brought me!" and the gift gives 1000 units of a random drug', async ({ page }) => {
   // Dec 26, 2026 9:00 AM EST. Math.random = 0 picks the first drug (COCAINE).
-  await prepareMenu(page, '2026-12-26T14:00:00Z', { skipBoot: true, random: 0 });
+  await prepareMenu(page, CLOCK_ISO.santaChristmas, { skipBoot: true, random: 0 });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -437,7 +420,7 @@ test('Christmas phase: Trap House says "See what Santa brought me!" and the gift
 
 test('after the event window the Christmas theme, music, labels, and gift are off', async ({ page }) => {
   // Dec 27, 2026 12:30 PM EST (the event ended at noon).
-  await prepareMenu(page, '2026-12-27T17:30:00Z', { skipBoot: true });
+  await prepareMenu(page, CLOCK_ISO.santaEnded, { skipBoot: true });
 
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
@@ -457,6 +440,131 @@ test('after the event window the Christmas theme, music, labels, and gift are of
   await page.locator('#trap-house-btn').click();
   await expect(page.locator('#trap-house-modal')).toBeVisible();
   await expect(page.locator('#santa-gift-btn')).toBeHidden();
+});
+
+test('New Year greeting appears after login and hides on input without claiming', async ({ page }) => {
+  await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true, random: 0 });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  // The greeting opens by itself after a short delay.
+  const modal = page.locator('#newyear-gift-modal');
+  await expect(modal).toBeVisible({ timeout: 4000 });
+  await expect(page.locator('#newyear-gift-title')).toHaveText('Happy New Year!');
+  await expect(page.locator('#newyear-gift-text')).toContainText('5,000 grams of COCAINE');
+  expect(await page.evaluate(() => ({
+    claim: state.newYearClaim,
+    prize: state.newYearPrize,
+    units: state.inventory.cocaine,
+  }))).toEqual({ claim: null, prize: 'cocaine', units: 0 });
+
+  // A key press hides the greeting, and it does not come back by itself.
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await page.waitForTimeout(2000);
+  await expect(modal).toBeHidden();
+  expect(await page.evaluate(() => ({ claim: state.newYearClaim, units: state.inventory.cocaine })))
+    .toEqual({ claim: null, units: 0 });
+});
+
+test('New Year gift unlocks "New Year, Same Hustle" and gives 100 scent sprays once', async ({ page }) => {
+  // Jan 1, 2027 10:00 AM EST. Math.random = 0 picks the COCAINE prize.
+  await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true, random: 0 });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+
+  // Claim the New Year gift: prize, achievement, and 100 scent sprays.
+  await page.evaluate(() => showNewYearGift());
+  const modal = page.locator('#newyear-gift-modal');
+  await expect(modal).toBeVisible();
+  await page.locator('#newyear-claim-btn').click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#game-message-text')).toHaveText('You got the achievement "New Year, Same Hustle" and 100 scent sprays.');
+  expect(await page.evaluate(() => ({
+    claim: state.newYearClaim,
+    scentSpray: state.scentSpray,
+    badge: Boolean(loadCareerData().badges.new_year_same_hustle),
+  }))).toEqual({ claim: 'gift', scentSpray: 100, badge: true });
+
+  // The achievement shows in Career & Badges.
+  await page.locator('#trap-house-btn').click();
+  await expect(page.locator('#trap-house-modal')).toBeVisible();
+  await expect(page.locator('#trap-career-badges')).toHaveText('1 / 15 BADGES');
+  await page.locator('#open-career-btn').click();
+  await expect(page.locator('#career-modal')).toBeVisible();
+  const badgeRow = page.locator('#career-badge-list [data-badge="new_year_same_hustle"]');
+  await expect(badgeRow).toContainText('UNLOCKED');
+  await expect(badgeRow).toContainText('New Year, Same Hustle');
+  await expect(badgeRow).toContainText('100 scent sprays for travel');
+  await page.locator('#career-modal [aria-label="Close Career"]').click();
+  await page.locator('#trap-house-modal [aria-label="Close Trap House"]').click();
+  await expect(page.locator('#trap-house-modal')).toBeHidden();
+
+  // The sprays and achievement survive a reload, and the gift cannot be claimed again.
+  await page.evaluate(() => sessionStorage.setItem('drugWarsBootSkipped', '1'));
+  await page.reload();
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  expect(await page.evaluate(() => ({
+    claim: state.newYearClaim,
+    prize: state.newYearPrize,
+    cash: state.cash,
+    bank: state.bank,
+    units: state.inventory.cocaine,
+    scentSpray: state.scentSpray,
+    badge: Boolean(loadCareerData().badges.new_year_same_hustle),
+  }))).toEqual({ claim: 'gift', prize: 'cocaine', cash: 2000, bank: 10000, units: 5000, scentSpray: 100, badge: true });
+  await page.evaluate(() => claimNewYearGift());
+  expect(await page.evaluate(() => ({
+    bank: state.bank,
+    units: state.inventory.cocaine,
+    scentSpray: state.scentSpray,
+  }))).toEqual({ bank: 10000, units: 5000, scentSpray: 100 });
+  await page.waitForTimeout(2000);
+  await expect(page.locator('#newyear-gift-modal')).toBeHidden();
+
+  // A new run can claim the gift again, but it cannot grant the 100 sprays again.
+  await page.evaluate(() => initGame());
+  await expect(page.locator('#day-text')).toHaveText('DAY 1 / 30');
+  await page.evaluate(() => showNewYearGift());
+  await expect(page.locator('#newyear-gift-modal')).toBeVisible();
+  await page.locator('#newyear-claim-btn').click();
+  await expect(page.locator('#newyear-gift-modal')).toBeHidden();
+  expect(await page.evaluate(() => ({
+    scentSpray: state.scentSpray,
+    badge: Boolean(loadCareerData().badges.new_year_same_hustle),
+  }))).toEqual({ scentSpray: 0, badge: true });
+});
+
+test('New Year event is off before Jan 1, active on Jan 1, and ended on Jan 2', async ({ page }) => {
+  await prepareMenu(page, CLOCK_ISO.newYearActive, { skipBoot: true });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  const phases = await page.evaluate(() => ({
+    beforeStart: getNewYearEventPhase(Date.UTC(2027, 0, 1, 4, 59, 59)), // 11:59:59 PM EST Dec 31
+    atStart: getNewYearEventPhase(Date.UTC(2027, 0, 1, 5, 0, 0)), // 12:00 AM EST Jan 1
+    beforeEnd: getNewYearEventPhase(Date.UTC(2027, 0, 2, 4, 59, 59)), // 11:59:59 PM EST Jan 1
+    atEnd: getNewYearEventPhase(Date.UTC(2027, 0, 2, 5, 0, 0)), // 12:00 AM EST Jan 2
+  }));
+  expect(phases).toEqual({ beforeStart: 'off', atStart: 'active', beforeEnd: 'active', atEnd: 'ended' });
+});
+
+test('outside the New Year window there is no greeting and no gift', async ({ page }) => {
+  await prepareMenu(page, CLOCK_ISO.newYearEve, { skipBoot: true, random: 0 });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  await page.waitForTimeout(2000);
+  await expect(page.locator('#newyear-gift-modal')).toBeHidden();
+  await page.evaluate(() => showNewYearGift());
+  await expect(page.locator('#newyear-gift-modal')).toBeHidden();
+  await page.evaluate(() => claimNewYearGift());
+  expect(await page.evaluate(() => ({
+    claim: state.newYearClaim,
+    prize: state.newYearPrize,
+    units: state.inventory.cocaine,
+    bank: state.bank,
+  }))).toEqual({ claim: null, prize: null, units: 0, bank: 0 });
 });
 
 test('event times are pinned to midnight Dec 25, 10:00 PM EST Dec 25, midnight Dec 26, and noon Dec 27', async ({ page }) => {

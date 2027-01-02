@@ -211,6 +211,8 @@ const NEW_YEAR_GIFT_CASH = 10000;
 const NEW_YEAR_GIFT_UNITS = 5000;
 const NEW_YEAR_DOUBLE_CASH = 20000;
 const NEW_YEAR_DOUBLE_UNITS = 10000;
+const NEW_YEAR_HUSTLE_SPRAYS = 100;
+const NEW_YEAR_HUSTLE_GRANTED_STORAGE_KEY = 'drugWarsNewYearHustleGranted';
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -386,6 +388,7 @@ const CAREER_BADGES = [
     { id: 'hard_survivor', name: 'HARD MILES', desc: 'Survive all 30 days in Hard mode.' },
     { id: 'millionaire', name: 'MILLIONAIRE', desc: 'Finish a run with a score of $1,000,000 or more.' },
     { id: 'bad_bad_man', name: "YOU'RE A BAD, BAD MAN!", desc: 'Claim Santa\'s Coal on the naughty path: +20% to all weapons and armor.' },
+    { id: 'new_year_same_hustle', name: 'New Year, Same Hustle', desc: 'Claim the New Year gift: 100 scent sprays for travel.' },
     { id: 'rehab_rich_famous', name: 'Drying out with the rich and famous', desc: 'Complete Celebrity Hangover Island at the Rehab Center.' }
 ];
 // Save backups let players move a run, career stats, and run history to
@@ -2133,6 +2136,10 @@ function checkCareerBadges(context = {}) {
     if (FACTIONS.every(faction => getFactionReputation(faction) >= FACTION_FRIENDLY_THRESHOLD)) earned.push('three_friends');
     if (state.respect >= CAREER_KINGPIN_RESPECT) earned.push('kingpin');
     if (state.coal) earned.push('bad_bad_man');
+    if (state.newYearClaim || state.newYearClaimed) {
+        earned.push('new_year_same_hustle');
+        grantNewYearSameHustleReward();
+    }
     let changed = false;
     earned.forEach(id => {
         if (awardCareerBadge(data, id)) changed = true;
@@ -2910,6 +2917,12 @@ function parseSavedGame(raw) {
     }
     const respect = isLegacySave ? 0 : data.respect;
     if (!Number.isInteger(respect) || respect < 0) return null;
+    // Older saves have no scent sprays. They load with zero sprays.
+    let scentSpray = 0;
+    if (data.scentSpray !== undefined && data.scentSpray !== null) {
+        if (!Number.isInteger(data.scentSpray) || data.scentSpray < 0) return null;
+        scentSpray = data.scentSpray;
+    }
     const savedLoanLimit = typeof data.loanLimit === 'number' && Number.isFinite(data.loanLimit) && data.loanLimit >= BASE_LOAN_LIMIT
         ? data.loanLimit
         : getLoanLimitForAssets(data.cash + data.bank);
@@ -3211,6 +3224,7 @@ function parseSavedGame(raw) {
         heat,
         reputation,
         respect,
+        scentSpray,
         costBasis,
         high,
         sellHighLockedCities,
@@ -3322,6 +3336,7 @@ function resumeSavedGame() {
     state.newYearPrize = saved.newYearPrize || null;
     if (state.coal || state.santaClaim === 'coal') markCoalBonusGranted();
     if (state.coal) unlockCareerBadge('bad_bad_man');
+    if (state.newYearClaim || state.newYearClaimed) grantNewYearSameHustleReward();
     state.rumors = saved.rumors;
     state.eventLog = Array.isArray(saved.eventLog) ? saved.eventLog : [];
     state.runStats = saved.runStats || createRunStats(state.location);
@@ -9683,6 +9698,30 @@ function getNewYearPrizeText(prize) {
     return 'Happy New Year!';
 }
 
+// The "New Year, Same Hustle" achievement gives 100 scent sprays. The sprays
+// are granted once per player, even when a new run claims the gift again.
+function hasNewYearHustleRewardBeenGranted() {
+    try {
+        return localStorage.getItem(NEW_YEAR_HUSTLE_GRANTED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function markNewYearHustleRewardGranted() {
+    try {
+        localStorage.setItem(NEW_YEAR_HUSTLE_GRANTED_STORAGE_KEY, '1');
+    } catch {}
+}
+
+function grantNewYearSameHustleReward() {
+    unlockCareerBadge('new_year_same_hustle');
+    if (hasNewYearHustleRewardBeenGranted()) return false;
+    state.scentSpray = (Number.isFinite(state.scentSpray) ? state.scentSpray : 0) + NEW_YEAR_HUSTLE_SPRAYS;
+    markNewYearHustleRewardGranted();
+    return true;
+}
+
 function showNewYearGift(options = {}) {
     ensureNewYearModals();
     if (!isNewYearEventActive()) return;
@@ -9717,6 +9756,7 @@ function showNewYearGift(options = {}) {
 }
 
 function claimNewYearGift() {
+    // Gives the New Year gift and the "New Year, Same Hustle" achievement reward.
     cancelNewYearAutoGreeting();
     ensureNewYearModals();
     if (!isNewYearEventActive()) {
@@ -9747,9 +9787,13 @@ function claimNewYearGift() {
     }
     state.newYearClaim = 'gift';
     state.newYearClaimed = true;
+    const gotHustleReward = grantNewYearSameHustleReward();
     try { playGameSound('victory'); } catch (e) {}
     setNewYearModalsVisible(false);
     try { updateUI(); } catch (e) {}
+    if (gotHustleReward) {
+        showGameMessage(`You got the achievement "New Year, Same Hustle" and ${NEW_YEAR_HUSTLE_SPRAYS} scent sprays.`, 'success');
+    }
     try { saveGame(); } catch (e) {}
 }
 

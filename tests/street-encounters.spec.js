@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, freezeClock } = require('./helpers/clock');
 
 const SAVE_KEY = 'drugWarsSave';
 
@@ -24,23 +24,14 @@ async function createPlayer(browser, { iso = '2026-12-20T12:00:00Z', roll = 0.99
   const context = await browser.newContext({ viewport: { width: 390, height: 667 } });
   const page = await context.newPage();
   const diagnostics = watchPage(page);
-  await page.addInitScript(({ fixedIso, randomRoll }) => {
-    const RealDate = Date;
-    const fixedTime = new RealDate(fixedIso).getTime();
-    class FixedDate extends RealDate {
-      constructor(...args) {
-        if (args.length === 0) super(fixedTime);
-        else super(...args);
-      }
-      static now() { return fixedTime; }
-    }
-    window.Date = FixedDate;
+  await freezeClock(page, iso);
+  await page.addInitScript(randomRoll => {
     Math.random = () => randomRoll;
     try {
       sessionStorage.setItem('drugWarsBootSkipped', '1');
       localStorage.setItem('drugWarsHowToSeen', '1');
     } catch {}
-  }, { fixedIso: iso, randomRoll: roll });
+  }, roll);
   await page.goto('/');
   await expect(page.locator('#boot-screen')).toBeHidden();
   return { context, page, diagnostics };
