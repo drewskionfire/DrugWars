@@ -567,6 +567,30 @@ test('outside the New Year window there is no greeting and no gift', async ({ pa
   }))).toEqual({ claim: null, prize: null, units: 0, bank: 0 });
 });
 
+test('both holidays run on the shared event registry and report the active event', async ({ page }) => {
+  await prepareMenu(page, CLOCK_ISO.santaChristmas, { skipBoot: true });
+  await page.goto('/');
+  await expect(page.locator('#boot-screen')).toBeHidden();
+  const info = await page.evaluate(() => ({
+    ids: getHolidayEventIds(),
+    santaActive: getActiveHolidayEvent(Date.UTC(2026, 11, 26, 14, 0, 0)),
+    newYearActive: getActiveHolidayEvent(Date.UTC(2027, 0, 1, 15, 0, 0)),
+    noneActive: getActiveHolidayEvent(Date.UTC(2026, 5, 15, 12, 0, 0)),
+    santaPhases: getHolidayEvent('santa').phases.map(phase => phase.id),
+    newYearPhases: getHolidayEvent('newYear').phases.map(phase => phase.id),
+    newYearBefore: getHolidayEventPhase('newYear', Date.UTC(2027, 0, 1, 4, 59, 59)),
+  }));
+  expect(info).toEqual({
+    ids: ['santa', 'newYear'],
+    santaActive: 'santa',
+    newYearActive: 'newYear',
+    noneActive: null,
+    santaPhases: ['teaser', 'naughty', 'christmas'],
+    newYearPhases: ['active'],
+    newYearBefore: 'off',
+  });
+});
+
 test('event times are pinned to midnight Dec 25, 10:00 PM EST Dec 25, midnight Dec 26, and noon Dec 27', async ({ page }) => {
   await prepareMenu(page, '2026-12-26T02:00:00Z');
   await page.goto('/');

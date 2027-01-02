@@ -2305,6 +2305,57 @@ const NEW_YEAR_DOUBLE_CASH = 20000;
 const NEW_YEAR_DOUBLE_UNITS = 10000;
 const NEW_YEAR_HUSTLE_SPRAYS = 100;
 const NEW_YEAR_HUSTLE_GRANTED_STORAGE_KEY = 'drugWarsNewYearHustleGranted';
+
+// All holiday events share one schedule. Each event lists its phases in order,
+// with fixed US Eastern Standard Time (UTC-5) times. To add a holiday, add an
+// entry here and reuse the shared phase helpers.
+const HOLIDAY_EVENTS = {
+    santa: {
+        name: 'Christmas',
+        phases: [
+            { id: 'teaser', start: SANTA_TEASER_START_MS, end: SANTA_EVENT_START_MS },
+            { id: 'naughty', start: SANTA_EVENT_START_MS, end: SANTA_GIFT_START_MS },
+            { id: 'christmas', start: SANTA_GIFT_START_MS, end: SANTA_EVENT_END_MS }
+        ],
+        activePhases: ['teaser', 'naughty', 'christmas']
+    },
+    newYear: {
+        name: 'New Year',
+        phases: [
+            { id: 'active', start: NEW_YEAR_EVENT_START_MS, end: NEW_YEAR_EVENT_END_MS }
+        ],
+        activePhases: ['active']
+    }
+};
+
+function getHolidayEventIds() {
+    return Object.keys(HOLIDAY_EVENTS);
+}
+
+function getHolidayEvent(eventId) {
+    return HOLIDAY_EVENTS[eventId] || null;
+}
+
+function getHolidayEventPhase(eventId, now = Date.now()) {
+    const event = getHolidayEvent(eventId);
+    if (!event || typeof now !== 'number' || !Number.isFinite(now)) return 'off';
+    for (const range of event.phases) {
+        if (now < range.start) return 'off';
+        if (now < range.end) return range.id;
+    }
+    return 'ended';
+}
+
+function isHolidayEventActive(eventId, phase = getHolidayEventPhase(eventId)) {
+    const event = getHolidayEvent(eventId);
+    if (!event) return false;
+    return event.activePhases.includes(phase);
+}
+
+function getActiveHolidayEvent(now = Date.now()) {
+    return getHolidayEventIds().find(id => isHolidayEventActive(id, getHolidayEventPhase(id, now))) || null;
+}
+
 const RESPECT_PER_PROFIT = 500;
 const POLICE_FIGHT_RESPECT = 5;
 const FACTION_FIGHT_RESPECT = 10;
@@ -11315,16 +11366,11 @@ let snowBuilt = false;
 let santaThemeBound = false;
 
 function getSantaEventPhase(now = Date.now()) {
-    if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
-    if (now < SANTA_TEASER_START_MS) return 'off';
-    if (now < SANTA_EVENT_START_MS) return 'teaser';
-    if (now < SANTA_GIFT_START_MS) return 'naughty';
-    if (now < SANTA_EVENT_END_MS) return 'christmas';
-    return 'ended';
+    return getHolidayEventPhase('santa', now);
 }
 
 function isSantaEventActive(phase) {
-    return phase === 'teaser' || phase === 'naughty' || phase === 'christmas';
+    return isHolidayEventActive('santa', phase);
 }
 
 function buildSnowLayer() {
@@ -11683,26 +11729,23 @@ const NEW_YEAR_MODAL_VARIANTS = [
 ];
 
 function getNewYearEventPhase(now = Date.now()) {
-    if (typeof now !== 'number' || !Number.isFinite(now)) return 'off';
-    if (now < NEW_YEAR_EVENT_START_MS) return 'off';
-    if (now < NEW_YEAR_EVENT_END_MS) return 'active';
-    return 'ended';
+    return getHolidayEventPhase('newYear', now);
 }
 function getNewYearsEventPhase(now = Date.now()) { return getNewYearEventPhase(now); }
 function getNewYearPhase(now = Date.now()) { return getNewYearEventPhase(now); }
 function getNewYearsPhase(now = Date.now()) { return getNewYearEventPhase(now); }
 
 function isNewYearEventActive(phase = getNewYearEventPhase()) {
-    return phase === 'active';
+    return isHolidayEventActive('newYear', phase);
 }
 function isNewYearsEventActive(phase = getNewYearEventPhase()) {
-    return phase === 'active';
+    return isNewYearEventActive(phase);
 }
 function isNewYearActive(phase = getNewYearEventPhase()) {
-    return phase === 'active';
+    return isNewYearEventActive(phase);
 }
 function isNewYearsActive(phase = getNewYearEventPhase()) {
-    return phase === 'active';
+    return isNewYearEventActive(phase);
 }
 
 function ensureNewYearModals() {
@@ -11909,17 +11952,27 @@ function closeNewYearModal() { closeNewYearGiftModal(); }
 function closeNewYearsModal() { closeNewYearGiftModal(); }
 function closeNewYearsGiftModal() { closeNewYearGiftModal(); }
 
-function initNewYearEvent() {
+function updateHolidayEvents() {
+    updateChristmasTheme();
+    return getActiveHolidayEvent();
+}
+
+function initHolidayEvents() {
     ensureNewYearModals();
+    if (santaThemeBound) return;
+    santaThemeBound = true;
+    document.addEventListener('visibilitychange', updateHolidayEvents);
+    document.addEventListener('pointerdown', updateHolidayEvents, { passive: true });
+    setInterval(updateHolidayEvents, 1000);
+    updateHolidayEvents();
 }
 
 function initChristmasTheme() {
-    if (santaThemeBound) return;
-    santaThemeBound = true;
-    document.addEventListener('visibilitychange', () => updateChristmasTheme());
-    document.addEventListener('pointerdown', () => updateChristmasTheme(), { passive: true });
-    setInterval(updateChristmasTheme, 1000);
-    updateChristmasTheme();
+    initHolidayEvents();
+}
+
+function initNewYearEvent() {
+    initHolidayEvents();
 }
 
 let deferredInstallPrompt = null;
@@ -12077,8 +12130,7 @@ applyLargeTextPreference();
 applyReducedMotionPreference();
 initGameSound();
 initSplashMusic();
-initChristmasTheme();
-initNewYearEvent();
+initHolidayEvents();
 initIntroKeyAudio();
 updateInstallAppButton();
 initBackButtonGuard();
